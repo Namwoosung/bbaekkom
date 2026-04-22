@@ -10,6 +10,8 @@ services:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       TZ: Asia/Seoul
+    command:
+      - --default-time-zone=+09:00
     volumes:
       - mysql-data:/var/lib/mysql
 

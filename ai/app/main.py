@@ -1,6 +1,14 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from fastapi.exceptions import RequestValidationError
+from app.core.exceptions import BaseAppException
+from app.core.handlers import (
+    app_exception_handler,
+    validation_exception_handler,
+    general_exception_handler
+)
+
 # [팀원 안내] 
 # 본인이 담당한 도메인의 router.py 구축이 완료되면,
 # 아래에서 본인 기능에 해당하는 import 줄의 주석을 해제하세요.
@@ -16,6 +24,11 @@ app = FastAPI(
     title="Bbaekkom AI Server",
     version="0.1.0"
 )
+
+# 전역 예외 핸들러 등록
+app.add_exception_handler(BaseAppException, app_exception_handler)
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
+app.add_exception_handler(Exception, general_exception_handler)
 
 app.add_middleware(
     CORSMiddleware,

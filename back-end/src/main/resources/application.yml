@@ -2,6 +2,11 @@ spring:
   application:
     name: bbaekkom
 
+  datasource:
+    url: ${MYSQL_DATASOURCE_URL}
+    username: ${MYSQL_USERNAME}
+    password: ${MYSQL_ROOT_PASSWORD}
+
   flyway:
     enabled: true
     baseline-on-migrate: true

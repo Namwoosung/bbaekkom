@@ -1,0 +1,21 @@
+{
+  "migIndex": 1,
+  "data": [
+    {
+      "path": "src/assets/fonts/NanumSquareRoundOTFB.otf",
+      "sha1": "f53cc19057757d5225551ededf8fa3c449891f2f"
+    },
+    {
+      "path": "src/assets/fonts/NanumSquareRoundOTFEB.otf",
+      "sha1": "ff91edc64134cc5bd08dd15a0a048e5ffb159da6"
+    },
+    {
+      "path": "src/assets/fonts/NanumSquareRoundOTFL.otf",
+      "sha1": "22d8cc00904d115e1ef898470a08605505d648b7"
+    },
+    {
+      "path": "src/assets/fonts/NanumSquareRoundOTFR.otf",
+      "sha1": "16b0021a98c206f1f9c9e594a0aa1b6cdac51b56"
+    }
+  ]
+}

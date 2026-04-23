@@ -127,9 +127,9 @@ CREATE TABLE `faces` (
   `personality_id` bigint unsigned DEFAULT NULL,
   `emotion` enum('ANGRY','CRY','BORING','HAPPY','LAUGHING') NOT NULL,
   `left_eye_url` varchar(2048) NOT NULL,
-  `righrt_eye_url` varchar(2048) NOT NULL,
+  `right_eye_url` varchar(2048) NOT NULL,
   `nose_url` varchar(2048) NOT NULL,
-  `mouse_url` varchar(2048) NOT NULL,
+  `mouth_url` varchar(2048) NOT NULL,
   PRIMARY KEY (`face_id`),
   KEY `fk_faces_to_personalities_idx` (`personality_id`),
   CONSTRAINT `fk_faces_to_personalities` FOREIGN KEY (`personality_id`) REFERENCES `personalities` (`personality_id`) ON DELETE SET NULL ON UPDATE CASCADE

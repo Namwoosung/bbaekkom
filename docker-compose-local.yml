@@ -28,9 +28,6 @@ services:
       - TZ=Asia/Seoul
       - JAVA_OPTS=-Xms512m -Xmx512m
       - SPRING_PROFILES_ACTIVE=local
-      - SPRING_DATASOURCE_URL=jdbc:mysql://bbaekkom-mysql:3306/${MYSQL_DATABASE}?serverTimezone=Asia/Seoul
-      - SPRING_DATASOURCE_USERNAME=${MYSQL_USERNAME}
-      - SPRING_DATASOURCE_PASSWORD=${MYSQL_ROOT_PASSWORD}
     depends_on:
       - bbaekkom-mysql
     restart: unless-stopped

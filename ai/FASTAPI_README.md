@@ -6,26 +6,49 @@
 ## 전체 디렉토리 구조
 ```
 ai/
-├── requirements.txt       # 파이썬 패키지 의존성 관리
-├── Dockerfile             # 도커 빌드 설정
+├── Dockerfile             # 파이썬 패키지 의존성 관리
+├── Requirements/          # 도커 빌드 설정
 └── app/                   # 메인 애플리케이션 폴더
     ├── __init__.py
-    ├── main.py            # FastAPI 애플리케이션 진입점 (Entry Point)
-    ├── core/              # 전역 환경 설정
+    ├── main.py            # FastAPI 애플리케이션 진입점 및 라우터 조립
+    ├── core/              # 전역 환경 설정 및 공통 유틸리티
     │   ├── __init__.py
-    │   └── config.py      # e.g. 환경변수(.env) 매핑 객체
-    ├── schemas/           # 입출력 데이터 검증
-    │   ├── __init__.py
-    │   └── chat_schemas.py# e.g. 대화 관련 Request/Response 스키마
-    ├── routers/           # API 엔드포인트
-    │   ├── __init__.py
-    │   └── chat.py        # e.g. 대화 API 라우터
-    └── services/          # AI 핵심 비즈니스 로직
+    │   └── config.py      # 환경변수(.env) 매핑 객체
+    └── domains/           # 기능별 작업 공간
         ├── __init__.py
-        └── llm_service.py # e.g. Gemini 연동 및 프롬프트 처리 로직
+        ├── vision_detector/    # Object Detection
+        │   ├── __init__.py
+        │   ├── router.py       # 엔드포인트 정의
+        │   ├── service.py      # AI 연산 및 비즈니스 로직
+        │   └── schemas.py      # 입출력 데이터 DTO 검증
+        ├── vision_generator/   # 캐릭터 생성
+        │   ├── __init__.py
+        │   ├── router.py
+        │   ├── service.py
+        │   └── schemas.py
+        ├── stt/                # 사용자 음성 -> 텍스트 변환
+        │   ├── __init__.py
+        │   ├── router.py
+        │   ├── service.py
+        │   └── schemas.py
+        ├── llm_chat/           # 사용자 발화 대응 응답 생성
+        │   ├── __init__.py
+        │   ├── router.py
+        │   ├── service.py
+        │   └── schemas.py
+        ├── tts/                # 응답 텍스트 -> 음성 변환
+        │   ├── __init__.py
+        │   ├── router.py
+        │   ├── service.py
+        │   └── schemas.py
+        └── report_service/     # 주간 보고서 생성
+            ├── __init__.py
+            ├── router.py
+            ├── service.py
+            └── schemas.py
 ```
 
-참고: app/ 내부의 모든 하위 폴더에는 파이썬 패키지 인식을 위한 빈 파일인 __init__.py가 포함되어야 합니다.
+참고: `app/`을 포함해 내부의 모든 하위 폴더에는 파이썬 패키지 인식을 위한 빈 파일인 __init__.py가 포함되어야 합니다.
 
 ## 계층별 역할 및 소스 코드 예시
 ### 1. `core/` 환경 설정
@@ -46,8 +69,22 @@ class Settings(BaseSettings):
 # 앱 전역에서 사용할 수 있도록 인스턴스화
 settings = Settings()
 ```  
+이후 기능별 폴더 내에서 `from app.core.config import settings`로 환경 변수를 사용할 수 있습니다.  
 
-### 2. `schemas/` 데이터 검증 계층
+* **파일 예시**
+```python
+from openai import AsyncOpenAI
+from app.core.config import settings  # 설정 파일 불러오기
+import asyncio
+
+# settings 객체에서 키와 베이스 URL을 자동으로 가져와 클라이언트를 생성합니다.
+client = AsyncOpenAI(
+    api_key=settings.openai_api_key,
+    base_url=settings.gms_base_url
+)
+```
+
+### 2. `schemas.py`
 * **역할**: 클라이언트(또는 메인 서버)와 주고받는 JSON 데이터의 형태와 제약 조건을 정의합니다.
 
 * **파일 예시**  
@@ -57,17 +94,17 @@ from pydantic import BaseModel
 # 들어오는 데이터 (요청 DTO)
 class ChatRequest(BaseModel):
     user_id: str
-    object_name: str  # 대화하는 사물 이름 (예: "칫솔")
-    message: str      # 사용자가 입력한 메시지
+    object_name: str  
+    message: str      
 
 # 나가는 데이터 (응답 DTO)
 class ChatResponse(BaseModel):
-    reply: str        # 사물의 대답
-    emotion: str      # 사물의 감정 상태 (프론트 애니메이션 처리용)
+    reply: str        
+    emotion: str      
 ```  
 
-### 3. `services/` 비즈니스 로직 계층  
-* **역할**: AI 연산을 처리하고 외부 AI API와 통신하는 역할을 수행합니다.
+### 3. `service.py` 
+* **역할**: AI API 연동, 데이터 전처리, 핵심 알고리즘을 실행합니다. 
 
 * **파일 예시**  
 ```python
@@ -94,8 +131,8 @@ def generate_object_reply(object_name: str, user_message: str) -> dict:
     }
 ```  
 
-### 4. `routers/` API 라우팅 계층
-* **역할**: 외부 호출 HTTP 요청을 받아들이는 URL 라우터들을 모아둡니다. 요청을 받아 services에 넘기고 결과를 반환하는 역할만 수행합니다.
+### 4. `router.py`
+* **역할**: 외부 호출 HTTP 요청을 받아들이는 URL 라우터들을 모아둡니다. `schema`로 데이터 검증 후 `services`의 함수를 호출합니다.
 
 * **파일 예시**  
 ```python
@@ -121,7 +158,7 @@ def talk_with_object(request: ChatRequest):
 ```  
 
 ### 5. `main.py` 애플리케이션 진입점
-* **역할**: FastAPI 객체를 생성하고 분리된 라우터들을 하나로 조립해, 웹 서버를 구동합니다.
+* **역할**: FastAPI 객체를 생성하고 URL Prefix를 부여해, 개발 완료된 라우터를 하나로 연결하여 웹 서버를 구동합니다.
 
 * **파일 예시**  
 ```python

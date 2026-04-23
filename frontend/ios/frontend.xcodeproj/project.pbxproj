@@ -11,6 +11,10 @@
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		20ACF468036840B2819B83B5 /* NanumSquareRoundOTFB.otf in Resources */ = {isa = PBXBuildFile; fileRef = DD680E7343324B65B40703EB /* NanumSquareRoundOTFB.otf */; };
+		643DE5E730DB41E2ACB9D5EC /* NanumSquareRoundOTFEB.otf in Resources */ = {isa = PBXBuildFile; fileRef = C8700112BAE340F7A9AF6862 /* NanumSquareRoundOTFEB.otf */; };
+		7FFDD21ABBAD47A4854B4BBE /* NanumSquareRoundOTFL.otf in Resources */ = {isa = PBXBuildFile; fileRef = 3DBEEFAFA0A641978427BFCC /* NanumSquareRoundOTFL.otf */; };
+		7CC9AEA012094795B3F53BBC /* NanumSquareRoundOTFR.otf in Resources */ = {isa = PBXBuildFile; fileRef = 8923600603584C14B42F21D3 /* NanumSquareRoundOTFR.otf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -24,6 +28,10 @@
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = frontend/AppDelegate.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = frontend/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		DD680E7343324B65B40703EB /* NanumSquareRoundOTFB.otf */ = {isa = PBXFileReference; name = "NanumSquareRoundOTFB.otf"; path = "../src/assets/fonts/NanumSquareRoundOTFB.otf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
+		C8700112BAE340F7A9AF6862 /* NanumSquareRoundOTFEB.otf */ = {isa = PBXFileReference; name = "NanumSquareRoundOTFEB.otf"; path = "../src/assets/fonts/NanumSquareRoundOTFEB.otf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
+		3DBEEFAFA0A641978427BFCC /* NanumSquareRoundOTFL.otf */ = {isa = PBXFileReference; name = "NanumSquareRoundOTFL.otf"; path = "../src/assets/fonts/NanumSquareRoundOTFL.otf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
+		8923600603584C14B42F21D3 /* NanumSquareRoundOTFR.otf */ = {isa = PBXFileReference; name = "NanumSquareRoundOTFR.otf"; path = "../src/assets/fonts/NanumSquareRoundOTFR.otf"; sourceTree = "<group>"; fileEncoding = undefined; lastKnownFileType = unknown; explicitFileType = undefined; includeInIndex = 0; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -74,6 +82,7 @@
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
 				BBD78D7AC51CEA395F1C20DB /* Pods */,
+				34025FF01F46442A9AB56169 /* Resources */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -96,6 +105,18 @@
 			);
 			path = Pods;
 			sourceTree = "<group>";
+		};
+		34025FF01F46442A9AB56169 /* Resources */ = {
+			isa = "PBXGroup";
+			children = (
+				DD680E7343324B65B40703EB /* NanumSquareRoundOTFB.otf */,
+				C8700112BAE340F7A9AF6862 /* NanumSquareRoundOTFEB.otf */,
+				3DBEEFAFA0A641978427BFCC /* NanumSquareRoundOTFL.otf */,
+				8923600603584C14B42F21D3 /* NanumSquareRoundOTFR.otf */,
+			);
+			name = Resources;
+			sourceTree = "<group>";
+			path = "";
 		};
 /* End PBXGroup section */
 
@@ -159,6 +180,10 @@
 			files = (
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
+				20ACF468036840B2819B83B5 /* NanumSquareRoundOTFB.otf in Resources */,
+				643DE5E730DB41E2ACB9D5EC /* NanumSquareRoundOTFEB.otf in Resources */,
+				7FFDD21ABBAD47A4854B4BBE /* NanumSquareRoundOTFL.otf in Resources */,
+				7CC9AEA012094795B3F53BBC /* NanumSquareRoundOTFR.otf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

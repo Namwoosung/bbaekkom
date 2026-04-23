@@ -1,0 +1,66 @@
+package com.samulnori.bbaekkom.domain.report.entity;
+
+import com.samulnori.bbaekkom.domain.profile.entity.Profile;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Table(name = "reports")
+public class Report {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "report_id", columnDefinition = "bigint unsigned")
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "profile_id", nullable = false)
+    private Profile profile;
+
+    @Column(name = "report_year", nullable = false, columnDefinition = "int unsigned")
+    private Integer reportYear;
+
+    @Column(name = "report_week", nullable = false, columnDefinition = "int unsigned")
+    private Integer reportWeek;
+
+    @Column(name = "period_start_date", nullable = false)
+    private LocalDate periodStartDate;
+
+    @Column(name = "period_end_date", nullable = false)
+    private LocalDate periodEndDate;
+
+    @Column(name = "total_chat_sessions", nullable = false, columnDefinition = "int unsigned")
+    private Integer totalChatSessions;
+
+    @Column(name = "total_chat_duration_seconds", nullable = false, columnDefinition = "int unsigned")
+    private Integer totalChatDurationSeconds;
+
+    @Column(name = "days_after_birth", nullable = false, columnDefinition = "int unsigned")
+    private Integer daysAfterBirth;
+
+    @Column(name = "development_level_snapshot", columnDefinition = "tinyint unsigned")
+    private Integer developmentLevelSnapshot;
+
+    @Column(name = "development_summary", columnDefinition = "text")
+    private String developmentSummary;
+
+    @Column(name = "parenting_recommendation_summary", columnDefinition = "text")
+    private String parentingRecommendationSummary;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+}

@@ -10,6 +10,8 @@ services:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       TZ: Asia/Seoul
+    command:
+      - --default-time-zone=+09:00
     volumes:
       - mysql-data:/var/lib/mysql
 
@@ -30,19 +32,6 @@ services:
     depends_on:
       - bbaekkom-mysql
     restart: unless-stopped
-
-  bbaekkom-postgres:
-    image: postgres:15
-    container_name: bbaekkom-postgres-local
-    ports:
-      - "5432:5432"
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
-      TZ: Asia/Seoul
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
 
   bbaekkom-redis:
     image: redis:alpine
@@ -76,4 +65,3 @@ services:
 
 volumes:
   mysql-data:
-  postgres-data:

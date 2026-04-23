@@ -46,11 +46,6 @@ docker-compose -f docker-compose-local.yml up -d --build bbaekkom-ai
 docker-compose -f docker-compose-local.yml up -d bbaekkom-mysql
 ```
 
-### PostgreSQL
-
-```bash
-docker-compose -f docker-compose-local.yml up -d bbaekkom-postgres
-```
 
 ---
 
@@ -80,11 +75,6 @@ docker-compose -f docker-compose-local.yml stop bbaekkom-ai
 docker-compose -f docker-compose-local.yml stop bbaekkom-mysql
 ```
 
-### PostgreSQL
-
-```bash
-docker-compose -f docker-compose-local.yml stop bbaekkom-postgres
-```
 
 ---
 
@@ -114,8 +104,3 @@ docker logs -f bbaekkom-ai-local
 docker logs -f bbaekkom-mysql-local
 ```
 
-### PostgreSQL
-
-```bash
-docker logs -f bbaekkom-postgres-local
-```

@@ -8,6 +8,9 @@
 4. Use `className`, not `style`, for UI styling.
 5. Follow Tailwind scale tokens instead of arbitrary pixel values whenever possible.
 6. If an existing shared component already exists, follow and reuse it before creating a new pattern.
+7. When creating a new component, reference shared components such as `Button` and `BottomBar` to keep styling consistent.
+8. Do not modify or delete `tailwind.config.js`; only add new entries when needed.
+9. Do not modify or delete shared component files such as `Button` and `BottomBar`.
 
 ## Color Rules
 
@@ -23,13 +26,16 @@
 - Prefer Tailwind token classes over arbitrary values
 - Reuse existing shared components such as `BottomBar` and `Button` when the UI matches their purpose
 - Extend existing components first before creating a new component with overlapping responsibility
+- When creating a new component, use shared component files such as `Button` and `BottomBar` as styling references
+- Do not modify or delete shared component files such as `src/components/Button/index.tsx` and `src/components/BottomBar/index.tsx`
 
 ## Tailwind Rules
 
-- Use `text-base` instead of `text-[16px]`
-- Use `w-1` instead of `w-[4px]`
-- Use `px-4`, `py-6`, `rounded-full`, `gap-4` like standard Tailwind utilities first
+- Follow standard Tailwind scale tokens in this style, for example `text-base` instead of `text-[16px]`
+- Follow standard Tailwind scale tokens in this style, for example `w-1` instead of `w-[4px]`
+- Prefer standard Tailwind utilities in this style, for example `px-4`, `py-6`, `rounded-full`, `gap-4`
 - Only use arbitrary values when the design cannot be expressed with the default scale
+- Do not modify or delete `tailwind.config.js`; only append new config values when necessary
 
 ## Example
 

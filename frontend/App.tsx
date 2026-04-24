@@ -7,6 +7,8 @@ import CollectionScreen from './src/screens/CollectionScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import ReportScreen from './src/screens/ReportScreen';
+import LoginScreen from './src/screens/LoginScreen';
+import ProfileSelectScreen from './src/screens/ProfileSelectScreen';
 import type { ScreenName } from './src/types/navigation';
 
 function App() {
@@ -23,22 +25,42 @@ function App() {
 }
 
 function AppContent() {
-  const [activeScreen, setActiveScreen] = useState<ScreenName>('Home');
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [activeScreen, setActiveScreen] = useState<ScreenName>(isAuthenticated ? 'ProfileSelect' : 'Login');
+
+  const handleLogin = () => {
+    setIsAuthenticated(true);
+    setActiveScreen('ProfileSelect');
+  };
+
+  const showBottomBar = activeScreen !== 'Login' && activeScreen !== 'ProfileSelect';
 
   return (
     <SafeAreaView className="flex-1 bg-background-base" edges={['top', 'bottom']}>
       <View className="flex-1">
         <View className="flex-1">
-          <CurrentScreen screen={activeScreen} />
+          <CurrentScreen screen={activeScreen} navigate={setActiveScreen} onLogin={handleLogin} />
         </View>
-        <BottomBar activeScreen={activeScreen} onTabPress={setActiveScreen} />
+        {showBottomBar && <BottomBar activeScreen={activeScreen} onTabPress={setActiveScreen} />}
       </View>
     </SafeAreaView>
   );
 }
 
-function CurrentScreen({ screen }: { screen: ScreenName }) {
+function CurrentScreen({ 
+  screen, 
+  navigate, 
+  onLogin 
+}: { 
+  screen: ScreenName; 
+  navigate: (screen: ScreenName) => void;
+  onLogin: () => void;
+}) {
   switch (screen) {
+    case 'Login':
+      return <LoginScreen onLogin={onLogin} navigate={navigate} />;
+    case 'ProfileSelect':
+      return <ProfileSelectScreen navigate={navigate} />;
     case 'Collection':
       return <CollectionScreen />;
     case 'Report':

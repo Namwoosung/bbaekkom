@@ -1,5 +1,7 @@
 import { View, Text, Image, Pressable, Dimensions } from 'react-native';
 import type { ScreenName } from '../types/navigation';
+import KakaoLogo from '../assets/icons/logo/kakao_logo.svg';
+import GoogleLogo from '../assets/icons/logo/google_logo.svg';
 
 type LoginScreenProps = {
   onLogin: () => void;
@@ -59,11 +61,7 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
               className="flex-row items-center justify-center rounded-[20px] bg-[#FEE500] py-[16px] shadow-sm elevation-1"
             >
               <View className="absolute left-6">
-                <Image
-                  source={require('../assets/images/kakao_logo.png')}
-                  className="w-[20px] h-[20px]"
-                  resizeMode="contain"
-                />
+                <KakaoLogo width={20} height={20} />
               </View>
               <Text className="text-[#000000] text-[15px] font-extrabold opacity-85">
                 카카오로 시작하기
@@ -79,11 +77,7 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
               className="flex-row items-center justify-center rounded-[20px] bg-white py-[16px] border border-zinc-200 shadow-sm elevation-1"
             >
               <View className="absolute left-6">
-                <Image
-                  source={require('../assets/images/google_logo.png')}
-                  className="w-[20px] h-[20px]"
-                  resizeMode="contain"
-                />
+                <GoogleLogo width={20} height={20} />
               </View>
               <Text className="text-black text-[15px] font-extrabold opacity-85">
                 구글로 시작하기

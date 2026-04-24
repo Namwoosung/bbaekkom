@@ -28,7 +28,10 @@ services:
       - TZ=Asia/Seoul
       - JAVA_OPTS=-Xms512m -Xmx512m
       - SPRING_PROFILES_ACTIVE=local
+      - MYSQL_HOST=bbaekkom-mysql
+      - MYSQL_PORT=3306
     depends_on:
+      - bbaekkom-redis
       - bbaekkom-mysql
     restart: unless-stopped
 

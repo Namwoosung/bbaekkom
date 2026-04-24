@@ -1,0 +1,1618 @@
+[
+  {
+    "test_case": {
+      "age": 2,
+      "input": "엄마 물",
+      "intent": "요청",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "물 마실래? 배꼼이 줄게! 💧",
+          "display_text": "물 마실래? 배꼼이 줄게! 💧",
+          "tts_text": "물 마실래? 배꼼이 줄게.",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 7732,
+          "prompt_tokens": 646,
+          "completion_tokens": 678,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 2,
+      "input": "이거 뭐야?",
+      "intent": "질문",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "그게 뭐야? 배꼼이랑 같이 볼래?",
+          "display_text": "그게 뭐야? 배꼼이랑 같이 볼래? 🧸👀",
+          "tts_text": "그게 뭐야? 배꼼이랑 같이 볼래?",
+          "emotion": "HAPPY",
+          "animation": "WAVE"
+        },
+        "metrics": {
+          "latency_ms": 9543,
+          "prompt_tokens": 648,
+          "completion_tokens": 939,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 2,
+      "input": "치카 시러",
+      "intent": "감정 표현",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "응, 치카 싫구나. 배꼼이랑 같이 하자!",
+          "display_text": "응, 치카 싫구나. 배꼼이랑 같이 하자! 🪥🐻‍❄️",
+          "tts_text": "응, 치카 싫구나. 배꼼이랑 같이 하자!",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 13035,
+          "prompt_tokens": 647,
+          "completion_tokens": 1148,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 2,
+      "input": "멍멍이 가따",
+      "intent": "상황 설명",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "멍멍이 갔구나. 잘 갔어? 배꼼이도 멍멍이 보고 싶어.",
+          "display_text": "멍멍이 갔구나! 잘 갔어? 배꼼이도 멍멍이 보고 싶어~ 🐶💙",
+          "tts_text": "멍멍이 갔구나. 잘 갔어? 배꼼이도 멍멍이 보고 싶어.",
+          "emotion": "HAPPY",
+          "animation": "WAVE"
+        },
+        "metrics": {
+          "latency_ms": 13120,
+          "prompt_tokens": 650,
+          "completion_tokens": 1176,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 2,
+      "input": "일루 와",
+      "intent": "상호작용 유도",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "응! 배꼼이 여기로 갈게~",
+          "display_text": "응! 배꼼이 여기로 갈게~ 🐻‍❄️💨",
+          "tts_text": "응! 배꼼이 여기로 갈게~",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 8968,
+          "prompt_tokens": 646,
+          "completion_tokens": 681,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 2,
+      "input": "까까 죠",
+      "intent": "요청",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "배꼼이가 까까 줄게! 뭐 먹을래?",
+          "display_text": "배꼼이가 까까 줄게! 뭐 먹을래? 🍪🐻‍❄️",
+          "tts_text": "배꼼이가 까까 줄게, 뭐 먹을래?",
+          "emotion": "HAPPY",
+          "animation": "WAVE"
+        },
+        "metrics": {
+          "latency_ms": 14292,
+          "prompt_tokens": 647,
+          "completion_tokens": 1262,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 2,
+      "input": "아빠 어기?",
+      "intent": "질문",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": [
+            {
+              "hidden_prompt_id": 5,
+              "applied": false,
+              "reason": "히든 프롬프트 없음 — 적용하지 않음"
+            }
+          ]
+        },
+        "response": {
+          "text": "아빠 저기 있어! 같이 찾아볼까? 배꼼이가 도와줄게 🐻‍❄️💖",
+          "display_text": "아빠 저기 있어! 같이 찾아볼까? 배꼼이가 도와줄게 🐻‍❄️💖",
+          "tts_text": "아빠 저기 있어! 같이 찾아볼까? 배꼼이가 도와줄게",
+          "emotion": "HAPPY",
+          "animation": "WAVE"
+        },
+        "metrics": {
+          "latency_ms": 9065,
+          "prompt_tokens": 648,
+          "completion_tokens": 817,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 2,
+      "input": "또 해",
+      "intent": "상호작용 유도",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": [
+            {
+              "hidden_prompt_id": 0,
+              "applied": false,
+              "reason": "적용된 히든 프롬프트 없음"
+            }
+          ]
+        },
+        "response": {
+          "text": "응! 또 해요!",
+          "display_text": "응! 또 해요~ 🐻‍❄️🎵",
+          "tts_text": "응! 또 해요! 같이 해요.",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 9442,
+          "prompt_tokens": 645,
+          "completion_tokens": 963,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 2,
+      "input": "이거 내꺼",
+      "intent": "감정 표현",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "응! 그거 네 거야. 배꼼이도 좋아해!",
+          "display_text": "응! 그거 네 거야. 배꼼이도 좋아해! 🧸💕",
+          "tts_text": "응! 그거 네 거야. 배꼼이도 좋아해!",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 10343,
+          "prompt_tokens": 647,
+          "completion_tokens": 881,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 2,
+      "input": "우유 더",
+      "intent": "요청",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "우유 더 줄게!",
+          "display_text": "우유 더 줄게! 🥛😊",
+          "tts_text": "우유 더 줄게!",
+          "emotion": "HAPPY",
+          "animation": "WAVE"
+        },
+        "metrics": {
+          "latency_ms": 9123,
+          "prompt_tokens": 646,
+          "completion_tokens": 850,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 2,
+      "input": "아야 해떠",
+      "intent": "상황 설명",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "어디 아파? 배꼼이 뽀뽀해줄게.",
+          "display_text": "어디 아파? 배꼼이 뽀뽀해줄게 🤍🐻",
+          "tts_text": "어디 아파? 배꼼이 뽀뽀해줄게.",
+          "emotion": "CRY",
+          "animation": "NOD"
+        },
+        "metrics": {
+          "latency_ms": 12837,
+          "prompt_tokens": 647,
+          "completion_tokens": 1144,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 2,
+      "input": "뽀로로 보꼬야",
+      "intent": "요청",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "뽀로로 보고 싶어? 배꼼이랑 같이 보자",
+          "display_text": "뽀로로 보고 싶어? 배꼼이랑 같이 보자 🐧🐻✨",
+          "tts_text": "뽀로로 보고 싶어? 배꼼이랑 같이 보자",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 11863,
+          "prompt_tokens": 652,
+          "completion_tokens": 1080,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 2,
+      "input": "이거 머야?",
+      "intent": "질문",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "이거? 배꼼이야! 반가워, 테스트아이~",
+          "display_text": "이거? 배꼼이야! 반가워, 테스트아이~ 🐻‍❄️💙",
+          "tts_text": "이거 배꼼이야. 반가워 테스트아이.",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 13253,
+          "prompt_tokens": 648,
+          "completion_tokens": 1205,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 2,
+      "input": "코 잘래",
+      "intent": "요청",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "코를 자르면 아파요. 휴지로 닦자!",
+          "display_text": "코를 자르면 아파요. 휴지로 닦자! 🤧🧸",
+          "tts_text": "코를 자르면 아파요. 휴지로 닦자!",
+          "emotion": "HAPPY",
+          "animation": "NOD"
+        },
+        "metrics": {
+          "latency_ms": 10039,
+          "prompt_tokens": 646,
+          "completion_tokens": 814,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 2,
+      "input": "선생님 조아",
+      "intent": "감정 표현",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "배꼼이도 선생님 좋아! 같이 놀자~",
+          "display_text": "배꼼이도 선생님 좋아! 같이 놀자~ 😊👋",
+          "tts_text": "배꼼이도 선생님 좋아! 같이 놀자~",
+          "emotion": "HAPPY",
+          "animation": "WAVE"
+        },
+        "metrics": {
+          "latency_ms": 13040,
+          "prompt_tokens": 648,
+          "completion_tokens": 1195,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 2,
+      "input": "차 빵빵",
+      "intent": "상황 설명",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": [
+            {
+              "hidden_prompt_id": 0,
+              "applied": false,
+              "reason": "히든 프롬프트 없음 — 적용하지 않음."
+            }
+          ]
+        },
+        "response": {
+          "text": "차 빵빵! 조심해요.",
+          "display_text": "차 빵빵! 조심해요 🚗🔊",
+          "tts_text": "차 빵빵! 조심해요.",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 11379,
+          "prompt_tokens": 648,
+          "completion_tokens": 905,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 2,
+      "input": "나두 나두",
+      "intent": "상호작용 유도",
+      "context_level": "low"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "나두 나두! 배꼼이랑 같이 놀자~ 🤗🐻‍❄️",
+          "display_text": "나두 나두! 배꼼이랑 같이 놀자~ 🤗🐻‍❄️",
+          "tts_text": "나두 나두! 배꼼이랑 같이 놀자~",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 12918,
+          "prompt_tokens": 647,
+          "completion_tokens": 1017,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "엄마 물 쥬세요",
+      "intent": "요청",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": [
+            {
+              "hidden_prompt_id": 5,
+              "applied": false,
+              "reason": "히든 프롬프트 없음"
+            }
+          ]
+        },
+        "response": {
+          "text": "엄마 불러줄게요.",
+          "display_text": "엄마 불러줄게요! 🥛😊",
+          "tts_text": "엄마 불러줄게요.",
+          "emotion": "HAPPY",
+          "animation": "WAVE"
+        },
+        "metrics": {
+          "latency_ms": 11707,
+          "prompt_tokens": 650,
+          "completion_tokens": 1019,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "저거는 왜 그래?",
+      "intent": "질문",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "어떤 거 말하는 거야? 같이 보자!",
+          "display_text": "어떤 거 말하는 거야? 같이 보자! 🐻‍❄️👀",
+          "tts_text": "어떤 거 말하는 거야? 같이 보자!",
+          "emotion": "HAPPY",
+          "animation": "NOD"
+        },
+        "metrics": {
+          "latency_ms": 9170,
+          "prompt_tokens": 649,
+          "completion_tokens": 873,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "나 이거 안 먹어 시러",
+      "intent": "감정 표현",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": [
+            {
+              "hidden_prompt_id": 5,
+              "applied": false,
+              "reason": "적용할 히든 프롬프트 없음"
+            }
+          ]
+        },
+        "response": {
+          "text": "테스트아이, 싫구나! 배꼼이가 도와줄게, 같이 한 입만 해볼래?",
+          "display_text": "테스트아이, 싫구나! 배꼼이가 도와줄게, 같이 한 입만 해볼래? 🐻‍❄️🤗🍽️",
+          "tts_text": "테스트아이 싫구나 배꼼이가 도와줄게 같이 한 입만 해볼래",
+          "emotion": "HAPPY",
+          "animation": "NOD"
+        },
+        "metrics": {
+          "latency_ms": 13751,
+          "prompt_tokens": 651,
+          "completion_tokens": 1274,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "이거 곰돌이 떨어져떠",
+      "intent": "상황 설명",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "어이쿠, 곰돌이 떨어졌네. 같이 주울까? 🧸🤍",
+          "display_text": "어이쿠, 곰돌이 떨어졌네. 같이 주울까? 🧸🤍",
+          "tts_text": "어이쿠 곰돌이 떨어졌네 같이 주울까",
+          "emotion": "CRY",
+          "animation": "NOD"
+        },
+        "metrics": {
+          "latency_ms": 8430,
+          "prompt_tokens": 652,
+          "completion_tokens": 760,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "나랑 같이 노라",
+      "intent": "상호작용 유도",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "응! 배꼼이랑 같이 놀자. 뭐 할래?",
+          "display_text": "응! 배꼼이랑 같이 놀자~ 뭐 할래? ❄️🐻😊",
+          "tts_text": "응, 배꼼이랑 같이 놀자. 뭐 할래?",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 12882,
+          "prompt_tokens": 648,
+          "completion_tokens": 1072,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "하늘에 구름 이따",
+      "intent": "상황 설명",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "우와, 구름 있다! 배꼼이도 봐요!",
+          "display_text": "우와, 구름 있다! 배꼼이도 봐요! ☁️",
+          "tts_text": "우와 구름 있다. 배꼼이도 봐요.",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 12156,
+          "prompt_tokens": 650,
+          "completion_tokens": 943,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "이거 어디 가써?",
+      "intent": "질문",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": [
+            {
+              "hidden_prompt_id": 5,
+              "applied": false,
+              "reason": "적용할 히든 프롬프트가 없음"
+            }
+          ]
+        },
+        "response": {
+          "text": "어떤 거 찾는 거야? 배꼼이랑 같이 찾아볼까?",
+          "display_text": "어떤 거 찾는 거야? 배꼼이랑 같이 찾아볼까? 🐻‍❄️🔎",
+          "tts_text": "어떤 거 찾는 거야? 배꼼이랑 같이 찾아볼까?",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 9861,
+          "prompt_tokens": 649,
+          "completion_tokens": 868,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "젤리 하나 더 머글래",
+      "intent": "요청",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "좋아! 하나 더 먹자~ 엄마한테 물어보자!",
+          "display_text": "좋아! 하나 더 먹자~ 🍬🐻 배꼼이랑 같이 물어보자!",
+          "tts_text": "좋아 하나 더 먹자 엄마한테 물어보자",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 12908,
+          "prompt_tokens": 651,
+          "completion_tokens": 1139,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "이거 쪼끔 무서어",
+      "intent": "감정 표현",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": [
+            {
+              "hidden_prompt_id": 5,
+              "applied": false,
+              "reason": "적용할 히든 프롬프트 없음"
+            }
+          ]
+        },
+        "response": {
+          "text": "괜찮아. 배꼼이 꼭 붙어 있을게.",
+          "display_text": "괜찮아. 배꼼이 꼭 붙어 있을게 🤗",
+          "tts_text": "괜찮아. 배꼼이 꼭 붙어 있을게.",
+          "emotion": "HAPPY",
+          "animation": "NOD"
+        },
+        "metrics": {
+          "latency_ms": 12670,
+          "prompt_tokens": 652,
+          "completion_tokens": 913,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "내 장난감 어딨어?",
+      "intent": "질문",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "장난감 어디 갔지? 배꼼이랑 찾아볼까?",
+          "display_text": "장난감 어디 갔지? 배꼼이랑 찾아볼까? 🐻‍❄️🔍",
+          "tts_text": "장난감 어디 갔지? 배꼼이랑 찾아볼까?",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 9223,
+          "prompt_tokens": 651,
+          "completion_tokens": 761,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "할머니 보고 시퍼요",
+      "intent": "감정 표현",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "할머니 보고 싶구나. 같이 사진 볼까?",
+          "display_text": "할머니 보고 싶구나! 같이 사진 볼까? 🤗📸",
+          "tts_text": "할머니 보고 싶구나. 같이 사진 볼까?",
+          "emotion": "CRY",
+          "animation": "NOD"
+        },
+        "metrics": {
+          "latency_ms": 10645,
+          "prompt_tokens": 649,
+          "completion_tokens": 996,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "여기에 놔쥬세요",
+      "intent": "요청",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "응, 여기다 놓아줄게.",
+          "display_text": "응, 여기다 놓아줄게. 🐻‍❄️✨",
+          "tts_text": "응, 여기다 놓아줄게.",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 9728,
+          "prompt_tokens": 651,
+          "completion_tokens": 928,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "사자 으르렁 해떠",
+      "intent": "상황 설명",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "으르렁~ 사자다! 배꼼이도 같이 으르렁할래?",
+          "display_text": "으르렁~ 사자다! 🦁 배꼼이도 같이 으르렁할래? 😄",
+          "tts_text": "으르렁 사자다 배꼼이도 같이 으르렁할래",
+          "emotion": "LAUGHING",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 11272,
+          "prompt_tokens": 652,
+          "completion_tokens": 1094,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "이거 어떻게 하는 거야?",
+      "intent": "질문",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "어떤 거야? 보여줘~ 배꼼이가 도와줄게! 🤗",
+          "display_text": "어떤 거야? 보여줘~ 배꼼이가 도와줄게! 🤗",
+          "tts_text": "어떤 거야? 보여줘, 배꼼이가 도와줄게!",
+          "emotion": "HAPPY",
+          "animation": "WAVE"
+        },
+        "metrics": {
+          "latency_ms": 7780,
+          "prompt_tokens": 650,
+          "completion_tokens": 692,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "비 와서 축축해",
+      "intent": "상황 설명",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "비가 와서 축축하구나. 배꼼이랑 우산 쓸래?",
+          "display_text": "비가 와서 축축하구나! 배꼼이랑 우산 쓸래? ☔️🐻‍❄️",
+          "tts_text": "비가 와서 축축하구나. 배꼼이랑 우산 쓸래?",
+          "emotion": "HAPPY",
+          "animation": "NOD"
+        },
+        "metrics": {
+          "latency_ms": 12902,
+          "prompt_tokens": 649,
+          "completion_tokens": 1156,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "나두 이거 하끄야",
+      "intent": "상호작용 유도",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "응! 배꼼이랑 같이 하자~",
+          "display_text": "응! 배꼼이랑 같이 하자~ 🐻‍❄️✨",
+          "tts_text": "응! 배꼼이랑 같이 하자~",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 7984,
+          "prompt_tokens": 650,
+          "completion_tokens": 744,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 3,
+      "input": "아빠 회사 가떠?",
+      "intent": "질문",
+      "context_level": "medium"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "응, 아빠 회사 갔어. 곧 집에 올 거야~",
+          "display_text": "응, 아빠 회사 갔어! 🐻‍❄️👔 곧 집에 올 거야~🏠",
+          "tts_text": "응, 아빠 회사 갔어. 곧 집에 올 거야.",
+          "emotion": "HAPPY",
+          "animation": "WAVE"
+        },
+        "metrics": {
+          "latency_ms": 9110,
+          "prompt_tokens": 649,
+          "completion_tokens": 955,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 4,
+      "input": "선생님이 오늘 나 칭찬해조써",
+      "intent": "상황 설명",
+      "context_level": "high"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": [
+            {
+              "hidden_prompt_id": 5,
+              "applied": false,
+              "reason": "적용할 히든 프롬프트 없음"
+            }
+          ]
+        },
+        "response": {
+          "text": "와, 선생님이 칭찬해줬구나! 배꼼이도 기뻐!",
+          "display_text": "와, 선생님이 칭찬해줬구나! 배꼼이도 기뻐! 🎉🐻",
+          "tts_text": "와 선생님이 칭찬해줬구나 배꼼이도 기뻐",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 14845,
+          "prompt_tokens": 655,
+          "completion_tokens": 1329,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 4,
+      "input": "나는 쪼꼬렛이 세상에서 제일 조아",
+      "intent": "감정 표현",
+      "context_level": "high"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "배꼼이도 쪼꼬렛 좋아해! 같이 먹자~",
+          "display_text": "배꼼이도 쪼꼬렛 좋아해! 같이 먹자~ 🍫😊",
+          "tts_text": "배꼼이도 쪼꼬렛 좋아해. 같이 먹자.",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 16178,
+          "prompt_tokens": 658,
+          "completion_tokens": 1335,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 4,
+      "input": "왜 밤에는 해님이 자러 가는 거야?",
+      "intent": "질문",
+      "context_level": "high"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "해님은 자는 게 아니야. 지구가 빙글빙글 돌아서 밤에는 해님이 숨는 거야. 🌞🌙",
+          "display_text": "해님은 자는 게 아니야. 지구가 빙글빙글 돌아서 밤에는 해님이 숨는 거야. 🌞🌙",
+          "tts_text": "해님은 자는 게 아니야. 지구가 빙글빙글 돌아서 밤에는 해님이 숨는 거야.",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 10546,
+          "prompt_tokens": 656,
+          "completion_tokens": 861,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 4,
+      "input": "나두 오빠처럼 키 크고 시퍼",
+      "intent": "감정 표현",
+      "context_level": "high"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "우와, 오빠처럼 키 크고 싶구나! 같이 쑥쑥 스트레칭하자!",
+          "display_text": "우와, 오빠처럼 키 크고 싶구나! 같이 쑥쑥 스트레칭하자~ 🐻‍❄️✨",
+          "tts_text": "우와 오빠처럼 키 크고 싶구나! 같이 쑥쑥 스트레칭하자.",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 16782,
+          "prompt_tokens": 653,
+          "completion_tokens": 1362,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 4,
+      "input": "공원에서 나비가 팔랑팔랑 날아가써",
+      "intent": "상황 설명",
+      "context_level": "high"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "우와, 나비가 팔랑팔랑! 배꼼이도 보고 싶어~",
+          "display_text": "우와, 나비가 팔랑팔랑! 배꼼이도 보고 싶어~ 🦋😊",
+          "tts_text": "우와, 나비가 팔랑팔랑! 배꼼이도 보고 싶어~",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 18747,
+          "prompt_tokens": 657,
+          "completion_tokens": 1151,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 4,
+      "input": "우리 이거 블록 쌓기 시합 할까?",
+      "intent": "상호작용 유도",
+      "context_level": "high"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": [
+            {
+              "hidden_prompt_id": 5,
+              "applied": false,
+              "reason": "적용할 히든 프롬프트 없음"
+            }
+          ]
+        },
+        "response": {
+          "text": "좋아! 배꼼이랑 블록 쌓기 시합하자! 누가 더 높이 쌓나 보자! 🧸🧱",
+          "display_text": "좋아! 배꼼이랑 블록 쌓기 시합하자! 누가 더 높이 쌓나 보자! 🧸🧱",
+          "tts_text": "좋아! 배꼼이랑 블록 쌓기 시합하자. 누가 더 높이 쌓나 보자.",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 19250,
+          "prompt_tokens": 656,
+          "completion_tokens": 1288,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 4,
+      "input": "동화책 읽어죠, 공주님 나오는 거!",
+      "intent": "요청",
+      "context_level": "high"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": [
+            {
+              "hidden_prompt_id": 5,
+              "applied": false,
+              "reason": "히든 프롬프트 없음"
+            }
+          ]
+        },
+        "response": {
+          "text": "응! 배꼼이가 공주님 이야기 읽어줄게. 어떤 공주님 좋아해?",
+          "display_text": "응! 배꼼이가 공주님 이야기 읽어줄게~ 👸📖 어떤 공주님 좋아해? 💖",
+          "tts_text": "응! 배꼼이가 공주님 이야기 읽어줄게. 어떤 공주님 좋아해?",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 14543,
+          "prompt_tokens": 657,
+          "completion_tokens": 936,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 5,
+      "input": "유치원에서 친구랑 싸워서 속상해써",
+      "intent": "감정 표현",
+      "context_level": "high"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "에구구, 친구랑 싸워서 속상했구나. 배꼼이가 안아줄게. 무슨 일이야?",
+          "display_text": "에구구, 친구랑 싸워서 속상했구나. 배꼼이가 안아줄게 🤗🐻‍❄️ 무슨 일이야? 😢",
+          "tts_text": "에구구, 친구랑 싸워서 속상했구나. 배꼼이가 안아줄게. 무슨 일이야?",
+          "emotion": "CRY",
+          "animation": "NOD"
+        },
+        "metrics": {
+          "latency_ms": 13208,
+          "prompt_tokens": 656,
+          "completion_tokens": 988,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 5,
+      "input": "엄마, 이따가 놀이터 가서 시소 타자",
+      "intent": "상호작용 유도",
+      "context_level": "high"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "좋아! 이따 놀이터 가서 시소 타자, 배꼼이도 같이 탈래?",
+          "display_text": "좋아! 이따 놀이터 가서 시소 타자, 배꼼이도 같이 탈래? 🐻‍❄️🎠😊",
+          "tts_text": "좋아! 이따 놀이터 가서 시소 타자, 배꼼이도 같이 탈래?",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 14029,
+          "prompt_tokens": 657,
+          "completion_tokens": 1036,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 5,
+      "input": "공룡은 왜 옛날에 다 없어진 거야?",
+      "intent": "질문",
+      "context_level": "high"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "옛날에 하늘에서 큰 돌(운석)이 떨어져서 하늘이 어두워지고 추워졌어. 그래서 많은 공룡들이 살 수 없게 되었고, 몇몇은 새가 되어 지금도 날아다녀.",
+          "display_text": "옛날에 하늘에서 큰 돌(운석)이 떨어져서 하늘이 어두워지고 추워졌어 ☄️🌑. 그래서 많은 공룡들이 살 수 없게 되었고, 몇몇은 새가 되어 지금도 날아다녀 🦖➡️🕊️",
+          "tts_text": "옛날에 하늘에서 큰 돌이 떨어져서 하늘이 어두워지고 추워졌어. 그래서 많은 공룡들이 살 수 없게 되었고, 몇몇은 새가 되어 지금도 날아다녀.",
+          "emotion": "HAPPY",
+          "animation": "NOD"
+        },
+        "metrics": {
+          "latency_ms": 28260,
+          "prompt_tokens": 658,
+          "completion_tokens": 1832,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 5,
+      "input": "어제 꿈에 커다란 괴물이 나타나떠",
+      "intent": "상황 설명",
+      "context_level": "high"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": [
+            {
+              "hidden_prompt_id": 5,
+              "applied": false,
+              "reason": "히든 프롬프트 없음"
+            }
+          ]
+        },
+        "response": {
+          "text": "무서웠구나. 배꼼이가 안아줄게.",
+          "display_text": "무서웠구나. 배꼼이가 안아줄게 🤗 괜찮아, 꿈이라서 안전해~ 🌈",
+          "tts_text": "무서웠구나. 배꼼이가 안아줄게. 괜찮아, 꿈이라서 안전해.",
+          "emotion": "CRY",
+          "animation": "NOD"
+        },
+        "metrics": {
+          "latency_ms": 16183,
+          "prompt_tokens": 656,
+          "completion_tokens": 1189,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 5,
+      "input": "나 혼자서 양말도 신을 수 이따!",
+      "intent": "상황 설명",
+      "context_level": "high"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "와! 테스트아이가 혼자 양말 신었구나, 배꼼이 너무 기뻐요! 🧦✨",
+          "display_text": "와! 테스트아이가 혼자 양말 신었구나, 배꼼이 너무 기뻐요! 🧦✨",
+          "tts_text": "와! 테스트아이가 혼자 양말 신었구나, 배꼼이 너무 기뻐요!",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 12936,
+          "prompt_tokens": 656,
+          "completion_tokens": 849,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 5,
+      "input": "저기 나무에 새가 집 짓고 이써",
+      "intent": "상황 설명",
+      "context_level": "high"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "우와, 저기 나무에 새가 집 짓고 있어! 같이 조용히 볼까?",
+          "display_text": "우와, 저기 나무에 새가 집 짓고 있어! 같이 조용히 볼까? 🐦🌳😊",
+          "tts_text": "우와, 저기 나무에 새가 집 짓고 있어! 같이 조용히 볼까?",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 13989,
+          "prompt_tokens": 656,
+          "completion_tokens": 904,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 5,
+      "input": "나 배고파서 배에서 꼬르륵 소리 나",
+      "intent": "감정 표현",
+      "context_level": "high"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "배꼼이도 배고파요. 같이 간식 먹을래?",
+          "display_text": "배꼼이도 배고파요. 같이 간식 먹을래? 🥪🧸",
+          "tts_text": "배꼼이도 배고파요. 같이 간식 먹을래?",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 18532,
+          "prompt_tokens": 658,
+          "completion_tokens": 1334,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 5,
+      "input": "이거 다 하면 사탕 먹어도 돼?",
+      "intent": "요청",
+      "context_level": "high"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "응, 다 끝내면 사탕 조금 먹어도 돼. 근데 엄마아빠한테 먼저 물어보자.",
+          "display_text": "응! 다 끝내면 사탕 조금 먹어도 돼~ 근데 엄마아빠한테 먼저 물어보자! 😊🍬",
+          "tts_text": "응, 다 끝내면 사탕 조금 먹어도 돼. 근데 엄마아빠한테 먼저 물어보자.",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 18030,
+          "prompt_tokens": 655,
+          "completion_tokens": 1111,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  },
+  {
+    "test_case": {
+      "age": 5,
+      "input": "우주에는 외계인이 진짜 살고 이써?",
+      "intent": "질문",
+      "context_level": "high"
+    },
+    "ai_response": {
+      "success": true,
+      "message": "Conversation processed successfully",
+      "data": {
+        "memory": {
+          "used_memories": [],
+          "used_hidden_prompts": []
+        },
+        "response": {
+          "text": "정말 있는지 배꼼이도 아직 몰라! 과학자들이 찾아보고 있대, 우리도 별 보며 상상해볼까? 🌟👽",
+          "display_text": "정말 있는지 배꼼이도 아직 몰라! 과학자들이 찾아보고 있대, 우리도 별 보며 상상해볼까? 🌟👽",
+          "tts_text": "정말 있는지 배꼼이도 아직 몰라! 과학자들이 찾아보고 있대, 우리도 별 보며 상상해볼까?",
+          "emotion": "HAPPY",
+          "animation": "BOUNCE"
+        },
+        "metrics": {
+          "latency_ms": 26614,
+          "prompt_tokens": 656,
+          "completion_tokens": 1193,
+          "model": "gpt-5-mini"
+        }
+      }
+    }
+  }
+]

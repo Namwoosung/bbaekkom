@@ -1,0 +1,82 @@
+package com.samulnori.bbaekkom.common.exception;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+
+/**
+ * 애플리케이션 전역에서 사용하는 에러 코드 정의 Enum.
+ * 각 비즈니스 예외 상황에 대응하는 HTTP 상태 코드와 메시지를 관리합니다.
+ */
+@Getter
+@RequiredArgsConstructor
+public enum ErrorCode {
+
+    // ========================
+    // 공통 (Common)
+    // ========================
+    /** 서버 내부 오류 */
+    INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다."),
+    /** 잘못된 요청 값 (유효성 검사 실패 등) */
+    INVALID_INPUT_VALUE(HttpStatus.BAD_REQUEST, "잘못된 요청 값입니다."),
+    /** 요청한 리소스를 찾을 수 없음 */
+    RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 리소스를 찾을 수 없습니다."),
+    /** 지원하지 않는 HTTP 메서드 */
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 HTTP 메서드입니다."),
+    /** 중복된 리소스 (DB Unique 제약 조건 위반 등) */
+    DUPLICATE_RESOURCE(HttpStatus.CONFLICT, "이미 존재하는 리소스입니다."),
+    /** 파일 업로드 용량 초과 */
+    FILE_SIZE_EXCEEDED(HttpStatus.PAYLOAD_TOO_LARGE, "파일 크기가 허용 범위를 초과했습니다."),
+
+    // ========================
+    // 인증 (Auth)
+    // ========================
+    /** 인증되지 않은 접근 */
+    UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "인증이 필요합니다."),
+    /** 접근 권한 없음 */
+    FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
+
+    // ========================
+    // 회원 (User)
+    // ========================
+    /** 존재하지 않는 회원 */
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 회원입니다."),
+
+    // ========================
+    // 프로필 (Profile)
+    // ========================
+    /** 존재하지 않는 프로필 */
+    PROFILE_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 프로필입니다."),
+
+    // ========================
+    // 캐릭터 (Character)
+    // ========================
+    /** 존재하지 않는 캐릭터 */
+    CHARACTER_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 캐릭터입니다."),
+
+    // ========================
+    // 채팅 (Chat)
+    // ========================
+    /** 존재하지 않는 채팅 세션 */
+    CHAT_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 채팅 세션입니다."),
+
+    // ========================
+    // 보고서 (Report)
+    // ========================
+    /** 존재하지 않는 보고서 */
+    REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 보고서입니다.");
+
+    /** HTTP 상태 코드 */
+    private final HttpStatus httpStatus;
+    /** 클라이언트에 전달할 에러 메시지 */
+    private final String message;
+
+    /**
+     * HTTP 상태 코드를 int 값으로 반환합니다.
+     *
+     * @return HTTP 상태 코드 정수 값
+     */
+    public int getStatusValue() {
+        return httpStatus.value();
+    }
+}

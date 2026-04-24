@@ -26,32 +26,71 @@ async def generate_child_friendly_reply(request: ChatRequest) -> ChatResponse:
     
     # 히든 프롬프트 텍스트 구성
     hidden_prompts_text = ""
-    if request.hidden_prompt:
-        for hp in request.hidden_prompt:
+    if request.hidden_prompts:
+        for hp in request.hidden_prompts:
             hidden_prompts_text += f"- ID {hp.hidden_prompt_id}: {hp.prompt}\n"
     else:
         hidden_prompts_text = "없음"
+
+    # 과거 세션 요약 구성
+    past_sessions_text = ""
+    if request.past_sessions:
+        for ps in request.past_sessions:
+            past_sessions_text += f"- 세션 {ps.chat_session_id}: {ps.conversation_summary}\n"
+    else:
+        past_sessions_text = "없음"
+
+    # 과거 메시지(유사 대화) 구성
+    past_messages_text = ""
+    if request.past_messages:
+        for pm in request.past_messages:
+            role = "아이" if pm.sender_type == "USER" else "나(시스템)"
+            past_messages_text += f"- {role}: {pm.content} (유사도: {pm.similarity_score})\n"
+    else:
+        past_messages_text = "없음"
+
+    # 부모 리포트 가이드 구성
+    parent_reports_text = ""
+    if request.parent_reports:
+        for pr in request.parent_reports:
+            parent_reports_text += f"- 발달 요약: {pr.development_summary}\n"
+            parent_reports_text += f"- 훈육 권장: {pr.parenting_recommendation_summary}\n"
+            for guide in pr.guides:
+                parent_reports_text += f"  * 가이드({guide.category}): {guide.content}\n"
+    else:
+        parent_reports_text = "없음"
 
     # 시스템 프롬프트 채우기
     formatted_system_prompt = SYSTEM_CHAT_PROMPT.format(
         character_name=request.character.character_name,
         object_name=request.character.object_name,
-        personality=request.character.personality,
+        personality=request.character.personality.personality_name,
         speaking_style=request.character.speaking_style,
         profile_name=request.profile.name,
         birth_date=request.profile.birth_date,
         current_date=date.today().isoformat(),
         development_level=request.profile.development_level,
-        hidden_prompts_text=hidden_prompts_text
+        hidden_prompts_text=hidden_prompts_text,
+        past_sessions_text=past_sessions_text,
+        past_messages_text=past_messages_text,
+        parent_reports_text=parent_reports_text
     )
+
+    # LLM 메시지 구성 (시스템 프롬프트 + 현재 세션 대화 내역 + 현재 입력)
+    messages = [{"role": "system", "content": formatted_system_prompt}]
+    
+    # 이번 세션의 이전 대화들 추가
+    for msg in request.current_session_messages:
+        role = "user" if msg.sender_type == "USER" else "assistant"
+        messages.append({"role": role, "content": msg.content})
+    
+    # 마지막 사용자 입력 추가
+    messages.append({"role": "user", "content": request.user_input.text})
 
     try:
         response = await client.chat.completions.create(
             model=settings.gms_model,
-            messages=[
-                {"role": "system", "content": formatted_system_prompt},
-                {"role": "user", "content": request.user_input.text}
-            ],
+            messages=messages,
             max_completion_tokens=4000
         )
         

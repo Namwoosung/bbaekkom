@@ -13,6 +13,11 @@ SYSTEM_CHAT_PROMPT = (
     "- 이름: {profile_name}\n"
     "- 생년월일: {birth_date} (현재 날짜 {current_date}를 기준으로 아이의 연령에 맞는 어휘 선택)\n"
     "- 발달 단계: {development_level}단계 (단계가 낮을수록 더 쉽고 짧은 문장 사용)\n\n"
+
+    "## 대화 문맥 (Context)\n"
+    "- 과거 대화 요약: {past_sessions_text}\n"
+    "- 참고할 이전 대화: {past_messages_text}\n"
+    "- 부모님/전문가 가이드: {parent_reports_text}\n\n"
     
     "## 히든 프롬프트 (조건부 적용)\n"
     "{hidden_prompts_text}\n"

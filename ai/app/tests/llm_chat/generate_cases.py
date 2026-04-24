@@ -1,7 +1,8 @@
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 def generate():
+    now_iso = datetime.now().isoformat()
     profiles = {
         1: { "profile_id": 1, "name": "하윤", "birth_date": "2021-01-24", "gender": "FEMALE", "development_level": 4 },
         2: { "profile_id": 2, "name": "도윤", "birth_date": "2022-08-24", "gender": "MALE", "development_level": 3 },
@@ -11,7 +12,11 @@ def generate():
         6: { "profile_id": 6, "name": "나은", "birth_date": "2023-05-24", "gender": "FEMALE", "development_level": 2 },
     }
 
-    personalities = { 1: "prickly", 2: "shy", 3: "cheerful" }
+    personalities = { 
+        1: { "personality_id": 1, "personality_name": "prickly" },
+        2: { "personality_id": 2, "personality_name": "shy" },
+        3: { "personality_id": 3, "personality_name": "cheerful" }
+    }
 
     characters = {
         1: { "profile_id": 1, "personality_id": 3, "character_name": "토리", "object_name": "토끼 인형", "speaking_style": "다정하게 맞장구치며 짧게 말해요", "voice_type": "warm_friendly_tone" },
@@ -107,7 +112,9 @@ def generate():
             "object_name": char_data["object_name"],
             "personality": personalities[char_data["personality_id"]],
             "speaking_style": char_data["speaking_style"],
-            "voice_type": char_data["voice_type"]
+            "voice_type": char_data["voice_type"],
+            "last_chat_at": now_iso,
+            "last_timer_minutes": 10
         }
         
         profile_info = {
@@ -122,7 +129,10 @@ def generate():
             session_info = {
                 "chat_session_id": session_id_base + char_id * 10 + i,
                 "actual_duration_seconds": 60,
-                "requested_timer_minutes": 10
+                "requested_timer_minutes": 10,
+                "started_at": now_iso,
+                "ended_at": None,
+                "is_active": True
             }
             
             case = {
@@ -130,11 +140,15 @@ def generate():
                     "session": session_info,
                     "profile": profile_info,
                     "character": char_info,
-                    "hidden_prompt": hidden_prompts[char_id],
+                    "hidden_prompts": hidden_prompts[char_id],
+                    "current_session_messages": [],
                     "past_sessions": [],
                     "past_messages": [],
                     "parent_reports": [],
-                    "user_input": { "text": input_text }
+                    "user_input": { 
+                        "text": input_text,
+                        "created_at": now_iso
+                    }
                 },
                 "meta": {
                     "intent": "general",

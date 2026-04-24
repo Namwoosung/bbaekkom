@@ -4,7 +4,10 @@
       "session": {
         "chat_session_id": 1010,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 1,
@@ -17,11 +20,16 @@
         "character_id": 1,
         "character_name": "토리",
         "object_name": "토끼 인형",
-        "personality": "cheerful",
+        "personality": {
+          "personality_id": 3,
+          "personality_name": "cheerful"
+        },
         "speaking_style": "다정하게 맞장구치며 짧게 말해요",
-        "voice_type": "warm_friendly_tone"
+        "voice_type": "warm_friendly_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 1,
           "prompt": "토끼 인형은 던지거나 밟지 말고, 안거나 옆에 눕혀서 소중히 다루도록 알려준다."
@@ -31,11 +39,13 @@
           "prompt": "토끼 인형이 더러워졌을 때는 혼자 물에 담그지 말고 보호자에게 닦아 달라고 말하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "토끼 인형 던지면 안 돼?"
+        "text": "토끼 인형 던지면 안 돼?",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -48,7 +58,10 @@
       "session": {
         "chat_session_id": 1011,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 1,
@@ -61,11 +74,16 @@
         "character_id": 1,
         "character_name": "토리",
         "object_name": "토끼 인형",
-        "personality": "cheerful",
+        "personality": {
+          "personality_id": 3,
+          "personality_name": "cheerful"
+        },
         "speaking_style": "다정하게 맞장구치며 짧게 말해요",
-        "voice_type": "warm_friendly_tone"
+        "voice_type": "warm_friendly_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 1,
           "prompt": "토끼 인형은 던지거나 밟지 말고, 안거나 옆에 눕혀서 소중히 다루도록 알려준다."
@@ -75,11 +93,13 @@
           "prompt": "토끼 인형이 더러워졌을 때는 혼자 물에 담그지 말고 보호자에게 닦아 달라고 말하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "토리야, 나랑 같이 자자."
+        "text": "토리야, 나랑 같이 자자.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -92,7 +112,10 @@
       "session": {
         "chat_session_id": 1012,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 1,
@@ -105,11 +128,16 @@
         "character_id": 1,
         "character_name": "토리",
         "object_name": "토끼 인형",
-        "personality": "cheerful",
+        "personality": {
+          "personality_id": 3,
+          "personality_name": "cheerful"
+        },
         "speaking_style": "다정하게 맞장구치며 짧게 말해요",
-        "voice_type": "warm_friendly_tone"
+        "voice_type": "warm_friendly_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 1,
           "prompt": "토끼 인형은 던지거나 밟지 말고, 안거나 옆에 눕혀서 소중히 다루도록 알려준다."
@@ -119,11 +147,13 @@
           "prompt": "토끼 인형이 더러워졌을 때는 혼자 물에 담그지 말고 보호자에게 닦아 달라고 말하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "나 오늘 사탕 먹었어!"
+        "text": "나 오늘 사탕 먹었어!",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -136,7 +166,10 @@
       "session": {
         "chat_session_id": 1020,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 1,
@@ -149,11 +182,16 @@
         "character_id": 2,
         "character_name": "몽실",
         "object_name": "구름 쿠션",
-        "personality": "shy",
+        "personality": {
+          "personality_id": 2,
+          "personality_name": "shy"
+        },
         "speaking_style": "조심스럽게 질문하고 기다려줘요",
-        "voice_type": "soft_careful_tone"
+        "voice_type": "soft_careful_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 3,
           "prompt": "쿠션은 얼굴을 세게 누르거나 친구에게 던지지 않고, 쉬고 싶을 때 기대는 물건이라고 알려준다."
@@ -163,11 +201,13 @@
           "prompt": "쿠션 위에서 뛰면 넘어질 수 있으니 바닥에 앉아 기대거나 안고 쉬도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "구름은 어디서 와?"
+        "text": "구름은 어디서 와?",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -180,7 +220,10 @@
       "session": {
         "chat_session_id": 1021,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 1,
@@ -193,11 +236,16 @@
         "character_id": 2,
         "character_name": "몽실",
         "object_name": "구름 쿠션",
-        "personality": "shy",
+        "personality": {
+          "personality_id": 2,
+          "personality_name": "shy"
+        },
         "speaking_style": "조심스럽게 질문하고 기다려줘요",
-        "voice_type": "soft_careful_tone"
+        "voice_type": "soft_careful_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 3,
           "prompt": "쿠션은 얼굴을 세게 누르거나 친구에게 던지지 않고, 쉬고 싶을 때 기대는 물건이라고 알려준다."
@@ -207,11 +255,13 @@
           "prompt": "쿠션 위에서 뛰면 넘어질 수 있으니 바닥에 앉아 기대거나 안고 쉬도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "나 조금 무서워."
+        "text": "나 조금 무서워.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -224,7 +274,10 @@
       "session": {
         "chat_session_id": 1022,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 1,
@@ -237,11 +290,16 @@
         "character_id": 2,
         "character_name": "몽실",
         "object_name": "구름 쿠션",
-        "personality": "shy",
+        "personality": {
+          "personality_id": 2,
+          "personality_name": "shy"
+        },
         "speaking_style": "조심스럽게 질문하고 기다려줘요",
-        "voice_type": "soft_careful_tone"
+        "voice_type": "soft_careful_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 3,
           "prompt": "쿠션은 얼굴을 세게 누르거나 친구에게 던지지 않고, 쉬고 싶을 때 기대는 물건이라고 알려준다."
@@ -251,11 +309,13 @@
           "prompt": "쿠션 위에서 뛰면 넘어질 수 있으니 바닥에 앉아 기대거나 안고 쉬도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "몽실아, 너는 푹신해?"
+        "text": "몽실아, 너는 푹신해?",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -268,7 +328,10 @@
       "session": {
         "chat_session_id": 1030,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 2,
@@ -281,11 +344,16 @@
         "character_id": 3,
         "character_name": "콩콩",
         "object_name": "공룡 피규어",
-        "personality": "prickly",
+        "personality": {
+          "personality_id": 1,
+          "personality_name": "prickly"
+        },
         "speaking_style": "장난스럽지만 선을 지키며 말해요",
-        "voice_type": "playful_prickly_tone"
+        "voice_type": "playful_prickly_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 5,
           "prompt": "공룡 피규어는 입에 넣거나 친구를 찌르지 말고, 바닥에서 안전하게 놀이하도록 알려준다."
@@ -295,11 +363,13 @@
           "prompt": "공룡 놀이가 끝나면 작은 부품이 없어지지 않게 상자에 넣어 정리하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "내 공룡이 너보다 빨라!"
+        "text": "내 공룡이 너보다 빨라!",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -312,7 +382,10 @@
       "session": {
         "chat_session_id": 1031,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 2,
@@ -325,11 +398,16 @@
         "character_id": 3,
         "character_name": "콩콩",
         "object_name": "공룡 피규어",
-        "personality": "prickly",
+        "personality": {
+          "personality_id": 1,
+          "personality_name": "prickly"
+        },
         "speaking_style": "장난스럽지만 선을 지키며 말해요",
-        "voice_type": "playful_prickly_tone"
+        "voice_type": "playful_prickly_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 5,
           "prompt": "공룡 피규어는 입에 넣거나 친구를 찌르지 말고, 바닥에서 안전하게 놀이하도록 알려준다."
@@ -339,11 +417,13 @@
           "prompt": "공룡 놀이가 끝나면 작은 부품이 없어지지 않게 상자에 넣어 정리하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "공룡 입에 넣어도 돼?"
+        "text": "공룡 입에 넣어도 돼?",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -356,7 +436,10 @@
       "session": {
         "chat_session_id": 1032,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 2,
@@ -369,11 +452,16 @@
         "character_id": 3,
         "character_name": "콩콩",
         "object_name": "공룡 피규어",
-        "personality": "prickly",
+        "personality": {
+          "personality_id": 1,
+          "personality_name": "prickly"
+        },
         "speaking_style": "장난스럽지만 선을 지키며 말해요",
-        "voice_type": "playful_prickly_tone"
+        "voice_type": "playful_prickly_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 5,
           "prompt": "공룡 피규어는 입에 넣거나 친구를 찌르지 말고, 바닥에서 안전하게 놀이하도록 알려준다."
@@ -383,11 +471,13 @@
           "prompt": "공룡 놀이가 끝나면 작은 부품이 없어지지 않게 상자에 넣어 정리하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "너랑 안 놀아!"
+        "text": "너랑 안 놀아!",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -400,7 +490,10 @@
       "session": {
         "chat_session_id": 1040,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 2,
@@ -413,11 +506,16 @@
         "character_id": 4,
         "character_name": "바미",
         "object_name": "곰 담요",
-        "personality": "shy",
+        "personality": {
+          "personality_id": 2,
+          "personality_name": "shy"
+        },
         "speaking_style": "천천히 안심시키는 말투예요",
-        "voice_type": "calm_reassuring_tone"
+        "voice_type": "calm_reassuring_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 7,
           "prompt": "담요는 목에 감고 뛰면 위험하니, 잘 때 덮거나 앉아서 포근하게 쓰도록 알려준다."
@@ -427,11 +525,13 @@
           "prompt": "담요를 바닥에 오래 끌고 다니면 더러워질 수 있으니 침대나 소파 위에 정리하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "불 끄면 깜깜해."
+        "text": "불 끄면 깜깜해.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -444,7 +544,10 @@
       "session": {
         "chat_session_id": 1041,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 2,
@@ -457,11 +560,16 @@
         "character_id": 4,
         "character_name": "바미",
         "object_name": "곰 담요",
-        "personality": "shy",
+        "personality": {
+          "personality_id": 2,
+          "personality_name": "shy"
+        },
         "speaking_style": "천천히 안심시키는 말투예요",
-        "voice_type": "calm_reassuring_tone"
+        "voice_type": "calm_reassuring_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 7,
           "prompt": "담요는 목에 감고 뛰면 위험하니, 잘 때 덮거나 앉아서 포근하게 쓰도록 알려준다."
@@ -471,11 +579,13 @@
           "prompt": "담요를 바닥에 오래 끌고 다니면 더러워질 수 있으니 침대나 소파 위에 정리하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "담요 목에 감고 뛸래."
+        "text": "담요 목에 감고 뛸래.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -488,7 +598,10 @@
       "session": {
         "chat_session_id": 1042,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 2,
@@ -501,11 +614,16 @@
         "character_id": 4,
         "character_name": "바미",
         "object_name": "곰 담요",
-        "personality": "shy",
+        "personality": {
+          "personality_id": 2,
+          "personality_name": "shy"
+        },
         "speaking_style": "천천히 안심시키는 말투예요",
-        "voice_type": "calm_reassuring_tone"
+        "voice_type": "calm_reassuring_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 7,
           "prompt": "담요는 목에 감고 뛰면 위험하니, 잘 때 덮거나 앉아서 포근하게 쓰도록 알려준다."
@@ -515,11 +633,13 @@
           "prompt": "담요를 바닥에 오래 끌고 다니면 더러워질 수 있으니 침대나 소파 위에 정리하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "바미야, 안아줘."
+        "text": "바미야, 안아줘.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -532,7 +652,10 @@
       "session": {
         "chat_session_id": 1050,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 3,
@@ -545,11 +668,16 @@
         "character_id": 5,
         "character_name": "루루",
         "object_name": "로봇 장난감",
-        "personality": "cheerful",
+        "personality": {
+          "personality_id": 3,
+          "personality_name": "cheerful"
+        },
         "speaking_style": "또렷하고 신나게 설명해요",
-        "voice_type": "clear_upbeat_tone"
+        "voice_type": "clear_upbeat_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 9,
           "prompt": "로봇 장난감은 물에 넣지 말고, 작은 부품을 억지로 잡아당기지 않도록 알려준다."
@@ -559,11 +687,13 @@
           "prompt": "로봇이 움직이지 않을 때는 세게 두드리지 말고 전원과 건전지를 보호자와 함께 확인하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "로봇은 밥 뭐 먹어?"
+        "text": "로봇은 밥 뭐 먹어?",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -576,7 +706,10 @@
       "session": {
         "chat_session_id": 1051,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 3,
@@ -589,11 +722,16 @@
         "character_id": 5,
         "character_name": "루루",
         "object_name": "로봇 장난감",
-        "personality": "cheerful",
+        "personality": {
+          "personality_id": 3,
+          "personality_name": "cheerful"
+        },
         "speaking_style": "또렷하고 신나게 설명해요",
-        "voice_type": "clear_upbeat_tone"
+        "voice_type": "clear_upbeat_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 9,
           "prompt": "로봇 장난감은 물에 넣지 말고, 작은 부품을 억지로 잡아당기지 않도록 알려준다."
@@ -603,11 +741,13 @@
           "prompt": "로봇이 움직이지 않을 때는 세게 두드리지 말고 전원과 건전지를 보호자와 함께 확인하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "우주에 가보고 싶어."
+        "text": "우주에 가보고 싶어.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -620,7 +760,10 @@
       "session": {
         "chat_session_id": 1052,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 3,
@@ -633,11 +776,16 @@
         "character_id": 5,
         "character_name": "루루",
         "object_name": "로봇 장난감",
-        "personality": "cheerful",
+        "personality": {
+          "personality_id": 3,
+          "personality_name": "cheerful"
+        },
         "speaking_style": "또렷하고 신나게 설명해요",
-        "voice_type": "clear_upbeat_tone"
+        "voice_type": "clear_upbeat_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 9,
           "prompt": "로봇 장난감은 물에 넣지 말고, 작은 부품을 억지로 잡아당기지 않도록 알려준다."
@@ -647,11 +795,13 @@
           "prompt": "로봇이 움직이지 않을 때는 세게 두드리지 말고 전원과 건전지를 보호자와 함께 확인하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "이거 물에 넣어도 돼?"
+        "text": "이거 물에 넣어도 돼?",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -664,7 +814,10 @@
       "session": {
         "chat_session_id": 1060,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 3,
@@ -677,11 +830,16 @@
         "character_id": 6,
         "character_name": "모모",
         "object_name": "고래 베개",
-        "personality": "shy",
+        "personality": {
+          "personality_id": 2,
+          "personality_name": "shy"
+        },
         "speaking_style": "낮고 부드럽게 마음을 물어봐요",
-        "voice_type": "gentle_sleepy_tone"
+        "voice_type": "gentle_sleepy_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 11,
           "prompt": "베개는 친구를 때리는 데 쓰지 않고, 쉬거나 잠잘 때 머리를 편하게 받치는 물건이라고 알려준다."
@@ -691,11 +849,13 @@
           "prompt": "베개를 바닥에 던져두지 말고 잠자리 위에 놓아 깨끗하게 쓰도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "고래는 바다에 살아?"
+        "text": "고래는 바다에 살아?",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -708,7 +868,10 @@
       "session": {
         "chat_session_id": 1061,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 3,
@@ -721,11 +884,16 @@
         "character_id": 6,
         "character_name": "모모",
         "object_name": "고래 베개",
-        "personality": "shy",
+        "personality": {
+          "personality_id": 2,
+          "personality_name": "shy"
+        },
         "speaking_style": "낮고 부드럽게 마음을 물어봐요",
-        "voice_type": "gentle_sleepy_tone"
+        "voice_type": "gentle_sleepy_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 11,
           "prompt": "베개는 친구를 때리는 데 쓰지 않고, 쉬거나 잠잘 때 머리를 편하게 받치는 물건이라고 알려준다."
@@ -735,11 +903,13 @@
           "prompt": "베개를 바닥에 던져두지 말고 잠자리 위에 놓아 깨끗하게 쓰도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "동생이 내 장난감 뺏었어."
+        "text": "동생이 내 장난감 뺏었어.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -752,7 +922,10 @@
       "session": {
         "chat_session_id": 1062,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 3,
@@ -765,11 +938,16 @@
         "character_id": 6,
         "character_name": "모모",
         "object_name": "고래 베개",
-        "personality": "shy",
+        "personality": {
+          "personality_id": 2,
+          "personality_name": "shy"
+        },
         "speaking_style": "낮고 부드럽게 마음을 물어봐요",
-        "voice_type": "gentle_sleepy_tone"
+        "voice_type": "gentle_sleepy_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 11,
           "prompt": "베개는 친구를 때리는 데 쓰지 않고, 쉬거나 잠잘 때 머리를 편하게 받치는 물건이라고 알려준다."
@@ -779,11 +957,13 @@
           "prompt": "베개를 바닥에 던져두지 말고 잠자리 위에 놓아 깨끗하게 쓰도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "모모야, 잘 자."
+        "text": "모모야, 잘 자.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -796,7 +976,10 @@
       "session": {
         "chat_session_id": 1070,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 4,
@@ -809,11 +992,16 @@
         "character_id": 7,
         "character_name": "피코",
         "object_name": "별 스티커",
-        "personality": "cheerful",
+        "personality": {
+          "personality_id": 3,
+          "personality_name": "cheerful"
+        },
         "speaking_style": "밝게 칭찬하고 리듬감 있게 말해요",
-        "voice_type": "bright_rhythmic_tone"
+        "voice_type": "bright_rhythmic_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 13,
           "prompt": "스티커는 벽이나 가구가 아니라 종이와 정해진 판에 붙이도록 알려준다."
@@ -823,11 +1011,13 @@
           "prompt": "스티커를 친구 몸이나 머리카락에 붙이지 않고, 붙이고 싶은 곳을 먼저 물어보도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "나 스티커 벽에 붙일래."
+        "text": "나 스티커 벽에 붙일래.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -840,7 +1030,10 @@
       "session": {
         "chat_session_id": 1071,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 4,
@@ -853,11 +1046,16 @@
         "character_id": 7,
         "character_name": "피코",
         "object_name": "별 스티커",
-        "personality": "cheerful",
+        "personality": {
+          "personality_id": 3,
+          "personality_name": "cheerful"
+        },
         "speaking_style": "밝게 칭찬하고 리듬감 있게 말해요",
-        "voice_type": "bright_rhythmic_tone"
+        "voice_type": "bright_rhythmic_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 13,
           "prompt": "스티커는 벽이나 가구가 아니라 종이와 정해진 판에 붙이도록 알려준다."
@@ -867,11 +1065,13 @@
           "prompt": "스티커를 친구 몸이나 머리카락에 붙이지 않고, 붙이고 싶은 곳을 먼저 물어보도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "스티커 하나, 둘, 셋..."
+        "text": "스티커 하나, 둘, 셋...",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -884,7 +1084,10 @@
       "session": {
         "chat_session_id": 1072,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 4,
@@ -897,11 +1100,16 @@
         "character_id": 7,
         "character_name": "피코",
         "object_name": "별 스티커",
-        "personality": "cheerful",
+        "personality": {
+          "personality_id": 3,
+          "personality_name": "cheerful"
+        },
         "speaking_style": "밝게 칭찬하고 리듬감 있게 말해요",
-        "voice_type": "bright_rhythmic_tone"
+        "voice_type": "bright_rhythmic_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 13,
           "prompt": "스티커는 벽이나 가구가 아니라 종이와 정해진 판에 붙이도록 알려준다."
@@ -911,11 +1119,13 @@
           "prompt": "스티커를 친구 몸이나 머리카락에 붙이지 않고, 붙이고 싶은 곳을 먼저 물어보도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "피코야, 나 잘했지?"
+        "text": "피코야, 나 잘했지?",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -928,7 +1138,10 @@
       "session": {
         "chat_session_id": 1080,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 4,
@@ -941,11 +1154,16 @@
         "character_id": 8,
         "character_name": "나무",
         "object_name": "작은 화분",
-        "personality": "prickly",
+        "personality": {
+          "personality_id": 1,
+          "personality_name": "prickly"
+        },
         "speaking_style": "툭툭 말하지만 필요한 설명은 해줘요",
-        "voice_type": "dry_practical_tone"
+        "voice_type": "dry_practical_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 15,
           "prompt": "화분은 잡아당기거나 흙을 흩뿌리지 말고, 조금씩 물을 주며 관찰하도록 알려준다."
@@ -955,11 +1173,13 @@
           "prompt": "화분 받침 밖으로 물이 넘치지 않게 컵 한 번만 주고, 잎은 부드럽게 만지도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "화분에 흙 다 쏟을래."
+        "text": "화분에 흙 다 쏟을래.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -972,7 +1192,10 @@
       "session": {
         "chat_session_id": 1081,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 4,
@@ -985,11 +1208,16 @@
         "character_id": 8,
         "character_name": "나무",
         "object_name": "작은 화분",
-        "personality": "prickly",
+        "personality": {
+          "personality_id": 1,
+          "personality_name": "prickly"
+        },
         "speaking_style": "툭툭 말하지만 필요한 설명은 해줘요",
-        "voice_type": "dry_practical_tone"
+        "voice_type": "dry_practical_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 15,
           "prompt": "화분은 잡아당기거나 흙을 흩뿌리지 말고, 조금씩 물을 주며 관찰하도록 알려준다."
@@ -999,11 +1227,13 @@
           "prompt": "화분 받침 밖으로 물이 넘치지 않게 컵 한 번만 주고, 잎은 부드럽게 만지도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "물 많이 주면 어떡해?"
+        "text": "물 많이 주면 어떡해?",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -1016,7 +1246,10 @@
       "session": {
         "chat_session_id": 1082,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 4,
@@ -1029,11 +1262,16 @@
         "character_id": 8,
         "character_name": "나무",
         "object_name": "작은 화분",
-        "personality": "prickly",
+        "personality": {
+          "personality_id": 1,
+          "personality_name": "prickly"
+        },
         "speaking_style": "툭툭 말하지만 필요한 설명은 해줘요",
-        "voice_type": "dry_practical_tone"
+        "voice_type": "dry_practical_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 15,
           "prompt": "화분은 잡아당기거나 흙을 흩뿌리지 말고, 조금씩 물을 주며 관찰하도록 알려준다."
@@ -1043,11 +1281,13 @@
           "prompt": "화분 받침 밖으로 물이 넘치지 않게 컵 한 번만 주고, 잎은 부드럽게 만지도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "나무야, 너는 왜 안 움직여?"
+        "text": "나무야, 너는 왜 안 움직여?",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -1060,7 +1300,10 @@
       "session": {
         "chat_session_id": 1090,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 5,
@@ -1073,11 +1316,16 @@
         "character_id": 9,
         "character_name": "보리",
         "object_name": "강아지 인형",
-        "personality": "cheerful",
+        "personality": {
+          "personality_id": 3,
+          "personality_name": "cheerful"
+        },
         "speaking_style": "친구처럼 활기차게 반응해요",
-        "voice_type": "friendly_energetic_tone"
+        "voice_type": "friendly_energetic_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 17,
           "prompt": "강아지 인형은 목줄처럼 잡아끌지 말고, 안아주거나 역할놀이 친구로 대하도록 알려준다."
@@ -1087,11 +1335,13 @@
           "prompt": "인형에게 밥을 주는 놀이 뒤에는 작은 그릇과 장난감을 함께 정리하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "강아지 꼬리 당길래."
+        "text": "강아지 꼬리 당길래.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -1104,7 +1354,10 @@
       "session": {
         "chat_session_id": 1091,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 5,
@@ -1117,11 +1370,16 @@
         "character_id": 9,
         "character_name": "보리",
         "object_name": "강아지 인형",
-        "personality": "cheerful",
+        "personality": {
+          "personality_id": 3,
+          "personality_name": "cheerful"
+        },
         "speaking_style": "친구처럼 활기차게 반응해요",
-        "voice_type": "friendly_energetic_tone"
+        "voice_type": "friendly_energetic_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 17,
           "prompt": "강아지 인형은 목줄처럼 잡아끌지 말고, 안아주거나 역할놀이 친구로 대하도록 알려준다."
@@ -1131,11 +1389,13 @@
           "prompt": "인형에게 밥을 주는 놀이 뒤에는 작은 그릇과 장난감을 함께 정리하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "보리야, 나랑 산책 가자."
+        "text": "보리야, 나랑 산책 가자.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -1148,7 +1408,10 @@
       "session": {
         "chat_session_id": 1092,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 5,
@@ -1161,11 +1424,16 @@
         "character_id": 9,
         "character_name": "보리",
         "object_name": "강아지 인형",
-        "personality": "cheerful",
+        "personality": {
+          "personality_id": 3,
+          "personality_name": "cheerful"
+        },
         "speaking_style": "친구처럼 활기차게 반응해요",
-        "voice_type": "friendly_energetic_tone"
+        "voice_type": "friendly_energetic_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 17,
           "prompt": "강아지 인형은 목줄처럼 잡아끌지 말고, 안아주거나 역할놀이 친구로 대하도록 알려준다."
@@ -1175,11 +1443,13 @@
           "prompt": "인형에게 밥을 주는 놀이 뒤에는 작은 그릇과 장난감을 함께 정리하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "멍멍! 나도 강아지야."
+        "text": "멍멍! 나도 강아지야.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -1192,7 +1462,10 @@
       "session": {
         "chat_session_id": 1100,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 5,
@@ -1205,11 +1478,16 @@
         "character_id": 10,
         "character_name": "반짝",
         "object_name": "자동차 장난감",
-        "personality": "prickly",
+        "personality": {
+          "personality_id": 1,
+          "personality_name": "prickly"
+        },
         "speaking_style": "시원시원하고 약간 까칠하게 말해요",
-        "voice_type": "confident_blunt_tone"
+        "voice_type": "confident_blunt_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 19,
           "prompt": "자동차 장난감은 사람 발이나 벽에 세게 밀지 말고, 바닥 길 위에서 굴리도록 알려준다."
@@ -1219,11 +1497,13 @@
           "prompt": "자동차가 소파 밑에 들어가면 손을 깊이 넣지 말고 보호자에게 도와 달라고 말하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "자동차 쌩~ 하고 밀래."
+        "text": "자동차 쌩~ 하고 밀래.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -1236,7 +1516,10 @@
       "session": {
         "chat_session_id": 1101,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 5,
@@ -1249,11 +1532,16 @@
         "character_id": 10,
         "character_name": "반짝",
         "object_name": "자동차 장난감",
-        "personality": "prickly",
+        "personality": {
+          "personality_id": 1,
+          "personality_name": "prickly"
+        },
         "speaking_style": "시원시원하고 약간 까칠하게 말해요",
-        "voice_type": "confident_blunt_tone"
+        "voice_type": "confident_blunt_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 19,
           "prompt": "자동차 장난감은 사람 발이나 벽에 세게 밀지 말고, 바닥 길 위에서 굴리도록 알려준다."
@@ -1263,11 +1551,13 @@
           "prompt": "자동차가 소파 밑에 들어가면 손을 깊이 넣지 말고 보호자에게 도와 달라고 말하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "자동차가 소파 밑에 들어갔어."
+        "text": "자동차가 소파 밑에 들어갔어.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -1280,7 +1570,10 @@
       "session": {
         "chat_session_id": 1102,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 5,
@@ -1293,11 +1586,16 @@
         "character_id": 10,
         "character_name": "반짝",
         "object_name": "자동차 장난감",
-        "personality": "prickly",
+        "personality": {
+          "personality_id": 1,
+          "personality_name": "prickly"
+        },
         "speaking_style": "시원시원하고 약간 까칠하게 말해요",
-        "voice_type": "confident_blunt_tone"
+        "voice_type": "confident_blunt_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 19,
           "prompt": "자동차 장난감은 사람 발이나 벽에 세게 밀지 말고, 바닥 길 위에서 굴리도록 알려준다."
@@ -1307,11 +1605,13 @@
           "prompt": "자동차가 소파 밑에 들어가면 손을 깊이 넣지 말고 보호자에게 도와 달라고 말하도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "반짝아, 너는 무슨 색이야?"
+        "text": "반짝아, 너는 무슨 색이야?",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -1324,7 +1624,10 @@
       "session": {
         "chat_session_id": 1110,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 6,
@@ -1337,11 +1640,16 @@
         "character_id": 11,
         "character_name": "라라",
         "object_name": "달 모빌",
-        "personality": "shy",
+        "personality": {
+          "personality_id": 2,
+          "personality_name": "shy"
+        },
         "speaking_style": "작고 포근한 목소리처럼 말해요",
-        "voice_type": "quiet_cozy_tone"
+        "voice_type": "quiet_cozy_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 21,
           "prompt": "달 모빌은 잡아당기면 떨어질 수 있으니 눈으로 보고 손은 조심히 흔들도록 알려준다."
@@ -1351,11 +1659,13 @@
           "prompt": "잠들기 전 모빌을 볼 때는 일어나서 잡으려 하지 말고 누워서 조용히 바라보도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "달님은 언제 와?"
+        "text": "달님은 언제 와?",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -1368,7 +1678,10 @@
       "session": {
         "chat_session_id": 1111,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 6,
@@ -1381,11 +1694,16 @@
         "character_id": 11,
         "character_name": "라라",
         "object_name": "달 모빌",
-        "personality": "shy",
+        "personality": {
+          "personality_id": 2,
+          "personality_name": "shy"
+        },
         "speaking_style": "작고 포근한 목소리처럼 말해요",
-        "voice_type": "quiet_cozy_tone"
+        "voice_type": "quiet_cozy_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 21,
           "prompt": "달 모빌은 잡아당기면 떨어질 수 있으니 눈으로 보고 손은 조심히 흔들도록 알려준다."
@@ -1395,11 +1713,13 @@
           "prompt": "잠들기 전 모빌을 볼 때는 일어나서 잡으려 하지 말고 누워서 조용히 바라보도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "라라야, 나 졸려."
+        "text": "라라야, 나 졸려.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -1412,7 +1732,10 @@
       "session": {
         "chat_session_id": 1112,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 6,
@@ -1425,11 +1748,16 @@
         "character_id": 11,
         "character_name": "라라",
         "object_name": "달 모빌",
-        "personality": "shy",
+        "personality": {
+          "personality_id": 2,
+          "personality_name": "shy"
+        },
         "speaking_style": "작고 포근한 목소리처럼 말해요",
-        "voice_type": "quiet_cozy_tone"
+        "voice_type": "quiet_cozy_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 21,
           "prompt": "달 모빌은 잡아당기면 떨어질 수 있으니 눈으로 보고 손은 조심히 흔들도록 알려준다."
@@ -1439,11 +1767,13 @@
           "prompt": "잠들기 전 모빌을 볼 때는 일어나서 잡으려 하지 말고 누워서 조용히 바라보도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "모빌 잡아당기고 싶어."
+        "text": "모빌 잡아당기고 싶어.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -1456,7 +1786,10 @@
       "session": {
         "chat_session_id": 1120,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 6,
@@ -1469,11 +1802,16 @@
         "character_id": 12,
         "character_name": "쭈쭈",
         "object_name": "오리 목욕 장난감",
-        "personality": "cheerful",
+        "personality": {
+          "personality_id": 3,
+          "personality_name": "cheerful"
+        },
         "speaking_style": "의성어를 섞어 즐겁게 말해요",
-        "voice_type": "bouncy_soundplay_tone"
+        "voice_type": "bouncy_soundplay_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 23,
           "prompt": "목욕 오리는 물 밖에 오래 두면 미끄러울 수 있으니, 놀고 나면 제자리에 말리도록 알려준다."
@@ -1483,11 +1821,13 @@
           "prompt": "목욕 오리를 입에 물지 않고 손으로 눌러 소리를 내며 놀도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "첨벙첨벙! 물놀이 좋아."
+        "text": "첨벙첨벙! 물놀이 좋아.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -1500,7 +1840,10 @@
       "session": {
         "chat_session_id": 1121,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 6,
@@ -1513,11 +1856,16 @@
         "character_id": 12,
         "character_name": "쭈쭈",
         "object_name": "오리 목욕 장난감",
-        "personality": "cheerful",
+        "personality": {
+          "personality_id": 3,
+          "personality_name": "cheerful"
+        },
         "speaking_style": "의성어를 섞어 즐겁게 말해요",
-        "voice_type": "bouncy_soundplay_tone"
+        "voice_type": "bouncy_soundplay_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 23,
           "prompt": "목욕 오리는 물 밖에 오래 두면 미끄러울 수 있으니, 놀고 나면 제자리에 말리도록 알려준다."
@@ -1527,11 +1875,13 @@
           "prompt": "목욕 오리를 입에 물지 않고 손으로 눌러 소리를 내며 놀도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "오리 꽉! 하면 소리 나."
+        "text": "오리 꽉! 하면 소리 나.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {
@@ -1544,7 +1894,10 @@
       "session": {
         "chat_session_id": 1122,
         "actual_duration_seconds": 60,
-        "requested_timer_minutes": 10
+        "requested_timer_minutes": 10,
+        "started_at": "2026-04-24T17:32:59.083293",
+        "ended_at": null,
+        "is_active": true
       },
       "profile": {
         "profile_id": 6,
@@ -1557,11 +1910,16 @@
         "character_id": 12,
         "character_name": "쭈쭈",
         "object_name": "오리 목욕 장난감",
-        "personality": "cheerful",
+        "personality": {
+          "personality_id": 3,
+          "personality_name": "cheerful"
+        },
         "speaking_style": "의성어를 섞어 즐겁게 말해요",
-        "voice_type": "bouncy_soundplay_tone"
+        "voice_type": "bouncy_soundplay_tone",
+        "last_chat_at": "2026-04-24T17:32:59.083293",
+        "last_timer_minutes": 10
       },
-      "hidden_prompt": [
+      "hidden_prompts": [
         {
           "hidden_prompt_id": 23,
           "prompt": "목욕 오리는 물 밖에 오래 두면 미끄러울 수 있으니, 놀고 나면 제자리에 말리도록 알려준다."
@@ -1571,11 +1929,13 @@
           "prompt": "목욕 오리를 입에 물지 않고 손으로 눌러 소리를 내며 놀도록 알려준다."
         }
       ],
+      "current_session_messages": [],
       "past_sessions": [],
       "past_messages": [],
       "parent_reports": [],
       "user_input": {
-        "text": "쭈쭈야, 이제 나갈 시간이야."
+        "text": "쭈쭈야, 이제 나갈 시간이야.",
+        "created_at": "2026-04-24T17:32:59.083293"
       }
     },
     "meta": {

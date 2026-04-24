@@ -24,29 +24,13 @@ async def run_automated_tests():
     with open(test_cases_path, "r", encoding="utf-8") as f:
         test_cases = json.load(f)
 
-    # 2. 테스트 환경 설정 (고정 캐릭터)
-    test_character = CharacterInfo(
-        character_id=99,
-        character_name="배꼼이",
-        object_name="북극곰 인형",
-        personality="다정하고 호기심 많음",
-        speaking_style="아이처럼 순수하고 밝게",
-        voice_type="BRIGHT"
-    )
-    
-    test_session = SessionInfo(
-        chat_session_id=999,
-        actual_duration_seconds=120,
-        requested_timer_minutes=10
-    )
-
     results = []
     print("\n" + "="*100)
     print(f"{'연령':<4} | {'아이의 입력':<25} | {'AI의 답변 (텍스트)':<40} | {'감정/액션'}")
     print("-" * 100)
 
-    # 3. 테스트 실행 (처음 3개만 샘플링)
-    for case in test_cases[:3]:
+    # 3. 테스트 실행 (전체 실행)
+    for case in test_cases:
         request_data = case["request"]
         
         # Pydantic 모델로 변환

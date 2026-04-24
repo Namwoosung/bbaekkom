@@ -16,10 +16,10 @@ pipeline {
 
         stage('2. Backend Build Test') {
             when {
-                changeset "back-end/**"
+                changeset "backend/**"
             }
             steps {
-                dir('back-end') {
+                dir('backend') {
                     echo "============================================="
                     echo "🛠️ [Step 1] Gradle 실행 권한 부여"
                     echo "============================================="

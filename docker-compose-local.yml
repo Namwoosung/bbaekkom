@@ -18,7 +18,7 @@ services:
   bbaekkom-backend:
     container_name: bbaekkom-backend-local
     build:
-      context: ./back-end
+      context: ./backend
       dockerfile: Dockerfile
     ports:
       - "8080:8080"
@@ -54,7 +54,7 @@ services:
   bbaekkom-frontend:
     container_name: bbaekkom-frontend-local
     build:
-      context: ./front-end
+      context: ./frontend
       dockerfile: Dockerfile
     ports:
       - "8081:8081"

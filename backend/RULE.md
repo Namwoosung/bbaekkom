@@ -46,7 +46,28 @@
 - Entity 클래스 내부에 Inline Enum 클래스를 선언하지 마세요.
 - DTO 통신 및 비즈니스 간에 재사용되는 Enum 타입은 반드시 **`com.samulnori.bbaekkom.common.enums`** 등의 별도 공통(혹은 명시적 도메인) 패키지 파일로 밖으로 분리해서 관리합니다.
 
-## 8. 💡 기타 주의 사항
+## 8. 🚨 예외 처리 (Exception Handling) 규칙
+
+- **커스텀 예외 베이스 클래스:** 모든 비즈니스 예외는 `com.samulnori.bbaekkom.common.exception.BbaekkomException`을 상속받거나 직접 사용합니다.
+- **에러 코드 관리:** 에러 코드는 `com.samulnori.bbaekkom.common.exception.ErrorCode` Enum에 도메인별 섹션으로 추가하여 관리합니다. 새로운 에러 상황이 필요하면 해당 도메인 섹션에 항목을 추가하세요.
+- **예외 throw 방식:** Service 계층에서 예외가 필요한 경우 `throw new BbaekkomException(ErrorCode.XXX)` 형태로 사용합니다.
+  ```java
+  // 올바른 예시
+  User user = userRepository.findById(id)
+          .orElseThrow(() -> new BbaekkomException(ErrorCode.USER_NOT_FOUND));
+  ```
+
+## 9. ✅ 유효성 검사 (Validation) 규칙
+
+- **의존성:** `spring-boot-starter-validation`이 `build.gradle`에 포함되어 있습니다.
+- **Request 객체 검증:** Controller에서 `@RequestBody`를 받을 때는 반드시 `@Valid` 어노테이션을 붙여 유효성 검사를 수행합니다.
+  ```java
+  public ResponseEntity<?> create(@RequestBody @Valid CreateUserRequest request) { ... }
+  ```
+- **경로/쿼리 파라미터 검증:** `@PathVariable`, `@RequestParam` 검증이 필요한 경우 Controller 클래스에 `@Validated`를 붙입니다.
+- **검증 실패 응답:** 유효성 검사 실패 시 `GlobalExceptionHandler`가 자동으로 잡아 `ApiResponse` JSON 형식의 400 Bad Request로 응답합니다. 별도 처리가 필요하지 않습니다.
+
+## 10. 💡 기타 주의 사항
 
 - 코드 생성 및 리팩토링 과정에서 남겨진 중요한 주석이나 Javadoc은 특별한 이유가 없다면 함부로 지우지 마세요.
 - 데이터베이스 비밀번호나 API Key 등 민감한 인프라 환경 변수는 하드코딩하지 않고, `.env` 파일과 시스템 Spring 설정을 활용해 주입받는 방식을 취하세요.

@@ -45,33 +45,22 @@ async def run_automated_tests():
     print(f"{'연령':<4} | {'아이의 입력':<25} | {'AI의 답변 (텍스트)':<40} | {'감정/액션'}")
     print("-" * 100)
 
-    # 3. 테스트 실행 (처음 10개만 먼저 샘플링하거나 전체 실행 가능)
-    # 50개 전체를 돌리면 크레딧이 많이 소모되므로, 여기서는 루프를 돕니다.
-    for case in test_cases:
-        # 나이에 따른 발달 단계 매핑 (가이드라인 준수)
-        birth_year = date.today().year - case["age"]
-        profile = ProfileInfo(
-            profile_id=1,
-            name="테스트아이",
-            birth_date=date(birth_year, 1, 1),
-            gender=Gender.MALE,
-            development_level=case["age"]
-        )
-
-        request = ChatRequest(
-            session=test_session,
-            profile=profile,
-            character=test_character,
-            hidden_prompt=[],
-            user_input=UserInput(text=case["input"])
-        )
+    # 3. 테스트 실행 (처음 3개만 샘플링)
+    for case in test_cases[:3]:
+        request_data = case["request"]
+        
+        # Pydantic 모델로 변환
+        request = ChatRequest(**request_data)
 
         try:
             # 서비스 호출
             response: ChatResponse = await generate_child_friendly_reply(request)
             
             res_data = response.data.response
-            print(f"{case['age']}세  | {case['input']:<25} | {res_data.text[:38]:<40} | {res_data.emotion}/{res_data.animation}")
+            profile_name = request.profile.name
+            char_name = request.character.character_name
+            
+            print(f"{profile_name}({request.profile.development_level}레벨) | {char_name}: {request.user_input.text[:20]:<20} | AI: {res_data.text[:30]:<30} | {res_data.emotion}/{res_data.animation}")
             
             # 결과 저장용 데이터 구성
             results.append({
@@ -79,7 +68,7 @@ async def run_automated_tests():
                 "ai_response": response.model_dump(),
             })
         except Exception as e:
-            print(f"{case['age']}세  | {case['input']:<25} | ERROR: {str(e)}")
+            print(f"ERROR: {request.profile.name} | {request.character.character_name} | {request.user_input.text} | {str(e)}")
 
     # 4. 최종 결과 파일 저장
     output_path = "app/tests/llm_chat/test_results.json"

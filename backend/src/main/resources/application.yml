@@ -27,3 +27,7 @@ cloud:
       static: ${S3_REGION}
     stack:
       auto: false
+
+sqids:
+  min-length: ${SQIDS_MIN_LENGTH}
+  alphabet: ${SQIDS_ALPHABET}

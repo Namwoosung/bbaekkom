@@ -1,9 +1,14 @@
 import logging
+import json
+import time
+from datetime import date
+from typing import Dict, Any
 from openai import AsyncOpenAI
 from app.core.config import settings
 from app.core.exceptions import LLMException
 
-from app.domains.llm_chat.prompts import CHILD_FRIENDLY_CHAT_PROMPT
+from app.domains.llm_chat.prompts import SYSTEM_CHAT_PROMPT
+from app.domains.llm_chat.schemas import ChatRequest, ChatResponse, ChatData, Metrics, MemoryData, UsedHiddenPrompt, ResponseContent
 
 logger = logging.getLogger(__name__)
 
@@ -13,26 +18,121 @@ client = AsyncOpenAI(
     base_url=settings.gms_base_url
 )
 
-async def generate_child_friendly_reply(message: str) -> str:
+async def generate_child_friendly_reply(request: ChatRequest) -> ChatResponse:
     """
-    prompt : 아이들을 위한 친절한 답변을 생성합니다. (1-2줄, 표준어, 쉬운 단어 사용)
+    사용자 프로필과 캐릭터 정보를 바탕으로 아이들을 위한 다정한 답변을 생성합니다.
     """
+    start_time = time.time()
+    
+    # 히든 프롬프트 텍스트 구성
+    hidden_prompts_text = ""
+    if request.hidden_prompt:
+        for hp in request.hidden_prompt:
+            hidden_prompts_text += f"- ID {hp.hidden_prompt_id}: {hp.prompt}\n"
+    else:
+        hidden_prompts_text = "없음"
+
+    # 시스템 프롬프트 채우기
+    formatted_system_prompt = SYSTEM_CHAT_PROMPT.format(
+        character_name=request.character.character_name,
+        object_name=request.character.object_name,
+        personality=request.character.personality,
+        speaking_style=request.character.speaking_style,
+        profile_name=request.profile.name,
+        birth_date=request.profile.birth_date,
+        current_date=date.today().isoformat(),
+        development_level=request.profile.development_level,
+        hidden_prompts_text=hidden_prompts_text
+    )
+
     try:
         response = await client.chat.completions.create(
             model=settings.gms_model,
             messages=[
-                {"role": "developer", "content": CHILD_FRIENDLY_CHAT_PROMPT},
-                {"role": "user", "content": message}
+                {"role": "system", "content": formatted_system_prompt},
+                {"role": "user", "content": request.user_input.text}
             ],
-            max_completion_tokens=1000
+            max_completion_tokens=4000
         )
         
-        reply = response.choices[0].message.content.strip()
-        return reply
+        # 지연 시간 및 토큰 정보 계산
+        end_time = time.time()
+        latency_ms = int((end_time - start_time) * 1000)
+        prompt_tokens = response.usage.prompt_tokens
+        completion_tokens = response.usage.completion_tokens
+        
+        # LLM 응답 추출
+        llm_content = response.choices[0].message.content
+        if llm_content is None:
+            llm_content = ""
+        else:
+            llm_content = llm_content.strip()
 
+        if not llm_content:
+            raise LLMException(
+                message="LLM 응답이 비어있습니다. 프롬프트나 모델 설정을 확인해주세요.",
+                data={"finish_reason": response.choices[0].finish_reason}
+            )
+
+        # JSON 형식만 추출
+        import re
+        llm_json = {}
+        json_match = re.search(r'\{.*\}', llm_content, re.DOTALL)
+        
+        try:
+            if json_match:
+                llm_json = json.loads(json_match.group())
+            else:
+                llm_json = json.loads(llm_content)
+        except json.JSONDecodeError as e:
+            logger.error(f"JSON Decode Error: {str(e)} | Raw Content: {llm_content}")
+            raise LLMException(
+                message="LLM 응답을 JSON으로 파싱할 수 없습니다.",
+                data={"raw_content": llm_content, "error": str(e)}
+            )
+        
+        # used_hidden_prompts 매핑
+        used_hidden_prompts = []
+        for uhp in llm_json.get("used_hidden_prompts", []):
+            used_hidden_prompts.append(UsedHiddenPrompt(
+                hidden_prompt_id=uhp.get("hidden_prompt_id"),
+                applied=uhp.get("applied", False),
+                reason=uhp.get("reason", "")
+            ))
+
+        # 응답 구성
+        chat_data = ChatData(
+            memory=MemoryData(
+                used_memories=[], # 현재는 빈 데이터
+                used_hidden_prompts=used_hidden_prompts
+            ),
+            response=ResponseContent(
+                text=llm_json["response"]["text"],
+                display_text=llm_json["response"]["display_text"],
+                tts_text=llm_json["response"]["tts_text"],
+                emotion=llm_json["response"]["emotion"],
+                animation=llm_json["response"]["animation"]
+            ),
+            metrics=Metrics(
+                latency_ms=latency_ms,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                model=settings.gms_model
+            )
+        )
+
+        return ChatResponse(
+            success=True,
+            message="Conversation processed successfully",
+            data=chat_data
+        )
+
+    except LLMException:
+        # 커스텀 예외는 그대로 상위로 던짐 (전역 핸들러가 처리)
+        raise
     except Exception as e:
         logger.exception(f"LLM Chat Service Error: {str(e)}")
         raise LLMException(
-            message="답변을 생성하는 도중 오류가 발생했습니다.",
+            message="알 수 없는 오류가 발생했습니다.",
             data={"detail": str(e)}
         )

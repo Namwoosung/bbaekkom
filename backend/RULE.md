@@ -1,0 +1,51 @@
+# 🤖 Bbaekkom Backend AI Assistant Rules (RULE.md)
+
+> **이 문서는 백엔드 코드 작성 시 AI 어시스턴트가 반드시 준수해야 하는 구체적이고 엄격한 개발 컨벤션 및 제약 조건입니다.** AI는 작업 전 항상 이 문서를 참조하여 코드의 일관성과 구조를 망치지 않도록 해야 합니다.
+
+## 1. 🏗️ 프로젝트 구조 및 환경
+
+- **작업 범위 제한 (Monorepo 구조):** 이 프로젝트는 모노레포 구조이므로, 백엔드 코드는 반드시 **`backend/`** 디렉토리 내부에 작성되어야 합니다. 명시적인 지시가 없는 한 프론트엔드(`frontend/`)나 루트 공통 파일 영역을 절대 수정하지 마세요.
+- **기술 스택 및 버전**
+  - **언어:** Java 21
+  - **프레임워크:** Spring Boot 3.5.13
+  - **빌드 툴:** Gradle
+
+## 2. ⚙️ 설정 파일 (Configuration) 규칙
+
+- **YAML 사용:** Spring Boot 설정 파일 정의 시 `application.properties` 형식은 생성하거나 사용하지 않으며, 무조건 **`application.yml`** (또는 profile-specific yaml) 기반으로 작성하고 수정해야 합니다.
+
+## 3. 🏛️ 아키텍처 및 비즈니스 로직 규칙 (Layered & DDD)
+
+- **계층형 아키텍처 준수:** 모든 로직은 반드시 `Controller -> Service -> Repository` 계층 흐름을 지켜야 합니다.
+- **비즈니스 로직 격리:** 조건문 처리 로직 등 핵심 비즈니스 로직은 **절대 Controller에 작성해서는 안 되며**, 무조건 Service 계층 내부에 존재해야 합니다.
+- **도메인 단위 구조 (DDD):** 기능 단위로 패키지를 구성합니다. (예: `domain/user`, `domain/report`) 각 도메인 내부에 `controller`, `service`, `entity`, `repository` 등의 패키지를 생성하여 묶어냅니다.
+- **Config:** 설정 파일은 `com.samulnori.bbaekkom.config` 패키지에 생성합니다.
+
+## 4. 🧱 의존성 주입 (Dependency Injection) 컨벤션
+
+- **필드 주입 금지:** 클래스에 의존성을 주입할 때 필드 주입(`@Autowired`)을 절대로 사용하지 마세요.
+- **생성자 주입 강제:** 모든 의존성은 불변성(Immutability)을 지니도록 작성하며, 편리함을 위해 Lombok의 **`@RequiredArgsConstructor`** 를 이용한 생성자 주입 방식으로만 작성합니다. (필드는 `private final` 선언)
+
+## 5. 🗄️ JPA Entity 설계 규약
+
+- **지연 로딩(LAZY) 필수:** 모든 연관 관계(`@ManyToOne`, `@OneToOne`)에는 반드시 `fetch = FetchType.LAZY` 속성을 표기하여 N+1 문제를 원천 차단합니다.
+- **DB 스키마 강제 매핑:** SQL 테이블에 오타가 존재한다면 사용자에게 반드시 알리고 작업합니다.
+- **타입 변환:** `TINYINT(1)` 컬럼은 Java 도메인 상에서 `Boolean` 객체 타입으로 처리합니다.
+
+## 6. 📤 요청/응답(DTO) 컨벤션
+
+- 포괄적인 이름(`xxxDto`) 사용을 금지하며, 입력과 출력 방향에 따라 반드시 **`xxxRequest`, `xxxResponse`** 의 명명 규칙을 적용합니다.
+- **최상위 래핑(Wrapping):** 컨트롤러의 모든 응답 반환 값은 `com.samulnori.bbaekkom.common.response`에 있는 **`ApiResponse<T>`** 형식에 담아 내보냅니다.
+- **페이지네이션:** 모든 페이지네이션은 `PageResponse<T>` 형식에 담아 내보냅니다. 이 또한 최상위 래핑으로 한 번 더 감싸서 내보냅니다.
+- **DTO 불변 객체화:** DTO의 모든 필드는 `private final`로 선언하고 무분별한 Setter를 차단합니다. 생성자 대신 **`@Builder`** 패턴을 사용합니다. 기본 생성자(`@NoArgsConstructor`)는 가급적 사용을 피하거나, 필요 시 `AccessLevel.PROTECTED` 로 봉쇄합니다.
+
+## 7. 🗂️ Enum (상수형 데이터) 규칙
+
+- Entity 클래스 내부에 Inline Enum 클래스를 선언하지 마세요.
+- DTO 통신 및 비즈니스 간에 재사용되는 Enum 타입은 반드시 **`com.samulnori.bbaekkom.common.enums`** 등의 별도 공통(혹은 명시적 도메인) 패키지 파일로 밖으로 분리해서 관리합니다.
+
+## 8. 💡 기타 주의 사항
+
+- 코드 생성 및 리팩토링 과정에서 남겨진 중요한 주석이나 Javadoc은 특별한 이유가 없다면 함부로 지우지 마세요.
+- 데이터베이스 비밀번호나 API Key 등 민감한 인프라 환경 변수는 하드코딩하지 않고, `.env` 파일과 시스템 Spring 설정을 활용해 주입받는 방식을 취하세요.
+- 주석은 상세하게 달아주고 메소드별로 Javadoc을 작성하세요.

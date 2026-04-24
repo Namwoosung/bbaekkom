@@ -34,7 +34,7 @@ local.properties
 *.keystore
 !debug.keystore
 .kotlin/
-!gradle/wrapper/gradle-wrapper.jar
+!gradle-wrapper.jar
 
 # node.js
 #

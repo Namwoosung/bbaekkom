@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 /**
  * 애플리케이션 전역 예외 처리 핸들러.
@@ -139,6 +141,38 @@ public class GlobalExceptionHandler {
                 return ResponseEntity
                                 .status(HttpStatus.BAD_REQUEST)
                                 .body(ApiResponse.error(HttpStatus.BAD_REQUEST.value(), message));
+        }
+
+        /**
+         * 필수 multipart 요청 파트 누락 예외({@link MissingServletRequestPartException}) 처리.
+         *
+         * @param e 발생한 MissingServletRequestPartException
+         * @return 400 Bad Request를 담은 ApiResponse
+         */
+        @ExceptionHandler(MissingServletRequestPartException.class)
+        public ResponseEntity<ApiResponse<?>> handleMissingServletRequestPartException(
+                        MissingServletRequestPartException e) {
+                String message = e.getRequestPartName() + ": 필수 요청 파트가 누락되었습니다.";
+                log.warn("[MissingServletRequestPartException] {}", message);
+                return ResponseEntity
+                                .status(HttpStatus.BAD_REQUEST)
+                                .body(ApiResponse.error(HttpStatus.BAD_REQUEST.value(), message));
+        }
+
+        /**
+         * 지원하지 않는 Content-Type 예외({@link HttpMediaTypeNotSupportedException}) 처리.
+         *
+         * @param e 발생한 HttpMediaTypeNotSupportedException
+         * @return 415 Unsupported Media Type을 담은 ApiResponse
+         */
+        @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+        public ResponseEntity<ApiResponse<?>> handleHttpMediaTypeNotSupportedException(
+                        HttpMediaTypeNotSupportedException e) {
+                log.warn("[HttpMediaTypeNotSupportedException] {}", e.getMessage());
+                return ResponseEntity
+                                .status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                                .body(ApiResponse.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(),
+                                                ErrorCode.UNSUPPORTED_MEDIA_TYPE.getMessage()));
         }
 
         /**

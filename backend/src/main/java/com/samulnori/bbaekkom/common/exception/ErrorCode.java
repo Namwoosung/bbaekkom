@@ -59,6 +59,12 @@ public enum ErrorCode {
     // ========================
     /** 존재하지 않는 채팅 세션 */
     CHAT_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 채팅 세션입니다."),
+    /** 이미 종료된 채팅 세션 */
+    CHAT_SESSION_ALREADY_ENDED(HttpStatus.BAD_REQUEST, "이미 종료된 대화 세션입니다."),
+    /** SSE 연결 실패 */
+    SSE_CONNECTION_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "SSE 연결에 실패했습니다."),
+    /** SSE 데이터 전송 실패 */
+    SSE_SEND_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "SSE 데이터 전송에 실패했습니다."),
 
     // ========================
     // 보고서 (Report)

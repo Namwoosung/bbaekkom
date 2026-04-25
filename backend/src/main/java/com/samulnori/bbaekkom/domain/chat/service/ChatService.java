@@ -37,8 +37,8 @@ public class ChatService {
      */
     @Transactional
     public ChatCreateResponse createChatSession(Long userId, ChatCreateRequest request) {
-        // 1. 캐릭터 존재 여부 검증
-        Character character = characterRepository.findById(request.getCharacterId())
+        // 1. 캐릭터 존재 여부 검증 (최적화: JOIN FETCH로 Profile까지 한 번에 로드)
+        Character character = characterRepository.findByIdWithProfile(request.getCharacterId())
                 .orElseThrow(() -> new BbaekkomException(ErrorCode.CHARACTER_NOT_FOUND));
 
         // 2. 캐릭터 소유권 검증 (character → profile → user 체인으로 확인)

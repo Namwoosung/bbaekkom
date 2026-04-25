@@ -124,4 +124,32 @@ public class ChatSseService {
             }
         }
     }
+
+    /**
+     * 대화 세션 종료 이벤트를 전송하고 SSE 연결을 정리합니다.
+     *
+     * @param chatSessionId 종료된 채팅 세션 ID
+     */
+    public void completeSession(Long chatSessionId) {
+        SseEmitter emitter = emitters.remove(chatSessionId);
+        if (emitter == null) {
+            log.info("SSE 종료 대상 연결 없음 - chatSessionId: {}", chatSessionId);
+            return;
+        }
+
+        ChatSubscribeResponse endData = ChatSubscribeResponse.builder()
+                .status(ChatSseStatus.DISCONNECTED)
+                .build();
+
+        try {
+            emitter.send(SseEmitter.event()
+                    .name(ChatSseEventType.END.getValue())
+                    .data(endData));
+        } catch (IOException e) {
+            log.warn("SSE 종료 이벤트 전송 실패 - chatSessionId: {}", chatSessionId, e);
+        } finally {
+            emitter.complete();
+            log.info("SSE 연결 정리 완료 - chatSessionId: {}", chatSessionId);
+        }
+    }
 }

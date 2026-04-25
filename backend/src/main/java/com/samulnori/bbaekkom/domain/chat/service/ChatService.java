@@ -7,6 +7,7 @@ import com.samulnori.bbaekkom.domain.character.entity.Character;
 import com.samulnori.bbaekkom.domain.character.repository.CharacterRepository;
 import com.samulnori.bbaekkom.domain.chat.dto.request.ChatCreateRequest;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatCreateResponse;
+import com.samulnori.bbaekkom.domain.chat.dto.response.ChatEndResponse;
 import com.samulnori.bbaekkom.domain.chat.entity.ChatSession;
 import com.samulnori.bbaekkom.domain.chat.repository.ChatSessionRepository;
 import lombok.RequiredArgsConstructor;
@@ -46,6 +47,7 @@ public class ChatService {
 
     private final ChatSessionRepository chatSessionRepository;
     private final CharacterRepository characterRepository;
+    private final ChatSseService chatSseService;
     private final SqidsUtils sqidsUtils;
 
     /**
@@ -155,5 +157,40 @@ public class ChatService {
         }
 
         return contentType.split(";")[0].trim().toLowerCase();
+    }
+
+    @Transactional
+    public ChatEndResponse endChatSession(Long userId, String encodedSessionId) {
+        ChatSession chatSession = findOwnedChatSession(userId, encodedSessionId);
+
+        if (!chatSession.getIsActive()) {
+            throw new BbaekkomException(ErrorCode.CHAT_SESSION_ALREADY_ENDED);
+        }
+
+        chatSession.end();
+        chatSseService.completeSession(chatSession.getId());
+
+        return ChatEndResponse.builder()
+                .chatSessionId(encodedSessionId)
+                .actualDurationSeconds(chatSession.getActualDurationSeconds())
+                .endedAt(chatSession.getEndedAt())
+                .build();
+    }
+
+    private ChatSession findOwnedChatSession(Long userId, String encodedSessionId) {
+        Long chatSessionId = sqidsUtils.decode(encodedSessionId);
+        if (chatSessionId == null) {
+            throw new BbaekkomException(ErrorCode.CHAT_SESSION_NOT_FOUND);
+        }
+
+        ChatSession chatSession = chatSessionRepository.findByIdWithProfile(chatSessionId)
+                .orElseThrow(() -> new BbaekkomException(ErrorCode.CHAT_SESSION_NOT_FOUND));
+
+        Long ownerId = chatSession.getCharacter().getProfile().getUser().getId();
+        if (!ownerId.equals(userId)) {
+            throw new BbaekkomException(ErrorCode.FORBIDDEN);
+        }
+
+        return chatSession;
     }
 }

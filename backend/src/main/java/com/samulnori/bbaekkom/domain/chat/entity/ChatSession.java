@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -69,5 +70,12 @@ public class ChatSession {
                 .character(character)
                 .requestedTimerMinutes(requestedTimerMinutes)
                 .build();
+    }
+
+    public void end() {
+        LocalDateTime now = LocalDateTime.now();
+        this.isActive = false;
+        this.endedAt = now;
+        this.actualDurationSeconds = (int) Math.max(0, Duration.between(startedAt, now).getSeconds());
     }
 }

@@ -23,6 +23,8 @@ public enum ErrorCode {
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 리소스를 찾을 수 없습니다."),
     /** 지원하지 않는 HTTP 메서드 */
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 HTTP 메서드입니다."),
+    /** 지원하지 않는 Content-Type */
+    UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 Content-Type입니다."),
     /** 중복된 리소스 (DB Unique 제약 조건 위반 등) */
     DUPLICATE_RESOURCE(HttpStatus.CONFLICT, "이미 존재하는 리소스입니다."),
     /** 파일 업로드 용량 초과 */
@@ -61,6 +63,10 @@ public enum ErrorCode {
     CHAT_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 채팅 세션입니다."),
     /** 이미 종료된 채팅 세션 */
     CHAT_SESSION_ALREADY_ENDED(HttpStatus.BAD_REQUEST, "이미 종료된 대화 세션입니다."),
+    /** 음성 파일 누락 */
+    CHAT_AUDIO_FILE_REQUIRED(HttpStatus.BAD_REQUEST, "음성 파일은 필수입니다."),
+    /** 지원하지 않는 음성 파일 형식 */
+    UNSUPPORTED_AUDIO_CONTENT_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 음성 파일 형식입니다."),
     /** SSE 연결 실패 */
     SSE_CONNECTION_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "SSE 연결에 실패했습니다."),
     /** SSE 데이터 전송 실패 */

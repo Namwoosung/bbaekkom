@@ -2,6 +2,7 @@ package com.samulnori.bbaekkom.domain.character.controller;
 
 import com.samulnori.bbaekkom.common.dto.ApiResponse;
 import com.samulnori.bbaekkom.domain.character.dto.request.HiddenPromptCreateRequest;
+import com.samulnori.bbaekkom.domain.character.dto.request.HiddenPromptUpdateRequest;
 import com.samulnori.bbaekkom.domain.character.dto.response.HiddenPromptListResponse;
 import com.samulnori.bbaekkom.domain.character.dto.response.HiddenPromptSummaryResponse;
 import com.samulnori.bbaekkom.domain.character.service.HiddenPromptService;
@@ -19,6 +20,32 @@ import org.springframework.web.bind.annotation.*;
 public class HiddenPromptController {
 
     private final HiddenPromptService hiddenPromptService;
+
+    /**
+     * 히든 프롬프트 수정 API
+     *
+     * @param characterId 캐릭터 ID
+     * @param promptId 프롬프트 ID
+     * @param request 수정 요청 정보
+     * @return 수정된 히든 프롬프트 요약 정보 응답
+     */
+    @PutMapping("/{character_id}/prompts/{prompt_id}")
+    public ResponseEntity<ApiResponse<HiddenPromptSummaryResponse>> updateHiddenPrompt(
+            @PathVariable("character_id") Long characterId,
+            @PathVariable("prompt_id") Long promptId,
+            @RequestBody @Valid HiddenPromptUpdateRequest request) {
+
+        // TODO: JWT 구현 완료 후 실제 권한 검증 로직 추가 필요
+
+        HiddenPromptSummaryResponse response = hiddenPromptService.updateHiddenPrompt(characterId, promptId, request);
+
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "히든 프롬프트 수정 성공",
+                        response));
+    }
 
     /**
      * 히든 프롬프트 생성 API

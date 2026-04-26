@@ -3,6 +3,7 @@ package com.samulnori.bbaekkom.domain.character.service;
 import com.samulnori.bbaekkom.common.exception.BbaekkomException;
 import com.samulnori.bbaekkom.common.exception.ErrorCode;
 import com.samulnori.bbaekkom.domain.character.dto.request.HiddenPromptCreateRequest;
+import com.samulnori.bbaekkom.domain.character.dto.request.HiddenPromptUpdateRequest;
 import com.samulnori.bbaekkom.domain.character.dto.response.HiddenPromptListResponse;
 import com.samulnori.bbaekkom.domain.character.dto.response.HiddenPromptSummaryResponse;
 import com.samulnori.bbaekkom.domain.character.entity.Character;
@@ -24,6 +25,36 @@ public class HiddenPromptService {
     private final HiddenPromptRepository hiddenPromptRepository;
 
     private static final int MAX_PROMPT_COUNT = 10;
+
+    /**
+     * 특정 캐릭터의 히든 프롬프트를 수정합니다.
+     *
+     * @param characterId 캐릭터 ID
+     * @param promptId 수정할 프롬프트 ID
+     * @param request 수정 요청 정보
+     * @return 수정된 히든 프롬프트 요약 정보
+     * @throws BbaekkomException 캐릭터나 프롬프트가 없거나 권한이 없는 경우
+     */
+    @Transactional
+    public HiddenPromptSummaryResponse updateHiddenPrompt(Long characterId, Long promptId, HiddenPromptUpdateRequest request) {
+        // 1. 캐릭터 존재 확인
+        if (!characterRepository.existsById(characterId)) {
+            throw new BbaekkomException(ErrorCode.CHARACTER_NOT_FOUND);
+        }
+
+        // 2. 프롬프트 존재 및 소유권 확인
+        HiddenPrompt hiddenPrompt = hiddenPromptRepository.findById(promptId)
+                .orElseThrow(() -> new BbaekkomException(ErrorCode.HIDDEN_PROMPT_NOT_FOUND));
+
+        if (!hiddenPrompt.getCharacter().getId().equals(characterId)) {
+            throw new BbaekkomException(ErrorCode.FORBIDDEN);
+        }
+
+        // 3. 수정
+        hiddenPrompt.update(request.getPrompt());
+
+        return HiddenPromptSummaryResponse.from(hiddenPrompt);
+    }
 
     /**
      * 특정 캐릭터의 히든 프롬프트를 생성합니다.

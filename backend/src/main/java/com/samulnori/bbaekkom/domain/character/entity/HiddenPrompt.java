@@ -64,4 +64,14 @@ public class HiddenPrompt {
                 .prompt(prompt)
                 .build();
     }
+
+    /**
+     * 히든 프롬프트 내용을 수정합니다.
+     * 
+     * @param prompt 수정할 프롬프트 내용
+     */
+    public void update(String prompt) {
+        this.prompt = prompt;
+        this.updatedAt = LocalDateTime.now();
+    }
 }

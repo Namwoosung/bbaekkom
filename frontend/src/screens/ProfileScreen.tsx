@@ -1,6 +1,12 @@
-import { useMemo } from 'react';
+import React, { useMemo, useEffect } from 'react';
 import { Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  Easing,
+} from 'react-native-reanimated';
 import type { ScreenName } from '../types/navigation';
 import { fetchProfileInfo, type ProfileInfo } from '../utils/api';
 import MyPageMenuItem from './mypage/components/MyPageMenuItem';
@@ -25,15 +31,29 @@ const MOCK_PROFILE: ProfileInfo = {
 };
 
 function ProfileScreen({ navigate }: ProfileScreenProps) {
-  const {
-    data: profile,
-  } = useQuery({
+  const opacity = useSharedValue(0);
+  const translateY = useSharedValue(20);
+
+  const { data: profile } = useQuery({
     queryKey: ['profile', PROFILE_ID],
     queryFn: () => fetchProfileInfo(PROFILE_ID),
     enabled: !USE_MOCK_PROFILE,
     staleTime: 1000 * 60 * 5,
   });
   const displayProfile = profile ?? MOCK_PROFILE;
+
+  useEffect(() => {
+    opacity.value = withTiming(1, { duration: 600 });
+    translateY.value = withTiming(0, {
+      duration: 600,
+      easing: Easing.out(Easing.back(1.5)),
+    });
+  }, [opacity, translateY]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateY: translateY.value }],
+  }));
 
   const { age, formattedBirthDate } = useMemo(() => {
     const birth = new Date(displayProfile.birthDate);
@@ -55,52 +75,64 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
 
   return (
     <View className="flex-1 bg-background-base">
-      <View className="mb-3 bg-white px-8 pb-12 pt-16">
-        <View className="flex-row items-center justify-between">
-          <View className="flex-row items-center">
-            <ProfileAvatar />
-
-            <View className="ml-5">
+      <Animated.View className="flex-1" style={animatedStyle}>
+        {/* Profile Representative Card */}
+        <View className="mb-6 px-6 pt-12">
+          <View className="rounded-[40px] bg-white p-8 shadow-sm border border-black/5">
+            <View className="flex-row items-center justify-between">
               <View className="flex-row items-center">
-                <Text className="font-extrabold text-3xl text-black">
-                  {displayProfile.name}
-                </Text>
-                <Text
-                  className={`ml-1 font-extrabold text-2xl ${
-                    displayProfile.gender === 'FEMALE'
-                      ? 'text-error'
-                      : 'text-info'
-                  }`}
-                >
-                  {getGenderIcon(displayProfile.gender)}
-                </Text>
+                <ProfileAvatar />
+                <View className="ml-5">
+                  <View className="flex-row items-center">
+                    <Text className="font-extrabold text-3xl text-black">
+                      {displayProfile.name}
+                    </Text>
+                    <Text
+                      className={`ml-1 font-extrabold text-2xl ${
+                        displayProfile.gender === 'FEMALE'
+                          ? 'text-error'
+                          : 'text-info'
+                      }`}
+                    >
+                      {getGenderIcon(displayProfile.gender)}
+                    </Text>
+                  </View>
+                  <Text className="mt-1 font-bold text-lg text-black/60">
+                    {age}세 ({formattedBirthDate}.)
+                  </Text>
+                </View>
               </View>
-              <Text className="mt-1 font-extrabold text-lg text-black">
-                {age}세 ({formattedBirthDate}.)
-              </Text>
+              <View className="h-12 w-12 items-center justify-center rounded-full bg-background-base">
+                <Text className="font-light text-2xl text-black/40">↕</Text>
+              </View>
             </View>
           </View>
-
-          <Text className="font-light text-4xl leading-9 text-black">↕</Text>
         </View>
-      </View>
 
-      <View className="mb-3 bg-white py-6">
-        <MyPageMenuItem
-          label="리포트 보기"
-          onPress={() => navigate('Report')}
-          showChevron
-        />
-        <MyPageMenuItem
-          label="설정"
-          onPress={() => navigate('Settings')}
-          showChevron
-        />
-      </View>
+        {/* Menu Section */}
+        <View className="flex-1 pt-2">
+          <View className="mb-6">
+            <MyPageMenuItem
+              label="리포트 보기"
+              onPress={() => navigate('Report')}
+              showChevron
+            />
+            <MyPageMenuItem
+              label="설정"
+              onPress={() => navigate('Settings')}
+              showChevron
+            />
+          </View>
 
-      <View className="bg-white py-4">
-        <MyPageMenuItem label="로그아웃" onPress={() => {}} />
-      </View>
+          <View className="mt-auto pb-10">
+            <MyPageMenuItem
+              label="로그아웃"
+              onPress={() => {}}
+              destructive
+            />
+          </View>
+        </View>
+      </Animated.View>
     </View>
   );
 }
@@ -109,11 +141,9 @@ function getGenderIcon(gender: 'MALE' | 'FEMALE' | null) {
   if (gender === 'FEMALE') {
     return '♀';
   }
-
   if (gender === 'MALE') {
     return '♂';
   }
-
   return '';
 }
 

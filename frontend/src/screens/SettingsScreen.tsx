@@ -1,6 +1,12 @@
-import { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Pressable, Text, View } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  Easing,
+} from 'react-native-reanimated';
 import type { ScreenName } from '../types/navigation';
 import { updatePin, verifyPin } from '../utils/api';
 import MyPageMenuItem from './mypage/components/MyPageMenuItem';
@@ -15,6 +21,22 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
   const [isNotificationEnabled, setIsNotificationEnabled] = useState(true);
   const [isPinModalVisible, setIsPinModalVisible] = useState(false);
   const [pinErrorMessage, setPinErrorMessage] = useState<string | null>(null);
+
+  const opacity = useSharedValue(0);
+  const translateY = useSharedValue(15);
+
+  useEffect(() => {
+    opacity.value = withTiming(1, { duration: 500 });
+    translateY.value = withTiming(0, {
+      duration: 500,
+      easing: Easing.out(Easing.quad),
+    });
+  }, [opacity, translateY]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateY: translateY.value }],
+  }));
 
   const pinMutation = useMutation({
     mutationFn: async ({
@@ -48,50 +70,63 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
 
   return (
     <View className="flex-1 bg-background-base">
-      <View className="bg-white px-6 py-4">
+      <View className="bg-white px-6 py-4 border-b border-black/5">
         <View className="flex-row items-center justify-between">
           <Pressable
             accessibilityLabel="마이페이지로 돌아가기"
             accessibilityRole="button"
             className="h-12 w-12 items-start justify-center"
-            hitSlop={8}
+            hitSlop={12}
             onPress={() => navigate('Profile')}
           >
-            <Text className="font-light text-4xl leading-10 text-black">‹</Text>
+            <Text className="font-light text-4xl leading-10 text-black/40">
+              ‹
+            </Text>
           </Pressable>
           <Text className="font-extrabold text-2xl text-black">설정</Text>
           <View className="h-12 w-12" />
         </View>
       </View>
 
-      <View className="bg-white px-8 pb-8 pt-6">
-        <Text className="mb-5 font-bold text-lg text-black/45">설정</Text>
-        <View className="flex-row items-center justify-between">
-          <Text className="font-bold text-lg text-black">앱 알림</Text>
-          <SettingToggle
-            value={isNotificationEnabled}
-            onValueChange={setIsNotificationEnabled}
+      <Animated.ScrollView
+        className="flex-1 pt-6"
+        showsVerticalScrollIndicator={false}
+        style={animatedStyle}
+      >
+        <SettingsSection title="일반">
+          <View className="min-h-16 flex-row items-center justify-between px-6 py-5">
+            <Text className="font-bold text-lg text-black">앱 알림</Text>
+            <SettingToggle
+              value={isNotificationEnabled}
+              onValueChange={setIsNotificationEnabled}
+            />
+          </View>
+        </SettingsSection>
+
+        <SettingsSection title="계정 관리">
+          <MyPageMenuItem
+            label="PIN 번호 수정"
+            onPress={openPinModal}
+            showChevron
           />
-        </View>
-      </View>
+          <MyPageMenuItem
+            label="회원 탈퇴"
+            onPress={() => {}}
+            destructive
+            showChevron
+          />
+        </SettingsSection>
 
-      <View className="h-3 bg-background-base" />
+        <SettingsSection title="서비스 정보">
+          <View className="min-h-16 flex-row items-center justify-between px-8 py-5">
+            <Text className="font-bold text-lg text-black">앱 버전</Text>
+            <Text className="font-bold text-lg text-black/40">v 1.0.0</Text>
+          </View>
+        </SettingsSection>
 
-      <View className="bg-white py-8">
-        <Text className="mb-3 px-8 font-bold text-lg text-black/45">계정</Text>
-        <MyPageMenuItem label="PIN 번호 수정" onPress={openPinModal} showChevron />
-        <MyPageMenuItem label="회원 탈퇴" onPress={() => {}} showChevron />
-      </View>
+        <View className="h-20" />
+      </Animated.ScrollView>
 
-      <View className="h-3 bg-background-base" />
-
-      <View className="bg-white py-8">
-        <Text className="mb-3 px-8 font-bold text-lg text-black/45">정보</Text>
-        <View className="min-h-16 flex-row items-center justify-between px-8 py-5">
-          <Text className="font-bold text-lg text-black">앱 버전</Text>
-          <Text className="font-bold text-lg text-black/50">v 1.0</Text>
-        </View>
-      </View>
       <PinEditModal
         errorMessage={pinErrorMessage}
         isSaving={pinMutation.isPending}
@@ -101,6 +136,21 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
         }
         visible={isPinModalVisible}
       />
+    </View>
+  );
+}
+
+function SettingsSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <View className="mb-8">
+      <Text className="mb-3 px-8 font-bold text-lg text-black/30">{title}</Text>
+      <View>{children}</View>
     </View>
   );
 }

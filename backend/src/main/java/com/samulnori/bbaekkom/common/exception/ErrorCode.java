@@ -55,6 +55,8 @@ public enum ErrorCode {
     // ========================
     /** 존재하지 않는 캐릭터 */
     CHARACTER_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 캐릭터입니다."),
+    /** 히든 프롬프트 개수 초과 */
+    HIDDEN_PROMPT_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "히든 프롬프트는 최대 10개까지 생성 가능합니다."),
 
     // ========================
     // 채팅 (Chat)

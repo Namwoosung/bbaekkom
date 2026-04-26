@@ -10,7 +10,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
+
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.OnDelete;
@@ -41,4 +43,25 @@ public class HiddenPrompt {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    @Builder
+    private HiddenPrompt(Character character, String prompt) {
+        this.character = character;
+        this.prompt = prompt;
+        this.createdAt = LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    /**
+     * 히든 프롬프트를 생성합니다.
+     * 
+     * @param character 소속 캐릭터
+     * @param prompt 프롬프트 내용
+     * @return 생성된 히든 프롬프트 엔티티
+     */
+    public static HiddenPrompt create(Character character, String prompt) {
+        return HiddenPrompt.builder()
+                .character(character)
+                .prompt(prompt)
+                .build();
+    }
 }

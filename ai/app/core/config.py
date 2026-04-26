@@ -1,4 +1,10 @@
+from pathlib import Path
 from pydantic_settings import BaseSettings
+
+
+AI_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
 
 class Settings(BaseSettings):
     # API Keys: .env 파일의 GMS_KEY 값을 자동으로 읽어옵니다.
@@ -9,7 +15,10 @@ class Settings(BaseSettings):
     project_name: str = "Bbaekkom AI Server"
 
     class Config:
-        env_file = ".env"
+        env_file = (
+            str(PROJECT_ROOT / ".env"),
+            str(AI_ROOT / ".env"),
+        )
         extra = "ignore"
 
 settings = Settings()

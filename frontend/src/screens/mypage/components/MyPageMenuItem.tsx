@@ -49,9 +49,8 @@ function MyPageMenuItem({
         style={animatedStyle}
       >
         <Text
-          className={`font-bold text-lg ${
-            destructive ? 'text-error' : 'text-black'
-          }`}
+          className={`font-bold text-lg ${destructive ? 'text-error' : 'text-black'
+            }`}
         >
           {label}
         </Text>

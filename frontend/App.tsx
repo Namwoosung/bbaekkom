@@ -9,6 +9,7 @@ import ProfileScreen from './src/screens/ProfileScreen';
 import ReportScreen from './src/screens/ReportScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import ProfileSelectScreen from './src/screens/ProfileSelectScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
 import type { ScreenName } from './src/types/navigation';
 
 function App() {
@@ -33,7 +34,10 @@ function AppContent() {
     setActiveScreen('ProfileSelect');
   };
 
-  const showBottomBar = activeScreen !== 'Login' && activeScreen !== 'ProfileSelect';
+  const showBottomBar =
+    activeScreen !== 'Login' &&
+    activeScreen !== 'ProfileSelect' &&
+    activeScreen !== 'Settings';
 
   return (
     <SafeAreaView className="flex-1 bg-background-base" edges={['top', 'bottom']}>
@@ -47,12 +51,12 @@ function AppContent() {
   );
 }
 
-function CurrentScreen({ 
-  screen, 
-  navigate, 
-  onLogin 
-}: { 
-  screen: ScreenName; 
+function CurrentScreen({
+  screen,
+  navigate,
+  onLogin
+}: {
+  screen: ScreenName;
   navigate: (screen: ScreenName) => void;
   onLogin: () => void;
 }) {
@@ -66,10 +70,12 @@ function CurrentScreen({
     case 'Report':
       return <ReportScreen />;
     case 'Profile':
-      return <ProfileScreen />;
+      return <ProfileScreen navigate={navigate} />;
+    case 'Settings':
+      return <SettingsScreen navigate={navigate} />;
     case 'Home':
     default:
-      return <HomeScreen />;
+      return <HomeScreen navigate={navigate} />;
   }
 }
 

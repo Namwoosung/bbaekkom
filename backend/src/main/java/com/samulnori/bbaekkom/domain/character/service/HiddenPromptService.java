@@ -57,6 +57,32 @@ public class HiddenPromptService {
     }
 
     /**
+     * 특정 캐릭터의 히든 프롬프트를 삭제합니다.
+     *
+     * @param characterId 캐릭터 ID
+     * @param promptId 삭제할 프롬프트 ID
+     * @throws BbaekkomException 캐릭터나 프롬프트가 없거나 권한이 없는 경우
+     */
+    @Transactional
+    public void deleteHiddenPrompt(Long characterId, Long promptId) {
+        // 1. 캐릭터 존재 확인
+        if (!characterRepository.existsById(characterId)) {
+            throw new BbaekkomException(ErrorCode.CHARACTER_NOT_FOUND);
+        }
+
+        // 2. 프롬프트 존재 및 소유권 확인
+        HiddenPrompt hiddenPrompt = hiddenPromptRepository.findById(promptId)
+                .orElseThrow(() -> new BbaekkomException(ErrorCode.HIDDEN_PROMPT_NOT_FOUND));
+
+        if (!hiddenPrompt.getCharacter().getId().equals(characterId)) {
+            throw new BbaekkomException(ErrorCode.FORBIDDEN);
+        }
+
+        // 3. 삭제
+        hiddenPromptRepository.delete(hiddenPrompt);
+    }
+
+    /**
      * 특정 캐릭터의 히든 프롬프트를 생성합니다.
      * 한 캐릭터당 최대 10개까지 생성 가능합니다.
      *

@@ -22,6 +22,30 @@ public class HiddenPromptController {
     private final HiddenPromptService hiddenPromptService;
 
     /**
+     * 히든 프롬프트 삭제 API
+     *
+     * @param characterId 캐릭터 ID
+     * @param promptId 프롬프트 ID
+     * @return 삭제 결과 응답
+     */
+    @DeleteMapping("/{character_id}/prompts/{prompt_id}")
+    public ResponseEntity<ApiResponse<Void>> deleteHiddenPrompt(
+            @PathVariable("character_id") Long characterId,
+            @PathVariable("prompt_id") Long promptId) {
+
+        // TODO: JWT 구현 완료 후 실제 권한 검증 로직 추가 필요
+
+        hiddenPromptService.deleteHiddenPrompt(characterId, promptId);
+
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "히든 프롬프트 삭제 성공",
+                        null));
+    }
+
+    /**
      * 히든 프롬프트 수정 API
      *
      * @param characterId 캐릭터 ID

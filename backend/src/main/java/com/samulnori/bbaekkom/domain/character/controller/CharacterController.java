@@ -75,4 +75,28 @@ public class CharacterController {
                         "캐릭터 상세 조회 성공",
                         response));
     }
+
+    /**
+     * 캐릭터 삭제 API
+     *
+     * @param profileId 프로필 ID
+     * @param characterId 캐릭터 ID
+     * @return 삭제 결과 응답
+     */
+    @DeleteMapping("/{profile_id}/characters/{character_id}")
+    public ResponseEntity<ApiResponse<Void>> deleteCharacter(
+            @PathVariable("profile_id") Long profileId,
+            @PathVariable("character_id") Long characterId) {
+
+        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID 검증 로직 추가 필요
+
+        characterService.deleteCharacter(profileId, characterId);
+
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "캐릭터 삭제 성공",
+                        null));
+    }
 }

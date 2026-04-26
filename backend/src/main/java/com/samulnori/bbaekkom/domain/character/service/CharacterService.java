@@ -44,14 +44,40 @@ public class CharacterService {
      * @throws BbaekkomException 캐릭터를 찾을 수 없거나 권한이 없는 경우
      */
     public CharacterDetailResponse getCharacterDetail(Long profileId, Long characterId) {
+        Character character = findCharacterByIdAndValidateOwnership(profileId, characterId);
+        return CharacterDetailResponse.from(character);
+    }
+
+    /**
+     * 캐릭터를 삭제합니다.
+     *
+     * @param profileId 프로필 ID
+     * @param characterId 삭제할 캐릭터 ID
+     * @throws BbaekkomException 캐릭터를 찾을 수 없거나 권한이 없는 경우
+     */
+    @Transactional
+    public void deleteCharacter(Long profileId, Long characterId) {
+        Character character = findCharacterByIdAndValidateOwnership(profileId, characterId);
+        characterRepository.delete(character);
+    }
+
+    /**
+     * 캐릭터 ID로 캐릭터를 조회하고, 요청한 프로필의 소유인지 검증합니다.
+     * 내부 공통 로직으로 활용합니다.
+     *
+     * @param profileId 프로필 ID
+     * @param characterId 캐릭터 ID
+     * @return 검증된 캐릭터 엔티티
+     * @throws BbaekkomException 캐릭터가 없거나 권한이 없는 경우
+     */
+    private Character findCharacterByIdAndValidateOwnership(Long profileId, Long characterId) {
         Character character = characterRepository.findById(characterId)
                 .orElseThrow(() -> new BbaekkomException(ErrorCode.CHARACTER_NOT_FOUND));
 
-        // 비즈니스 로직: 해당 캐릭터가 요청한 프로필의 소유인지 검증
         if (!character.getProfile().getId().equals(profileId)) {
             throw new BbaekkomException(ErrorCode.FORBIDDEN);
         }
 
-        return CharacterDetailResponse.from(character);
+        return character;
     }
 }

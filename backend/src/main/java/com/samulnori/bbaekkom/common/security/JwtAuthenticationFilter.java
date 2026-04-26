@@ -1,6 +1,8 @@
 package com.samulnori.bbaekkom.common.security;
 
 import com.samulnori.bbaekkom.common.exception.BbaekkomException;
+import com.samulnori.bbaekkom.common.exception.ErrorCode;
+import com.samulnori.bbaekkom.common.util.ErrorUtils;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,20 +19,21 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * 모든 HTTP 요청에서 Authorization 헤더의 JWT를 검증하는 필터.
  * 유효한 토큰이면 userId를 principal로 SecurityContext에 인증 정보를 설정하고,
- * 유효하지 않으면 SecurityContext를 비운 채 다음 필터로 진행합니다.
+ * 만료된 토큰이면 즉시 401을 반환하며,
+ * 유효하지 않은 토큰이면 SecurityContext를 비운 채 다음 필터로 진행합니다.
  */
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtProvider jwtProvider;
+    private final ErrorUtils errorUtils;
 
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,
             HttpServletResponse response,
-            FilterChain filterChain
-    ) throws ServletException, IOException {
+            FilterChain filterChain) throws ServletException, IOException {
 
         String token = extractBearerToken(request);
 
@@ -40,16 +43,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Long userId = jwtProvider.extractUserId(token);
 
                 // userId를 principal로 하는 인증 객체 생성 (권한 목록은 현재 비어 있음)
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(userId, null, Collections.emptyList());
+                UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(userId,
+                        null, Collections.emptyList());
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
                 SecurityContextHolder.getContext().setAuthentication(authentication);
 
             } catch (BbaekkomException e) {
-                // 유효하지 않거나 만료된 토큰 → SecurityContext 비움
-                // 이후 인가 단계에서 AuthenticationEntryPoint가 401을 반환
                 SecurityContextHolder.clearContext();
+
+                if (e.getErrorCode() == ErrorCode.EXPIRED_TOKEN) {
+                    // 만료된 토큰 → 클라이언트가 Refresh Token으로 재발급 시도
+                    errorUtils.writeErrorResponse(response, ErrorCode.EXPIRED_TOKEN);
+                    return; // 필터 체인 중단
+                }
+                // 위변조·형식 오류 등 → SecurityContext 비운 채 통과,
+                // 이후 인가 단계에서 AuthenticationEntryPoint가 401을 반환
             }
         }
 

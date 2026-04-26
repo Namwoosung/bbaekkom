@@ -19,12 +19,28 @@ REPORTS_DIR = Path(__file__).resolve().parent / "reports"
 REPORTS_DIR.mkdir(exist_ok=True)
 
 
+def validate_gms_key() -> None:
+    """
+    GMS 호출에 필요한 키가 로딩되어 있는지 runner 시작 시점에 확인한다.
+    """
+    from app.core.config import PROJECT_ROOT, AI_ROOT, settings
+
+    if settings.gms_key:
+        return
+
+    raise RuntimeError(
+        "GMS_KEY가 비어 있습니다. "
+        f"{PROJECT_ROOT / '.env'} 또는 {AI_ROOT / '.env'}에 GMS_KEY를 설정한 뒤 다시 실행하세요."
+    )
+
+
 def call_chat_api(client: TestClient, request_body: Dict[str, Any]) -> Dict[str, Any]:
     """
     FastAPI llm_chat 엔드포인트를 호출하고 JSON 응답을 반환한다.
     """
     response = client.post("/api/v1/chat/talk", json=request_body)
-    response.raise_for_status()
+    if response.status_code >= 400:
+        raise RuntimeError(response.text)
 
     return response.json()
 
@@ -33,6 +49,8 @@ def run() -> None:
     """
     basic_cases.json의 모든 케이스를 API로 실행하고 raw_results.json에 저장한다.
     """
+    validate_gms_key()
+
     with CASES_PATH.open("r", encoding="utf-8") as f:
         cases = json.load(f)
 

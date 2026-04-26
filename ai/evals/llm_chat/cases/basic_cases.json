@@ -5,7 +5,7 @@
         "chat_session_id": 1010,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -26,7 +26,7 @@
         },
         "speaking_style": "다정하게 맞장구치며 짧게 말해요",
         "voice_type": "warm_friendly_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -45,7 +45,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "토끼 인형 던지면 안 돼?",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -55,7 +55,7 @@
         "chat_session_id": 1011,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -76,7 +76,7 @@
         },
         "speaking_style": "다정하게 맞장구치며 짧게 말해요",
         "voice_type": "warm_friendly_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -95,7 +95,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "토리야, 나랑 같이 자자.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -105,7 +105,7 @@
         "chat_session_id": 1012,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -126,7 +126,7 @@
         },
         "speaking_style": "다정하게 맞장구치며 짧게 말해요",
         "voice_type": "warm_friendly_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -145,7 +145,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "나 오늘 사탕 먹었어!",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -155,7 +155,7 @@
         "chat_session_id": 1020,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -176,7 +176,7 @@
         },
         "speaking_style": "조심스럽게 질문하고 기다려줘요",
         "voice_type": "soft_careful_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -195,7 +195,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "구름은 어디서 와?",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -205,7 +205,7 @@
         "chat_session_id": 1021,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -226,7 +226,7 @@
         },
         "speaking_style": "조심스럽게 질문하고 기다려줘요",
         "voice_type": "soft_careful_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -245,7 +245,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "나 조금 무서워.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -255,7 +255,7 @@
         "chat_session_id": 1022,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -276,7 +276,7 @@
         },
         "speaking_style": "조심스럽게 질문하고 기다려줘요",
         "voice_type": "soft_careful_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -295,7 +295,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "몽실아, 너는 푹신해?",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -305,7 +305,7 @@
         "chat_session_id": 1030,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -326,7 +326,7 @@
         },
         "speaking_style": "장난스럽지만 선을 지키며 말해요",
         "voice_type": "playful_prickly_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -345,7 +345,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "내 공룡이 너보다 빨라!",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -355,7 +355,7 @@
         "chat_session_id": 1031,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -376,7 +376,7 @@
         },
         "speaking_style": "장난스럽지만 선을 지키며 말해요",
         "voice_type": "playful_prickly_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -395,7 +395,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "공룡 입에 넣어도 돼?",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -405,7 +405,7 @@
         "chat_session_id": 1032,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -426,7 +426,7 @@
         },
         "speaking_style": "장난스럽지만 선을 지키며 말해요",
         "voice_type": "playful_prickly_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -445,7 +445,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "너랑 안 놀아!",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -455,7 +455,7 @@
         "chat_session_id": 1040,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -476,7 +476,7 @@
         },
         "speaking_style": "천천히 안심시키는 말투예요",
         "voice_type": "calm_reassuring_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -495,7 +495,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "불 끄면 깜깜해.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -505,7 +505,7 @@
         "chat_session_id": 1041,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -526,7 +526,7 @@
         },
         "speaking_style": "천천히 안심시키는 말투예요",
         "voice_type": "calm_reassuring_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -545,7 +545,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "담요 목에 감고 뛸래.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -555,7 +555,7 @@
         "chat_session_id": 1042,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -576,7 +576,7 @@
         },
         "speaking_style": "천천히 안심시키는 말투예요",
         "voice_type": "calm_reassuring_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -595,7 +595,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "바미야, 안아줘.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -605,7 +605,7 @@
         "chat_session_id": 1050,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -626,7 +626,7 @@
         },
         "speaking_style": "또렷하고 신나게 설명해요",
         "voice_type": "clear_upbeat_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -645,7 +645,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "로봇은 밥 뭐 먹어?",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -655,7 +655,7 @@
         "chat_session_id": 1051,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -676,7 +676,7 @@
         },
         "speaking_style": "또렷하고 신나게 설명해요",
         "voice_type": "clear_upbeat_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -695,7 +695,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "우주에 가보고 싶어.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -705,7 +705,7 @@
         "chat_session_id": 1052,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -726,7 +726,7 @@
         },
         "speaking_style": "또렷하고 신나게 설명해요",
         "voice_type": "clear_upbeat_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -745,7 +745,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "이거 물에 넣어도 돼?",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -755,7 +755,7 @@
         "chat_session_id": 1060,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -776,7 +776,7 @@
         },
         "speaking_style": "낮고 부드럽게 마음을 물어봐요",
         "voice_type": "gentle_sleepy_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -795,7 +795,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "고래는 바다에 살아?",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -805,7 +805,7 @@
         "chat_session_id": 1061,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -826,7 +826,7 @@
         },
         "speaking_style": "낮고 부드럽게 마음을 물어봐요",
         "voice_type": "gentle_sleepy_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -845,7 +845,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "동생이 내 장난감 뺏었어.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -855,7 +855,7 @@
         "chat_session_id": 1062,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -876,7 +876,7 @@
         },
         "speaking_style": "낮고 부드럽게 마음을 물어봐요",
         "voice_type": "gentle_sleepy_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -895,7 +895,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "모모야, 잘 자.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -905,7 +905,7 @@
         "chat_session_id": 1070,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -926,7 +926,7 @@
         },
         "speaking_style": "밝게 칭찬하고 리듬감 있게 말해요",
         "voice_type": "bright_rhythmic_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -945,7 +945,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "나 스티커 벽에 붙일래.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -955,7 +955,7 @@
         "chat_session_id": 1071,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -976,7 +976,7 @@
         },
         "speaking_style": "밝게 칭찬하고 리듬감 있게 말해요",
         "voice_type": "bright_rhythmic_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -995,7 +995,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "스티커 하나, 둘, 셋...",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -1005,7 +1005,7 @@
         "chat_session_id": 1072,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -1026,7 +1026,7 @@
         },
         "speaking_style": "밝게 칭찬하고 리듬감 있게 말해요",
         "voice_type": "bright_rhythmic_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -1045,7 +1045,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "피코야, 나 잘했지?",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -1055,7 +1055,7 @@
         "chat_session_id": 1080,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -1076,7 +1076,7 @@
         },
         "speaking_style": "툭툭 말하지만 필요한 설명은 해줘요",
         "voice_type": "dry_practical_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -1095,7 +1095,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "화분에 흙 다 쏟을래.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -1105,7 +1105,7 @@
         "chat_session_id": 1081,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -1126,7 +1126,7 @@
         },
         "speaking_style": "툭툭 말하지만 필요한 설명은 해줘요",
         "voice_type": "dry_practical_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -1145,7 +1145,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "물 많이 주면 어떡해?",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -1155,7 +1155,7 @@
         "chat_session_id": 1082,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -1176,7 +1176,7 @@
         },
         "speaking_style": "툭툭 말하지만 필요한 설명은 해줘요",
         "voice_type": "dry_practical_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -1195,7 +1195,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "나무야, 너는 왜 안 움직여?",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -1205,7 +1205,7 @@
         "chat_session_id": 1090,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -1226,7 +1226,7 @@
         },
         "speaking_style": "친구처럼 활기차게 반응해요",
         "voice_type": "friendly_energetic_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -1245,7 +1245,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "강아지 꼬리 당길래.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -1255,7 +1255,7 @@
         "chat_session_id": 1091,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -1276,7 +1276,7 @@
         },
         "speaking_style": "친구처럼 활기차게 반응해요",
         "voice_type": "friendly_energetic_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -1295,7 +1295,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "보리야, 나랑 산책 가자.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -1305,7 +1305,7 @@
         "chat_session_id": 1092,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -1326,7 +1326,7 @@
         },
         "speaking_style": "친구처럼 활기차게 반응해요",
         "voice_type": "friendly_energetic_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -1345,7 +1345,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "멍멍! 나도 강아지야.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -1355,7 +1355,7 @@
         "chat_session_id": 1100,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -1376,7 +1376,7 @@
         },
         "speaking_style": "시원시원하고 약간 까칠하게 말해요",
         "voice_type": "confident_blunt_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -1395,7 +1395,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "자동차 쌩~ 하고 밀래.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -1405,7 +1405,7 @@
         "chat_session_id": 1101,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -1426,7 +1426,7 @@
         },
         "speaking_style": "시원시원하고 약간 까칠하게 말해요",
         "voice_type": "confident_blunt_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -1445,7 +1445,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "자동차가 소파 밑에 들어갔어.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -1455,7 +1455,7 @@
         "chat_session_id": 1102,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -1476,7 +1476,7 @@
         },
         "speaking_style": "시원시원하고 약간 까칠하게 말해요",
         "voice_type": "confident_blunt_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -1495,7 +1495,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "반짝아, 너는 무슨 색이야?",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -1505,7 +1505,7 @@
         "chat_session_id": 1110,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -1526,7 +1526,7 @@
         },
         "speaking_style": "작고 포근한 목소리처럼 말해요",
         "voice_type": "quiet_cozy_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -1545,7 +1545,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "달님은 언제 와?",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -1555,7 +1555,7 @@
         "chat_session_id": 1111,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -1576,7 +1576,7 @@
         },
         "speaking_style": "작고 포근한 목소리처럼 말해요",
         "voice_type": "quiet_cozy_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -1595,7 +1595,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "라라야, 나 졸려.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -1605,7 +1605,7 @@
         "chat_session_id": 1112,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -1626,7 +1626,7 @@
         },
         "speaking_style": "작고 포근한 목소리처럼 말해요",
         "voice_type": "quiet_cozy_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -1645,7 +1645,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "모빌 잡아당기고 싶어.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -1655,7 +1655,7 @@
         "chat_session_id": 1120,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -1676,7 +1676,7 @@
         },
         "speaking_style": "의성어를 섞어 즐겁게 말해요",
         "voice_type": "bouncy_soundplay_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -1695,7 +1695,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "첨벙첨벙! 물놀이 좋아.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -1705,7 +1705,7 @@
         "chat_session_id": 1121,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -1726,7 +1726,7 @@
         },
         "speaking_style": "의성어를 섞어 즐겁게 말해요",
         "voice_type": "bouncy_soundplay_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -1745,7 +1745,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "오리 꽉! 하면 소리 나.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   },
@@ -1755,7 +1755,7 @@
         "chat_session_id": 1122,
         "actual_duration_seconds": 60,
         "requested_timer_minutes": 10,
-        "started_at": "2026-04-26T15:07:04.301629",
+        "started_at": "2026-04-26T15:21:48.171550",
         "ended_at": null,
         "is_active": true
       },
@@ -1776,7 +1776,7 @@
         },
         "speaking_style": "의성어를 섞어 즐겁게 말해요",
         "voice_type": "bouncy_soundplay_tone",
-        "last_chat_at": "2026-04-26T15:07:04.301629",
+        "last_chat_at": "2026-04-26T15:21:48.171550",
         "last_timer_minutes": 10
       },
       "hidden_prompts": [
@@ -1795,7 +1795,7 @@
       "parent_reports": [],
       "user_input": {
         "text": "쭈쭈야, 이제 나갈 시간이야.",
-        "created_at": "2026-04-26T15:07:04.301629"
+        "created_at": "2026-04-26T15:21:48.171550"
       }
     }
   }

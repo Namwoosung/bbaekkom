@@ -70,3 +70,16 @@ export async function updatePin(pin: string, accessToken?: string): Promise<void
     throw new Error(json.message || 'PIN을 설정하지 못했습니다.');
   }
 }
+
+export async function withdrawAccount(): Promise<void> {
+  const response = await fetch(`${BASE_URL}/users/me`, {
+    method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error('회원 탈퇴에 실패했습니다.');
+  }
+}

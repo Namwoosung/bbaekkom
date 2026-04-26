@@ -5,6 +5,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import java.util.Optional;
 
 public interface CharacterRepository extends JpaRepository<Character, Long> {
@@ -14,4 +16,6 @@ public interface CharacterRepository extends JpaRepository<Character, Long> {
            "JOIN FETCH p.user u " +
            "WHERE c.id = :id")
     Optional<Character> findByIdWithProfile(@Param("id") Long id);
+
+    Page<Character> findAllByProfileId(Long profileId, Pageable pageable);
 }

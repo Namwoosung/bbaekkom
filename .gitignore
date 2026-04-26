@@ -83,3 +83,15 @@ env/
 .coverage
 htmlcov/
 .deepeval/
+
+# =========================
+# AI Assistants
+# =========================
+.agents/
+.claudecode/
+.cursorrules
+.gemini/
+.opencode/
+.qodo/
+.ref/
+.cursor/

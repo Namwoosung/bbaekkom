@@ -212,7 +212,8 @@ export function useVADRecorder(): VADRecorderState {
     }
 
     resetSpeechState();
-  }, [resetSpeechState]);
+    void ensureRecorderRunning();
+  }, [ensureRecorderRunning, resetSpeechState]);
 
   finalizeSpeechRef.current = finalizeSpeech;
 

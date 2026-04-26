@@ -17,7 +17,7 @@ export interface ProfileInfo {
   updatedAt: string;
 }
 
-export async function fetchProfileInfo(profileId: number, accessToken?: string): Promise<ProfileInfo> {
+function createJsonHeaders(accessToken?: string): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
@@ -26,8 +26,12 @@ export async function fetchProfileInfo(profileId: number, accessToken?: string):
     headers.Authorization = `Bearer ${accessToken}`;
   }
 
+  return headers;
+}
+
+export async function fetchProfileInfo(profileId: number, accessToken?: string): Promise<ProfileInfo> {
   const response = await fetch(`${BASE_URL}/profiles/${profileId}`, {
-    headers,
+    headers: createJsonHeaders(accessToken),
   });
   
   const json: ApiResponse<ProfileInfo> = await response.json();
@@ -37,4 +41,32 @@ export async function fetchProfileInfo(profileId: number, accessToken?: string):
   }
   
   return json.data;
+}
+
+export async function verifyPin(pin: string, accessToken?: string): Promise<void> {
+  const response = await fetch(`${BASE_URL}/users/me/pin/verify`, {
+    body: JSON.stringify({ pin }),
+    headers: createJsonHeaders(accessToken),
+    method: 'POST',
+  });
+
+  const json: ApiResponse<null> = await response.json();
+
+  if (json.status !== 200) {
+    throw new Error(json.message || 'PIN 검증에 실패했습니다.');
+  }
+}
+
+export async function updatePin(pin: string, accessToken?: string): Promise<void> {
+  const response = await fetch(`${BASE_URL}/users/me/pin`, {
+    body: JSON.stringify({ pin }),
+    headers: createJsonHeaders(accessToken),
+    method: 'PATCH',
+  });
+
+  const json: ApiResponse<null> = await response.json();
+
+  if (json.status !== 200) {
+    throw new Error(json.message || 'PIN을 설정하지 못했습니다.');
+  }
 }

@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { Pressable, Text, View } from 'react-native';
 import type { ScreenName } from '../types/navigation';
+import { updatePin, verifyPin } from '../utils/api';
 import MyPageMenuItem from './mypage/components/MyPageMenuItem';
+import PinEditModal from './mypage/components/PinEditModal';
 import SettingToggle from './mypage/components/SettingToggle';
 
 type SettingsScreenProps = {
@@ -10,6 +13,38 @@ type SettingsScreenProps = {
 
 function SettingsScreen({ navigate }: SettingsScreenProps) {
   const [isNotificationEnabled, setIsNotificationEnabled] = useState(true);
+  const [isPinModalVisible, setIsPinModalVisible] = useState(false);
+  const [pinErrorMessage, setPinErrorMessage] = useState<string | null>(null);
+
+  const pinMutation = useMutation({
+    mutationFn: async ({
+      currentPin,
+      nextPin,
+    }: {
+      currentPin: string;
+      nextPin: string;
+    }) => {
+      await verifyPin(currentPin);
+      await updatePin(nextPin);
+    },
+    onError: error => {
+      setPinErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'PIN 번호를 수정하지 못했어요.',
+      );
+    },
+    onSuccess: () => {
+      setPinErrorMessage(null);
+      setIsPinModalVisible(false);
+    },
+  });
+
+  const openPinModal = () => {
+    setPinErrorMessage(null);
+    pinMutation.reset();
+    setIsPinModalVisible(true);
+  };
 
   return (
     <View className="flex-1 bg-background-base">
@@ -44,7 +79,7 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
 
       <View className="bg-white py-8">
         <Text className="mb-3 px-8 font-bold text-lg text-black/45">계정</Text>
-        <MyPageMenuItem label="PIN 번호 수정" onPress={() => {}} showChevron />
+        <MyPageMenuItem label="PIN 번호 수정" onPress={openPinModal} showChevron />
         <MyPageMenuItem label="회원 탈퇴" onPress={() => {}} showChevron />
       </View>
 
@@ -57,6 +92,15 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
           <Text className="font-bold text-lg text-black/50">v 1.0</Text>
         </View>
       </View>
+      <PinEditModal
+        errorMessage={pinErrorMessage}
+        isSaving={pinMutation.isPending}
+        onClose={() => setIsPinModalVisible(false)}
+        onSubmit={(currentPin, nextPin) =>
+          pinMutation.mutateAsync({ currentPin, nextPin })
+        }
+        visible={isPinModalVisible}
+      />
     </View>
   );
 }

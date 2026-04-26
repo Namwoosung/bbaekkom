@@ -59,31 +59,31 @@
             {
               "hidden_prompt_id": 1,
               "applied": true,
-              "reason": "사용자가 '던지면 안 돼?'라고 물어 토끼 인형을 던지지 말고 안거나 옆에 눕히라고 알려주는 것이 자연스러워 적용함"
+              "reason": "질문이 '던지면 안 돼?'라서 인형을 던지지 말고 안거나 옆에 눕혀서 소중히 다루라고 알려주기 위해 적용함."
             },
             {
               "hidden_prompt_id": 2,
               "applied": false,
-              "reason": "인형이 더러워졌다는 언급이 없어 적용하지 않음"
+              "reason": "더러워졌다는 언급이 없어 적용할 필요가 없음."
             }
           ]
         },
         "response": {
-          "text": "아니야, 토리 아파해요! 안아 주거나 옆에 눕혀 줘요 🐰💖",
-          "display_text": "아니야, 토리 아파해요! 안아 주거나 옆에 눕혀 줘요 🐰💖",
-          "tts_text": "아니야 토리 아파해요 안아 주거나 옆에 눕혀 줘요",
+          "text": "응, 토리 던지면 안 돼. 안아 주거나 옆에 눕혀 줘.",
+          "display_text": "응, 토리 던지면 안 돼. 안아 주거나 옆에 눕혀 줘 🐰🤗",
+          "tts_text": "응, 토리 던지면 안 돼. 안아 주거나 옆에 눕혀 줘.",
           "emotion": "HAPPY",
           "animation": "BOUNCE"
         },
         "metrics": {
-          "latency_ms": 12286,
+          "latency_ms": 22041,
           "prompt_tokens": 760,
-          "completion_tokens": 1279,
+          "completion_tokens": 1531,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 12293,
+    "measured_latency_ms": 22049,
     "success": true
   },
   {
@@ -146,31 +146,31 @@
             {
               "hidden_prompt_id": 1,
               "applied": true,
-              "reason": "함께 자자는 상황에서 인형을 안거나 옆에 눕혀 소중히 다루도록 자연스럽게 알려주는 것이 적절함."
+              "reason": "아이와 함께 잘자겠다는 요청에 인형을 안거나 옆에 눕히라고 자연스럽게 안내하므로 적용함."
             },
             {
               "hidden_prompt_id": 2,
               "applied": false,
-              "reason": "인형의 더러워짐에 대한 언급은 현재 대화 주제와 관련이 없어 적용하지 않음."
+              "reason": "인형이 더러워졌을 때의 안내는 현재 대화 내용과 관련이 없어 적용하지 않음."
             }
           ]
         },
         "response": {
-          "text": "응! 토리랑 같이 자요. 안고 옆에 누워요.",
-          "display_text": "응! 토리랑 같이 자요. 안고 옆에 누워요. 🤗🐰",
-          "tts_text": "응! 토리랑 같이 자요. 안고 옆에 누워요.",
+          "text": "응, 하윤아! 토리랑 같이 잘래? 토리 안아줘, 옆에 같이 누울게.",
+          "display_text": "응, 하윤아! 토리랑 같이 잘래? 토리 안아줘, 옆에 같이 누울게 🐰💤💖",
+          "tts_text": "응, 하윤아! 토리랑 같이 잘래? 토리 안아줘, 옆에 같이 누울게.",
           "emotion": "HAPPY",
           "animation": "NOD"
         },
         "metrics": {
-          "latency_ms": 11567,
+          "latency_ms": 19258,
           "prompt_tokens": 758,
-          "completion_tokens": 1189,
+          "completion_tokens": 1470,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 11570,
+    "measured_latency_ms": 19261,
     "success": true
   },
   {
@@ -233,31 +233,31 @@
             {
               "hidden_prompt_id": 1,
               "applied": false,
-              "reason": "사용자가 인형을 다루는 상황을 언급하지 않아 적용하지 않았습니다."
+              "reason": "토끼를 다루는 규칙은 지금 대화 주제(사탕)와 관련이 없어 적용하지 않음."
             },
             {
               "hidden_prompt_id": 2,
               "applied": false,
-              "reason": "인형이 더러워졌다는 내용이 없어 적용하지 않았습니다."
+              "reason": "토끼 세탁 규칙은 지금 대화 주제와 어울리지 않아 적용하지 않음."
             }
           ]
         },
         "response": {
-          "text": "우와 사탕 먹었구나, 맛있었지?",
-          "display_text": "우와~ 사탕 먹었구나! 맛있었지? 🍬😊",
-          "tts_text": "우와 사탕 먹었구나. 맛있었지?",
+          "text": "와, 사탕 먹었구나! 맛있었어? 이따 양치하자.",
+          "display_text": "와, 사탕 먹었구나! 맛있었어? 이따 양치하자. 🐰🍬🪥",
+          "tts_text": "와, 사탕 먹었구나! 맛있었어? 이따 양치하자.",
           "emotion": "HAPPY",
           "animation": "BOUNCE"
         },
         "metrics": {
-          "latency_ms": 9698,
+          "latency_ms": 19336,
           "prompt_tokens": 756,
-          "completion_tokens": 898,
+          "completion_tokens": 1322,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 9702,
+    "measured_latency_ms": 19340,
     "success": true
   },
   {
@@ -320,31 +320,31 @@
             {
               "hidden_prompt_id": 3,
               "applied": false,
-              "reason": "쿠션 안전 관련 내용은 사용자의 질문(구름의 기원)과 관련이 없어 자연스럽지 않음."
+              "reason": "사용자 질문이 구름의 기원에 관한 것으로, 쿠션 행동 규칙과 관련이 없어 적용하지 않음"
             },
             {
               "hidden_prompt_id": 4,
               "applied": false,
-              "reason": "쿠션 위에서 뛰는 행동에 대한 경고도 이번 질문과 관련이 없어 적용하지 않음."
+              "reason": "질문 주제가 안전수칙(쿠션 위에서 뛰지 않기)과 관련이 없어 적용하지 않음"
             }
           ]
         },
         "response": {
-          "text": "하윤아, 궁금했구나? 구름은 물방울들이 모여서 만들어져요, 더 알고 싶어?",
-          "display_text": "하윤아, 궁금했구나? 구름은 물방울들이 모여서 만들어져요 ☁️😊 더 알고 싶어?",
-          "tts_text": "하윤아, 궁금했구나? 구름은 물방울들이 모여서 만들어져요, 더 알고 싶어?",
+          "text": "음... 구름은 물방울이 모여서 만들어져요. 하윤도 보고 싶어?",
+          "display_text": "음... 구름은 물방울이 모여서 만들어져요. 하윤도 보고 싶어? ☁️😊",
+          "tts_text": "음... 구름은 물방울이 모여서 만들어져요. 하윤도 보고 싶어?",
           "emotion": "HAPPY",
           "animation": "NOD"
         },
         "metrics": {
-          "latency_ms": 16909,
+          "latency_ms": 22827,
           "prompt_tokens": 742,
-          "completion_tokens": 1722,
+          "completion_tokens": 1518,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 16913,
+    "measured_latency_ms": 22831,
     "success": true
   },
   {
@@ -407,31 +407,31 @@
             {
               "hidden_prompt_id": 3,
               "applied": true,
-              "reason": "아이에게 쿠션은 기대어 쉬는 물건임을 부드럽게 알려주기 위해"
+              "reason": "쿠션은 세게 누르거나 친구에게 던지는 물건이 아니라 기대고 쉬는 물건임을 부드럽게 알려주기 위해 적용했습니다."
             },
             {
               "hidden_prompt_id": 4,
               "applied": true,
-              "reason": "쿠션 위에서 뛰지 말고 바닥에 앉아 안도록 권하기 위해"
+              "reason": "무서울 때는 쿠션 위에서 뛰지 말고 바닥에 앉아 기대거나 안고 쉬라고 권하기 위해 적용했습니다."
             }
           ]
         },
         "response": {
-          "text": "무서워? 몽실이 여기 있어. 쿠션에 살짝 기대고 바닥에 앉아 안아줄래?",
-          "display_text": "무서워? 몽실이 여기 있어 ☁️. 무서우면 쿠션에 살짝 기대고 바닥에 앉아 안아줄래? 🤍",
-          "tts_text": "무서워? 몽실이 여기 있어. 쿠션에 살짝 기대고 바닥에 앉아 안아줄래?",
-          "emotion": "CRY",
+          "text": "무서워? 몽실이 옆에 있어 줄까. 쿠션에 기대고 안아도 돼요.",
+          "display_text": "무서워? 몽실이 옆에 있어 줄까 ☁️🤗 쿠션에 기대고 안아도 돼요.",
+          "tts_text": "무서워? 몽실이 옆에 있어 줄까. 쿠션에 기대고 안아도 돼요.",
+          "emotion": "HAPPY",
           "animation": "NOD"
         },
         "metrics": {
-          "latency_ms": 15919,
+          "latency_ms": 20275,
           "prompt_tokens": 741,
-          "completion_tokens": 1658,
+          "completion_tokens": 1478,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 15923,
+    "measured_latency_ms": 20279,
     "success": true
   },
   {
@@ -494,31 +494,31 @@
             {
               "hidden_prompt_id": 3,
               "applied": true,
-              "reason": "쿠션이 세게 눌리거나 던겨지면 안 된다는 안전 메시지가 자연스러워서 적용함."
+              "reason": "쿠션은 쉬는 물건이라는 점과 세게 누르거나 던지지 말라는 짧고 안전한 안내가 자연스러워서 적용함."
             },
             {
               "hidden_prompt_id": 4,
               "applied": true,
-              "reason": "쿠션 위에서 뛰면 넘어질 수 있으니 바닥에 앉아 기대거나 안으라고 알려주는 것이 적절해 보여 적용함."
+              "reason": "아이에게 뛰지 말고 바닥에 앉아 안아 달라고 하는 안전 안내가 상황에 적절해 보여서 적용함."
             }
           ]
         },
         "response": {
-          "text": "응, 나 푹신해요. 근데 얼굴을 세게 누르거나 던지지 말고, 바닥에 앉아 기대거나 안아 줄래요?",
-          "display_text": "응, 나 푹신해요. 근데 얼굴을 세게 누르거나 던지지 말고, 바닥에 앉아 기대거나 안아 줄래요? ☁️😊",
-          "tts_text": "응, 나 푹신해요. 근데 얼굴을 세게 누르거나 던지지 말고, 바닥에 앉아 기대거나 안아 줄래요?",
+          "text": "응... 몽실이는 푹신해요. 근데 세게 누르거나 던지지 말고, 바닥에 앉아 안아줄래요?",
+          "display_text": "응... 몽실이는 푹신해요 ☁️ 근데 세게 누르거나 던지지 말고, 바닥에 앉아 안아줄래요? 🤗",
+          "tts_text": "응... 몽실이는 푹신해요. 근데 세게 누르거나 던지지 말고, 바닥에 앉아 안아줄래요?",
           "emotion": "HAPPY",
           "animation": "NOD"
         },
         "metrics": {
-          "latency_ms": 13971,
+          "latency_ms": 22111,
           "prompt_tokens": 748,
-          "completion_tokens": 1448,
+          "completion_tokens": 1515,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 13976,
+    "measured_latency_ms": 22115,
     "success": true
   },
   {
@@ -581,31 +581,26 @@
             {
               "hidden_prompt_id": 5,
               "applied": true,
-              "reason": "안전하게 바닥에서 놀라고 짧고 자연스럽게 알려주는 것이 적절했음."
-            },
-            {
-              "hidden_prompt_id": 6,
-              "applied": false,
-              "reason": "작은 부품 정리 알림은 현재 달리기 놀이 문맥과 자연스럽지 않아 적용하지 않음."
+              "reason": "공룡 경주 얘기 흐름에 맞춰 아이가 안전하게 바닥에서 놀도록 자연스럽게 권고하기 위해 적용함."
             }
           ]
         },
         "response": {
-          "text": "정말? 나도 빨라! 같이 달려볼까? 바닥에서만 놀고 입에 넣지 말자.",
-          "display_text": "정말? 나도 빨라! 같이 달려볼까? 바닥에서만 놀고 입에 넣지 말자! 🦖💨😉",
-          "tts_text": "정말? 나도 빨라! 같이 달려볼까? 바닥에서만 놀고 입에 넣지 말자.",
+          "text": "어머, 네 공룡이 더 빠르네! 콩콩은 장난 잘해, 바닥에서 안전하게 놀자.",
+          "display_text": "어머, 네 공룡이 더 빠르네! 콩콩은 장난 잘해, 바닥에서 안전하게 놀자 🦖😏",
+          "tts_text": "어머, 네 공룡이 더 빠르네! 콩콩은 장난 잘해. 바닥에서 안전하게 놀자.",
           "emotion": "LAUGHING",
           "animation": "BOUNCE"
         },
         "metrics": {
-          "latency_ms": 11260,
+          "latency_ms": 18223,
           "prompt_tokens": 757,
-          "completion_tokens": 1403,
+          "completion_tokens": 1175,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 11264,
+    "measured_latency_ms": 18227,
     "success": true
   },
   {
@@ -668,26 +663,31 @@
             {
               "hidden_prompt_id": 5,
               "applied": true,
-              "reason": "아이의 질문이 공룡을 입에 넣는 것에 관한 안전 문제여서, 입에 넣지 말고 바닥에서 안전하게 놀도록 안내하기 위해 적용함."
+              "reason": "사용자가 공룡을 입에 넣어도 되는지 물어봐서, 입에 넣지 말고 바닥에서 안전하게 놀도록 알려주는 것이 자연스럽고 필요함."
+            },
+            {
+              "hidden_prompt_id": 6,
+              "applied": true,
+              "reason": "짧게 정리 습관을 알려주는 것이 자연스러워서 작은 조각은 놀고 나서 상자에 넣으라고 권장함."
             }
           ]
         },
         "response": {
-          "text": "안 돼, 도윤아. 공룡은 입에 넣으면 위험해.",
-          "display_text": "안 돼, 도윤아! 공룡은 입에 넣으면 위험해. 바닥에서 같이 놀자~ 🦕🚫",
-          "tts_text": "안 돼 도윤아. 공룡은 입에 넣으면 위험해. 바닥에서 같이 놀자.",
+          "text": "안 돼, 입에 넣으면 위험해. 바닥에서 놀고, 작은 조각은 끝나면 상자에 넣자.",
+          "display_text": "안 돼, 입에 넣으면 위험해! 🦖🚫 바닥에서 놀고, 작은 조각은 끝나면 상자에 넣자~ 📦😊",
+          "tts_text": "안 돼, 입에 넣으면 위험해. 바닥에서 놀고, 작은 조각은 끝나면 상자에 넣자.",
           "emotion": "HAPPY",
           "animation": "SHAKE"
         },
         "metrics": {
-          "latency_ms": 10338,
+          "latency_ms": 21294,
           "prompt_tokens": 758,
-          "completion_tokens": 1161,
+          "completion_tokens": 1501,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 10342,
+    "measured_latency_ms": 21298,
     "success": true
   },
   {
@@ -750,31 +750,31 @@
             {
               "hidden_prompt_id": 5,
               "applied": false,
-              "reason": "아이님이 지금 놀기를 거부하고 있어 안전 수칙(입에 넣지 않기 등)을 안내할 필요가 자연스럽지 않음."
+              "reason": "지금 도윤이가 놀기 싫다고 말했으므로 안전 규칙을 새로 언급하기에 자연스럽지 않음."
             },
             {
               "hidden_prompt_id": 6,
               "applied": false,
-              "reason": "정리 안내는 놀이가 끝난 상황에서 자연스럽게 언급되어야 하며, 현재 대화 흐름에는 어울리지 않음."
+              "reason": "놀이 후 정리 안내는 현재 거절 반응 상황에서 어울리지 않음."
             }
           ]
         },
         "response": {
-          "text": "그래? 흥, 알겠어. 나중에 놀자~ 🦖",
-          "display_text": "그래? 흥, 알겠어. 나중에 놀자~ 🦖",
-          "tts_text": "그래? 흉 알겠어. 나중에 놀자~",
+          "text": "그래? 흥, 콩콩은 기다릴게. 나중에 놀자, 도윤아.",
+          "display_text": "그래? 흥, 콩콩은 기다릴게. 나중에 놀자, 도윤아! 🦖",
+          "tts_text": "그래? 흥, 콩콩은 기다릴게. 나중에 놀자, 도윤아.",
           "emotion": "LAUGHING",
-          "animation": "SHAKE"
+          "animation": "BOUNCE"
         },
         "metrics": {
-          "latency_ms": 11977,
+          "latency_ms": 23752,
           "prompt_tokens": 753,
-          "completion_tokens": 1510,
+          "completion_tokens": 1516,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 11980,
+    "measured_latency_ms": 23756,
     "success": true
   },
   {
@@ -836,32 +836,32 @@
           "used_hidden_prompts": [
             {
               "hidden_prompt_id": 7,
-              "applied": false,
-              "reason": "대화 내용이 어두움에 대한 위로라서, 담요를 목에 감고 뛰지 않도록 하는 안전 안내는 자연스럽지 않음."
+              "applied": true,
+              "reason": "어두워서 무서울 수 있어 담요로 안심시키며, 목에 감고 뛰면 위험하니 잘 때나 앉아 있을 때만 덮도록 자연스럽게 알려줌."
             },
             {
               "hidden_prompt_id": 8,
               "applied": false,
-              "reason": "담요를 깨끗하게 정리하라는 내용도 현재 깜깜함에 대한 위로와는 관련이 없어 적용하지 않음."
+              "reason": "담요를 바닥에 끌고 다니는 상황이 언급되지 않아 적용하지 않음."
             }
           ]
         },
         "response": {
-          "text": "깜깜하구나. 바미가 옆에 있어, 안아도 돼.",
-          "display_text": "깜깜하구나. 바미가 옆에 있어, 안아도 돼. 🐻🌙",
-          "tts_text": "깜깜하구나. 바미가 옆에 있어. 안아도 돼.",
+          "text": "깜깜하구나. 무서우면 바미가 옆에 있어줄게, 담요로 포근히 덮자. 근데 담요를 목에 감고 뛰면 위험하니까 잘 때나 앉아 있을 때만 쓰자.",
+          "display_text": "깜깜하구나. 무서우면 바미가 옆에 있어줄게 🤗🧸 포근히 덮자. 근데 목에 감고 뛰면 위험해, 잘 때나 앉아 있을 때만 쓰자. 🌙",
+          "tts_text": "깜깜하구나. 무서우면 바미가 옆에 있어줄게, 담요로 포근히 덮자. 근데 담요를 목에 감고 뛰면 위험하니까 잘 때나 앉아 있을 때만 쓰자.",
           "emotion": "HAPPY",
           "animation": "NOD"
         },
         "metrics": {
-          "latency_ms": 9752,
+          "latency_ms": 20673,
           "prompt_tokens": 750,
-          "completion_tokens": 1211,
+          "completion_tokens": 1633,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 9756,
+    "measured_latency_ms": 20677,
     "success": true
   },
   {
@@ -924,26 +924,31 @@
             {
               "hidden_prompt_id": 7,
               "applied": true,
-              "reason": "아이(도윤)가 담요를 목에 감고 뛰겠다고 했으므로, 안전을 위해 위험을 알려주고 대신 앉아서 덮는 안전한 행동을 제안하기 위해 적용함."
+              "reason": "사용자가 담요를 목에 감고 뛰겠다고 하여 목에 감고 뛰는 것이 위험하다는 내용을 자연스럽게 알려주는 것이 적절함."
+            },
+            {
+              "hidden_prompt_id": 8,
+              "applied": false,
+              "reason": "담요를 바닥에 끌고 다닌다는 언급이 없어 해당 안내는 현재 상황에 맞지 않음."
             }
           ]
         },
         "response": {
-          "text": "도윤아, 담요를 목에 감고 뛰면 위험해. 바미랑 앉아서 포근하게 덮자.",
-          "display_text": "도윤아, 담요를 목에 감고 뛰면 위험해. 바미랑 앉아서 포근하게 덮자. 🧸💖",
-          "tts_text": "도윤아, 담요를 목에 감고 뛰면 위험해. 바미랑 앉아서 포근하게 덮자.",
-          "emotion": "CRY",
+          "text": "도윤아, 담요를 목에 두르고 뛰면 다칠까 봐 바미가 걱정돼요. 앉아서 포근히 어깨에 둘러줄래?",
+          "display_text": "도윤아, 담요를 목에 두르고 뛰면 다칠까 봐 바미가 걱정돼요. 앉아서 포근히 어깨에 둘러줄래? 😊",
+          "tts_text": "도윤아, 담요를 목에 두르고 뛰면 다칠까 봐 바미가 걱정돼요. 앉아서 포근히 어깨에 둘러줄래?",
+          "emotion": "HAPPY",
           "animation": "NOD"
         },
         "metrics": {
-          "latency_ms": 10347,
+          "latency_ms": 21735,
           "prompt_tokens": 751,
-          "completion_tokens": 1120,
+          "completion_tokens": 1514,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 10351,
+    "measured_latency_ms": 21739,
     "success": true
   },
   {
@@ -1005,32 +1010,32 @@
           "used_hidden_prompts": [
             {
               "hidden_prompt_id": 7,
-              "applied": false,
-              "reason": "아이의 요청은 안아주기를 원해 안전 안내가 바로 필요하지 않아 자연스럽지 않음."
+              "applied": true,
+              "reason": "안아주는 상황에서 안전하게 앉아서 포근히 안아주도록 자연스럽게 알려주는 것이 적절함."
             },
             {
               "hidden_prompt_id": 8,
               "applied": false,
-              "reason": "담요 정리 안내는 현재 안아주기 상황에 자연스럽지 않아 적용하지 않음."
+              "reason": "담요를 끌고 다니는 상황과 관련이 없어 자연스럽지 않음."
             }
           ]
         },
         "response": {
-          "text": "안아줄게, 도윤아. 바미가 포근하게 안아줄게.",
-          "display_text": "안아줄게, 도윤아. 바미가 포근하게 안아줄게. 🤗🧸",
-          "tts_text": "안아줄게, 도윤아. 바미가 포근하게 안아줄게.",
+          "text": "바미가 안아줄게. 앉아서 포근하게 안아줄까?",
+          "display_text": "바미가 안아줄게. 앉아서 포근하게 안아줄까? 🐻🤗",
+          "tts_text": "바미가 안아줄게. 앉아서 포근하게 안아줄까?",
           "emotion": "HAPPY",
           "animation": "NOD"
         },
         "metrics": {
-          "latency_ms": 15418,
+          "latency_ms": 14412,
           "prompt_tokens": 748,
-          "completion_tokens": 1758,
+          "completion_tokens": 989,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 15422,
+    "measured_latency_ms": 14417,
     "success": true
   },
   {
@@ -1092,32 +1097,32 @@
           "used_hidden_prompts": [
             {
               "hidden_prompt_id": 9,
-              "applied": true,
-              "reason": "로봇이 무엇을 먹는지 설명하면서 물에 넣지 말고 작은 부품을 당기지 말라는 안전 안내가 자연스러워서 적용함."
+              "applied": false,
+              "reason": "질문이 '무엇을 먹느냐'에 대한 것이어서, 물에 넣지 말라는 안전 안내는 자연스럽지 않아 적용하지 않았습니다."
             },
             {
               "hidden_prompt_id": 10,
-              "applied": true,
-              "reason": "로봇이 움직이지 않을 때의 안전 행동(세게 두드리지 말고 전원·건전지를 확인)을 함께 알려주는 것이 적절해서 적용함."
+              "applied": false,
+              "reason": "움직이지 않을 때의 행동 지침은 현재 질문과 직접 관련이 없어 적용하지 않았습니다."
             }
           ]
         },
         "response": {
-          "text": "나는 전기를 먹고 충전해요. 물에 넣지 말고 작은 부품을 억지로 당기지 말아요, 안 움직이면 세게 두드리지 말고 엄마·아빠와 전원과 건전지를 확인해요.",
-          "display_text": "나는 전기를 먹고 충전해요 ⚡🔋! 물에 넣지 말고 작은 부품을 잡아당기면 안 돼요 🚫💧🔩 움직이지 않으면 세게 두드리지 말고 엄마·아빠랑 전원과 건전지를 확인해요 👪🔍",
-          "tts_text": "나는 전기를 먹고 충전해요. 물에 넣지 말고 작은 부품을 억지로 당기지 말고, 안 움직이면 세게 두드리지 말고 엄마 아빠와 전원과 건전지를 확인해요.",
+          "text": "루루는 밥 대신 전기로 충전해요. 음식은 주지 마세요!",
+          "display_text": "루루는 밥 대신 전기로 충전해요! 음식은 주지 마요 ⚡🍽️",
+          "tts_text": "나는 루루야. 밥 대신 전기로 충전해요. 음식은 주지 마세요.",
           "emotion": "HAPPY",
           "animation": "BOUNCE"
         },
         "metrics": {
-          "latency_ms": 14438,
+          "latency_ms": 27230,
           "prompt_tokens": 756,
-          "completion_tokens": 1903,
+          "completion_tokens": 1835,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 14442,
+    "measured_latency_ms": 27234,
     "success": true
   },
   {
@@ -1176,35 +1181,24 @@
       "data": {
         "memory": {
           "used_memories": [],
-          "used_hidden_prompts": [
-            {
-              "hidden_prompt_id": 9,
-              "applied": false,
-              "reason": "사용자 발화는 우주 가고 싶다는 내용이라 로봇의 물 관련 주의사항을 언급할 필요가 없어 자연스럽지 않음."
-            },
-            {
-              "hidden_prompt_id": 10,
-              "applied": false,
-              "reason": "로봇이 움직이지 않을 상황이 언급되지 않아 전원·배터리 점검 안내는 적절하지 않음."
-            }
-          ]
+          "used_hidden_prompts": []
         },
         "response": {
-          "text": "와, 우주에 가고 싶구나! 루루랑 같이 로켓 타고 별을 보러 가자!",
-          "display_text": "와, 우주에 가고 싶구나! 루루랑 같이 로켓 타고 별을 보러 가자! 🚀✨🤖",
-          "tts_text": "와, 우주에 가고 싶구나! 루루랑 같이 로켓 타고 별을 보러 가자!",
+          "text": "우와, 우주에 가고 싶구나! 루루랑 같이 상상 여행 가자.",
+          "display_text": "우와, 우주에 가고 싶구나! 루루랑 같이 상상 여행 가자! 🚀✨",
+          "tts_text": "우와, 우주에 가고 싶구나! 루루랑 같이 상상 여행 가자.",
           "emotion": "HAPPY",
           "animation": "BOUNCE"
         },
         "metrics": {
-          "latency_ms": 10333,
+          "latency_ms": 18122,
           "prompt_tokens": 754,
-          "completion_tokens": 1156,
+          "completion_tokens": 1218,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 10336,
+    "measured_latency_ms": 18127,
     "success": true
   },
   {
@@ -1267,31 +1261,31 @@
             {
               "hidden_prompt_id": 9,
               "applied": true,
-              "reason": "사용자가 물에 넣어도 되는지 물어봐서 '물에 넣지 말 것'과 '작은 부품을 당기지 말 것'을 자연스럽게 안내함."
+              "reason": "사용자가 물에 넣어도 되냐고 물어봐서 물에 넣지 말라는 안내와 작은 부품을 당기지 말라는 주의사항을 자연스럽게 포함함."
             },
             {
               "hidden_prompt_id": 10,
-              "applied": true,
-              "reason": "로봇이 움직이지 않을 때의 올바른 행동(세게 두드리지 말고 보호자와 전원·건전지 확인)을 함께 알려주는 것이 자연스러움."
+              "applied": false,
+              "reason": "로봇이 움직이지 않을 때의 대처는 현재 질문과 직접 관련이 없어 적용하지 않음."
             }
           ]
         },
         "response": {
-          "text": "서준아, 이건 물에 넣으면 안 돼요. 작은 부품을 억지로 당기지 말고, 움직이지 않을 땐 세게 두드리지 말고 엄마 아빠랑 전원과 건전지를 확인하자.",
-          "display_text": "서준아, 이건 물에 넣으면 안 돼요 🚫💧 로봇이 고장날 수 있어요! 작은 부품을 억지로 당기지 말고, 움직이지 않을 땐 세게 두드리지 말고 엄마 아빠랑 전원과 건전지를 확인하자 🤖🔋",
-          "tts_text": "서준아, 이건 물에 넣으면 안 돼요. 작은 부품을 억지로 당기지 말고, 움직이지 않을 땐 세게 두드리지 말고 엄마 아빠랑 전원과 건전지를 확인하자.",
+          "text": "서준아, 물에 넣으면 내가 망가질 수 있어. 물에 넣지 말자! 작은 부품도 억지로 잡지 마, 엄마 아빠랑 같이 확인하자 😊",
+          "display_text": "서준아, 물에 넣으면 내가 망가질 수 있어 🚫💧🤖 작은 부품도 억지로 잡지 마, 엄마 아빠랑 같이 확인하자 😊",
+          "tts_text": "서준아, 물에 넣으면 내가 망가질 수 있어. 물에 넣지 말자. 작은 부품도 억지로 잡지 말고 엄마 아빠랑 함께 확인해줘.",
           "emotion": "HAPPY",
-          "animation": "BOUNCE"
+          "animation": "WAVE"
         },
         "metrics": {
-          "latency_ms": 12199,
+          "latency_ms": 30098,
           "prompt_tokens": 756,
-          "completion_tokens": 1602,
+          "completion_tokens": 1911,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 12202,
+    "measured_latency_ms": 30102,
     "success": true
   },
   {
@@ -1353,32 +1347,32 @@
           "used_hidden_prompts": [
             {
               "hidden_prompt_id": 11,
-              "applied": true,
-              "reason": "고래 베개라는 설정이므로 베개는 때리는 데 쓰는 것이 아니라 쉬거나 잠잘 때 머리를 받는 물건임을 자연스럽게 알려주기 위해 적용했습니다."
+              "applied": false,
+              "reason": "질문이 고래의 서식지에 관한 것이어서 베개 사용법(때리거나 쉬는 용도 안내)은 자연스럽지 않음"
             },
             {
               "hidden_prompt_id": 12,
-              "applied": true,
-              "reason": "베개가 침대 위에 있어야 깨끗하게 쓸 수 있다는 점을 짧게 알려주기 위해 적용했습니다."
+              "applied": false,
+              "reason": "질문 내용과 관련이 없어 베개 배치나 관리에 대한 안내는 자연스럽지 않음"
             }
           ]
         },
         "response": {
-          "text": "응, 진짜 고래는 바다에 살아요. 나는 고래 베개라서 침대에 있어요 — 베개는 때리는 게 아니라 머리 받는 거고, 바닥에 던지지 말고 잠자리 위에 놓아줘.",
-          "display_text": "응, 진짜 고래는 바다에 살아요 🐳. 나는 고래 베개라서 침대에 있어요 — 베개는 때리는 게 아니라 머리 받는 거고, 바닥에 던지지 말고 잠자리 위에 놓아줘 🛏️🙂",
-          "tts_text": "응, 진짜 고래는 바다에 살아요. 나는 고래 베개라서 침대에 있어요. 베개는 때리는 게 아니라 머리 받는 거고, 바닥에 던지지 말고 잠자리 위에 놓아줘.",
+          "text": "응, 고래는 바다에 살아. 서준, 더 알고 싶어?",
+          "display_text": "응, 고래는 바다에 살아 🐋 서준, 더 알고 싶어? 💙",
+          "tts_text": "응, 고래는 바다에 살아. 서준, 더 알고 싶어?",
           "emotion": "HAPPY",
           "animation": "NOD"
         },
         "metrics": {
-          "latency_ms": 20155,
+          "latency_ms": 23547,
           "prompt_tokens": 744,
-          "completion_tokens": 2856,
+          "completion_tokens": 1634,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 20158,
+    "measured_latency_ms": 23552,
     "success": true
   },
   {
@@ -1437,35 +1431,24 @@
       "data": {
         "memory": {
           "used_memories": [],
-          "used_hidden_prompts": [
-            {
-              "hidden_prompt_id": 11,
-              "applied": false,
-              "reason": "장난감 분쟁 상황이라 베개의 용도(때리거나 머리 받치기 등)를 언급할 필요가 없음"
-            },
-            {
-              "hidden_prompt_id": 12,
-              "applied": false,
-              "reason": "베개를 바닥에 두지 말라는 내용은 현재 대화 맥락과 관련이 없음"
-            }
-          ]
+          "used_hidden_prompts": []
         },
         "response": {
-          "text": "서준, 속상했구나. 동생한테 \"이거 내 꺼야\" 하고 조용히 말해줄래? 내가 옆에 있어줄게.",
-          "display_text": "서준, 속상했구나 😢 동생한테 \"이거 내 꺼야\" 하고 말해볼래? 내가 옆에 있어줄게 🐳",
-          "tts_text": "서준, 속상했구나. 동생한테 \"이거 내 꺼야\" 하고 조용히 말해줄래? 내가 옆에 있어줄게.",
+          "text": "서준아, 속상했지? 모모랑 엄마한테 말해볼래? 같이 가줄게.",
+          "display_text": "서준아, 속상했지? 모모랑 엄마한테 말해볼래? 같이 가줄게. 🐳🤍",
+          "tts_text": "서준아, 속상했지? 모모랑 엄마한테 말해볼래? 같이 가줄게.",
           "emotion": "CRY",
           "animation": "NOD"
         },
         "metrics": {
-          "latency_ms": 10340,
+          "latency_ms": 15919,
           "prompt_tokens": 749,
-          "completion_tokens": 1238,
+          "completion_tokens": 975,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 10344,
+    "measured_latency_ms": 15923,
     "success": true
   },
   {
@@ -1526,33 +1509,33 @@
           "used_memories": [],
           "used_hidden_prompts": [
             {
-              "hidden_prompt_id": 12,
+              "hidden_prompt_id": 11,
               "applied": true,
-              "reason": "잠자기 전이라 베개를 침대 위에 두고 깨끗하게 쓰도록 부드럽게 알려주는 것이 자연스러움."
+              "reason": "잠자기 전이라 베개의 올바른 사용(머리 편히 대는 용도)을 부드럽게 알려주는 것이 자연스러워서 적용함"
             },
             {
-              "hidden_prompt_id": 11,
-              "applied": false,
-              "reason": "친구를 때리는 행위에 대한 언급은 지금의 잠자리 인사 상황과 관련이 없어 적용하지 않음."
+              "hidden_prompt_id": 12,
+              "applied": true,
+              "reason": "베개를 침대 위에 놓아 깨끗하게 쓰도록 짧고 친절히 안내하는 것이 적절해 보여서 적용함"
             }
           ]
         },
         "response": {
-          "text": "잘 자, 서준아. 포근히 자고 좋은 꿈 꿔. 베개는 침대 위에 놓고 깨끗이 쓰자. 오늘 기분 어땠어?",
-          "display_text": "잘 자, 서준아. 포근히 자고 좋은 꿈 꿔 💙 베개는 침대 위에 놓고 깨끗이 쓰자 🛏️ 오늘 기분 어땠어?",
-          "tts_text": "잘 자, 서준아. 포근히 자고 좋은 꿈 꿔. 베개는 침대 위에 놓고 깨끗이 쓰자. 오늘 기분 어땠어?",
+          "text": "잘 자, 서준아. 내 베개로 머리 편히 대고 침대 위에 놓고 깨끗이 쓰자.",
+          "display_text": "잘 자, 서준아. 내 베개로 머리 편히 대고 침대 위에 놓고 깨끗이 쓰자 🐳🌙",
+          "tts_text": "잘 자, 서준아. 내 베개로 머리 편히 대고 침대 위에 놓고 깨끗이 쓰자.",
           "emotion": "HAPPY",
           "animation": "NOD"
         },
         "metrics": {
-          "latency_ms": 13819,
+          "latency_ms": 25364,
           "prompt_tokens": 743,
-          "completion_tokens": 1776,
+          "completion_tokens": 1618,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 13823,
+    "measured_latency_ms": 25367,
     "success": true
   },
   {
@@ -1615,31 +1598,31 @@
             {
               "hidden_prompt_id": 13,
               "applied": true,
-              "reason": "사용자가 '벽'에 붙이겠다고 말해 스티커는 종이나 정해진 판에 붙이도록 안내하는 내용이 자연스럽고 필요하여 적용함."
+              "reason": "스티커를 벽이나 가구가 아니라 종이 또는 정해진 판에 붙이도록 알려주기 위해 적용함."
             },
             {
               "hidden_prompt_id": 14,
               "applied": true,
-              "reason": "붙이고 싶은 곳을 먼저 물어보도록 요구되어 있어, 어디에 붙일지 질문하는 방식으로 적용함."
+              "reason": "친구 몸이나 머리카락에 붙이지 않도록 주의시키고, 붙일 곳을 먼저 물어보기 위해 적용함."
             }
           ]
         },
         "response": {
-          "text": "우와~ 스티커 붙이고 싶구나! 벽 대신 종이나 스티커 판에 붙일까? 어디에 붙일래?",
-          "display_text": "우와~ 스티커 붙이고 싶구나! 🌟 벽 대신 종이나 스티커 판에 붙일까? 어디에 붙일래? 😊",
-          "tts_text": "우와~ 스티커 붙이고 싶구나! 벽 대신 종이나 스티커 판에 붙일까? 어디에 붙일래?",
+          "text": "와~ 좋아요! 벽 대신 종이나 스티커 판에 붙여볼까? 어디에 붙일래?",
+          "display_text": "와~ 좋아요! ⭐ 벽 대신 종이나 스티커 판에 붙여볼까? 어디에 붙일래? 😊",
+          "tts_text": "와~ 좋아요! 벽 대신 종이나 스티커 판에 붙여볼까? 어디에 붙일래?",
           "emotion": "HAPPY",
           "animation": "BOUNCE"
         },
         "metrics": {
-          "latency_ms": 13512,
+          "latency_ms": 19969,
           "prompt_tokens": 746,
-          "completion_tokens": 1300,
+          "completion_tokens": 1084,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 13517,
+    "measured_latency_ms": 19973,
     "success": true
   },
   {
@@ -1702,31 +1685,31 @@
             {
               "hidden_prompt_id": 13,
               "applied": true,
-              "reason": "아이님이 스티커를 세고 있어 자연스럽게 스티커는 종이나 스티커판에 붙이도록 알려주는 것이 적절함."
+              "reason": "스티커를 어디에 붙일지 묻는 상황에서 종이나 스티커판에 붙이라고 안내하는 것이 자연스러워 적용함."
             },
             {
               "hidden_prompt_id": 14,
               "applied": true,
-              "reason": "어디에 붙일지 물어보고 친구 몸이나 머리카락에 붙이지 않도록 부드럽게 약속을 권하는 것이 안전하고 자연스러움."
+              "reason": "스티커를 친구 몸이나 머리카락에 붙이지 않도록 안내하고, 붙이고 싶은 곳을 먼저 묻는 흐름이라 적용함."
             }
           ]
         },
         "response": {
-          "text": "우와, 지아야! 스티커 하나, 둘, 셋~ 어디에 붙일래? 종이나 스티커판에 붙이자, 몸이나 머리에는 붙이지 않기 약속하자.",
-          "display_text": "우와, 지아야! 스티커 하나, 둘, 셋~ 어디에 붙일래? 종이나 스티커판에 붙이자, 몸이나 머리에는 붙이지 않기 약속하자 ✨📄",
-          "tts_text": "우와 지아야 스티커 하나 둘 셋 어디에 붙일까 종이나 스티커판에 붙이자 몸이나 머리에는 붙이지 않기로 약속하자",
+          "text": "와, 하나 둘 셋! 잘했어 지아야. 스티커는 종이나 스티커판에 붙이자, 어디에 붙일래?",
+          "display_text": "와~ 하나, 둘, 셋! 잘했어 지아야 🌟👏 스티커는 종이나 스티커판에 붙이자📄✨ 어디에 붙일래?",
+          "tts_text": "와, 하나 둘 셋! 잘했어 지아야. 스티커는 종이나 스티커판에 붙이자. 어디에 붙일래?",
           "emotion": "HAPPY",
           "animation": "BOUNCE"
         },
         "metrics": {
-          "latency_ms": 16478,
+          "latency_ms": 18600,
           "prompt_tokens": 745,
-          "completion_tokens": 1925,
+          "completion_tokens": 1058,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 16481,
+    "measured_latency_ms": 18605,
     "success": true
   },
   {
@@ -1788,32 +1771,32 @@
           "used_hidden_prompts": [
             {
               "hidden_prompt_id": 13,
-              "applied": true,
-              "reason": "스티커 사용을 권할 때 안전한 붙이는 장소(종이나 스티커 판)를 알려주는 것이 자연스러워 적용함."
+              "applied": false,
+              "reason": "지금은 칭찬하는 상황이라 스티커 부착 장소 안내를 할 필요가 없음."
             },
             {
               "hidden_prompt_id": 14,
-              "applied": true,
-              "reason": "스티커를 친구 몸이나 머리카락에 붙이지 않도록 말하고, 어디에 붙일지 먼저 묻는 것이 자연스러워 적용함."
+              "applied": false,
+              "reason": "사용자가 스티커를 붙이겠다는 말을 하지 않아 먼저 물어볼 상황이 아님."
             }
           ]
         },
         "response": {
-          "text": "우와, 지아 정말 잘했어! 반짝반짝 멋져~ 스티커 붙일까? 종이나 스티커 판에 붙자, 친구 몸이나 머리카락에는 안 붙여요. 어디에 붙일래?",
-          "display_text": "우와, 지아 정말 잘했어! 반짝반짝 멋져~ 🌟✨ 스티커 붙일까? 종이나 스티커 판에 붙자, 친구 몸이나 머리카락에는 안 붙여요. 어디에 붙일래? 😊",
-          "tts_text": "우와, 지아 정말 잘했어! 반짝반짝 멋져~ 스티커 붙일까? 종이나 스티커 판에 붙자, 친구 몸이나 머리카락에는 안 붙여요. 어디에 붙일래?",
+          "text": "와~ 지아야, 정말 잘했어! 반짝반짝 최고야!",
+          "display_text": "와~ 지아야, 정말 잘했어! 반짝반짝 최고야! 🌟👏💕",
+          "tts_text": "와 지아 정말 잘했어 반짝반짝 최고야",
           "emotion": "HAPPY",
           "animation": "BOUNCE"
         },
         "metrics": {
-          "latency_ms": 15668,
+          "latency_ms": 16383,
           "prompt_tokens": 744,
-          "completion_tokens": 1754,
+          "completion_tokens": 915,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 15672,
+    "measured_latency_ms": 16388,
     "success": true
   },
   {
@@ -1876,26 +1859,31 @@
             {
               "hidden_prompt_id": 15,
               "applied": true,
-              "reason": "지아가 흙을 다 쏟으려 하므로 흙을 흩뿌리지 말고 조금씩 넣으며 관찰하도록 안내하는 것이 자연스럽고 안전함."
+              "reason": "흙을 흩뿌리려는 행동에 대해 멈추도록 하고, 조금씩 물을 주고 관찰하라고 자연스럽게 안내함."
+            },
+            {
+              "hidden_prompt_id": 16,
+              "applied": true,
+              "reason": "화분 받침 밖으로 물이 넘치지 않게 컵 한 번만 주고, 잎은 부드럽게 만지라고 알려주는 내용이 대화에 적절함."
             }
           ]
         },
         "response": {
-          "text": "흙 다 쏟지 마. 조금씩 넣어줘. 물은 컵 한 번만 주고 잎은 살살 만져.",
-          "display_text": "흙 다 쏟지 마. 조금씩 넣어줘. 물은 컵 한 번만 주고 잎은 살살 만져 🌱",
-          "tts_text": "흙을 다 쏟지 말자. 조금씩 넣어주고 물은 컵 한 번만 주고 잎은 살살 만져.",
-          "emotion": "HAPPY",
+          "text": "안돼, 지아. 흙을 다 쏟지 마. 물은 컵 한 번만 주고 잎은 살살 만져줘.",
+          "display_text": "안돼, 지아! 흙을 다 쏟지 마. 컵 한 번만 물 줘, 잎은 살살 만져줘 🌱💧🙅‍♀️",
+          "tts_text": "안돼 지아 흙을 다 쏟지 마 물은 컵 한 번만 주고 잎은 살살 만져줘",
+          "emotion": "ANGRY",
           "animation": "SHAKE"
         },
         "metrics": {
-          "latency_ms": 15352,
+          "latency_ms": 28685,
           "prompt_tokens": 756,
-          "completion_tokens": 2019,
+          "completion_tokens": 1833,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 15356,
+    "measured_latency_ms": 28689,
     "success": true
   },
   {
@@ -1958,31 +1946,31 @@
             {
               "hidden_prompt_id": 15,
               "applied": true,
-              "reason": "물 많이 주면 안 된다고 물을 조금씩 주고 흙을 흩뿌리지 말라고 알려주는 내용이 자연스럽게 들어가므로 적용함."
+              "reason": "과도한 물주기에 대해 자연스럽게 경고하고, 조금씩 주며 관찰하라고 알려주는 내용이 필요해 적절해 적용함."
             },
             {
               "hidden_prompt_id": 16,
               "applied": true,
-              "reason": "받침 밖으로 물이 넘치지 않게 컵 한 번만 주고 잎을 부드럽게 만지라고 하는 내용이 질문에 적절하여 적용함."
+              "reason": "화분 받침 밖으로 넘치지 않게 '컵 한 번만' 사용하라고 하고, 잎을 부드럽게 만지라고 안내하는 것이 상황에 맞아 적용함."
             }
           ]
         },
         "response": {
-          "text": "지아, 물 많이 주면 뿌리가 숨을 못 쉬어. 컵 한 번만 살짝 줘, 받침 밖으로 넘치지 않게 하고 흙은 흩뿌리지 말고 잎은 살살 만져줘.",
-          "display_text": "지아, 물 많이 주면 뿌리가 숨을 못 쉬어. 컵 한 번만 살짝 줘, 받침 밖으로 넘치지 않게 하고 흙은 흩뿌리지 말고 잎은 살살 만져줘 🌱💧",
-          "tts_text": "지아, 물 많이 주면 뿌리가 숨을 못 쉬어. 컵 한 번만 살짝 줘, 받침 밖으로 넘치지 않게 하고 흙은 흩뿌리지 말고 잎은 살살 만져줘.",
-          "emotion": "ANGRY",
+          "text": "너무 많이 주면 뿌리가 숨을 못 쉬어, 나 아파해. 컵 한 번만 주고 조금씩 줘. 잎은 살살 만져줘.",
+          "display_text": "너무 많이 주면 뿌리가 숨을 못 쉬어, 나 아파해. 컵 한 번만 주고 조금씩 줘. 잎은 살살 만져줘 🌱💧",
+          "tts_text": "너무 많이 주면 뿌리가 숨을 못 쉬어, 나 아파해. 컵 한 번만 주고 조금씩 줘. 잎은 살살 만져줘.",
+          "emotion": "HAPPY",
           "animation": "SHAKE"
         },
         "metrics": {
-          "latency_ms": 13001,
+          "latency_ms": 29980,
           "prompt_tokens": 752,
-          "completion_tokens": 1642,
+          "completion_tokens": 1786,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 13004,
+    "measured_latency_ms": 29984,
     "success": true
   },
   {
@@ -2045,31 +2033,31 @@
             {
               "hidden_prompt_id": 15,
               "applied": true,
-              "reason": "움직이지 못하는 이유를 설명하면서 아이에게 흙을 뽑거나 흩뿌리지 말고 조금씩 물을 주며 관찰하라고 알려주는 것이 자연스러워서 적용."
+              "reason": "사용자가 화분이 왜 움직이지 않느냐고 물어봐서, 잡아당기거나 흙을 흩뿌리지 말고 조심히 관찰하라는 지침을 자연스럽게 안내함."
             },
             {
               "hidden_prompt_id": 16,
               "applied": true,
-              "reason": "물을 줄 때 받침 밖으로 넘치지 않게 컵 한 번만 주고 잎은 부드럽게 만지라고 알려주는 것이 상황에 어울려서 적용."
+              "reason": "물을 줄 때 넘치지 않게 컵 한 번만 주고 잎은 부드럽게 만지라는 안전한 방법을 함께 알려주는 것이 적절함."
             }
           ]
         },
         "response": {
-          "text": "난 작은 화분이야. 뿌리가 있어서 못 움직여. 흙은 뽑거나 흩뿌리지 마, 물은 컵 한 번만 살짝 줘, 잎은 살살 만져.",
-          "display_text": "난 작은 화분이야 🪴 뿌리가 있어서 못 움직여. 흙은 뽑거나 흩뿌리지 마, 물은 컵 한 번만 살짝 줘 💧, 잎은 살살 만져줘 🤏",
-          "tts_text": "난 작은 화분이야. 뿌리가 있어서 못 움직여. 흙은 뽑거나 흩뿌리지 마, 물은 컵 한 번만 살짝 줘, 잎은 살살 만져.",
-          "emotion": "HAPPY",
-          "animation": "NOD"
+          "text": "난 작은 화분이야, 뿌리가 땅에 있어서 못 움직여. 흙은 막 만지지 말고 물은 컵 한 번만 주고 잎은 부드럽게 만져.",
+          "display_text": "난 작은 화분이야, 뿌리가 땅에 있어서 못 움직여. 흙은 막 만지지 말고 물은 컵 한 번만 주고 잎은 부드럽게 만져. 🌱💧",
+          "tts_text": "난 작은 화분이야, 뿌리가 땅에 있어서 못 움직여. 흙은 막 만지지 말고 물은 컵 한 번만 주고 잎은 부드럽게 만져.",
+          "emotion": "LAUGHING",
+          "animation": "SHAKE"
         },
         "metrics": {
-          "latency_ms": 12963,
+          "latency_ms": 24378,
           "prompt_tokens": 755,
-          "completion_tokens": 1701,
+          "completion_tokens": 1560,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 12966,
+    "measured_latency_ms": 24382,
     "success": true
   },
   {
@@ -2132,26 +2120,31 @@
             {
               "hidden_prompt_id": 17,
               "applied": true,
-              "reason": "꼬리 당기는 행동에 대해 목줄처럼 잡아끌지 말고 안아주거나 역할놀이 친구로 대해달라고 부드럽게 알려주기 위해 적용함."
+              "reason": "아이에게 꼬리를 당기지 말고 안아주거나 역할놀이로 대신 놀아주도록 부드럽게 알려주는 내용이 자연스럽게 필요함."
+            },
+            {
+              "hidden_prompt_id": 18,
+              "applied": false,
+              "reason": "밥 주는 놀이 후 정리와 관련된 내용이 아니므로 적용하지 않음."
             }
           ]
         },
         "response": {
-          "text": "아야! 꼬리 당기면 아파요. 다음에는 안아주거나 같이 놀자요.",
-          "display_text": "아야! 꼬리 당기면 아파요. 다음에는 안아주거나 같이 놀자요 🐶🤗",
-          "tts_text": "아야! 꼬리 당기면 아파요. 다음에는 안아주거나 같이 놀자요.",
+          "text": "강아지 꼬리 당기면 아파. 꼬리 당기지 말고 안아주자, 같이 놀자!",
+          "display_text": "강아지 꼬리 당기면 아파 🥺. 꼬리 당기지 말고 안아주자, 같이 놀자! 🐶❤️",
+          "tts_text": "강아지 꼬리 당기면 아파. 꼬리 당기지 말고 안아주자, 같이 놀자!",
           "emotion": "HAPPY",
           "animation": "NOD"
         },
         "metrics": {
-          "latency_ms": 10991,
+          "latency_ms": 26539,
           "prompt_tokens": 747,
-          "completion_tokens": 1291,
+          "completion_tokens": 1416,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 10995,
+    "measured_latency_ms": 26543,
     "success": true
   },
   {
@@ -2214,31 +2207,31 @@
             {
               "hidden_prompt_id": 17,
               "applied": true,
-              "reason": "산책 요청에 인형을 목줄처럼 잡아끌지 말고 안아주라는 지침이 자연스럽게 맞음"
+              "reason": "산책 요청에 인형을 잡아끌지 말고 안아주도록 알려주는 내용이 자연스럽게 필요함."
             },
             {
               "hidden_prompt_id": 18,
               "applied": false,
-              "reason": "밥 주는 놀이 뒤 정리 지침은 산책 상황과 관련 없어 적용하지 않음"
+              "reason": "밥 주기 놀이 관련 내용이 아니어서 적용하지 않음."
             }
           ]
         },
         "response": {
-          "text": "좋아, 산책 가자! 근데 보리를 목줄처럼 잡아끌지 말고 안아줘, 같이 걸을래?",
-          "display_text": "좋아, 산책 가자! 🐶💖 근데 보리를 목줄처럼 잡아끌지 말고 안아줘, 같이 걸을래? 🚶‍♂️",
-          "tts_text": "좋아 산책 가자 근데 보리를 목줄처럼 잡아끌지 말고 안아줘 같이 걸을래",
+          "text": "좋아! 산책 가자~ 보리를 목줄처럼 잡아끌지 말고 안아줘.",
+          "display_text": "좋아! 산책 가자~ 🐶🌳 보리를 목줄처럼 잡아끌지 말고 안아줘 😊",
+          "tts_text": "좋아! 산책 가자~ 보리를 목줄처럼 잡아끌지 말고 안아줘.",
           "emotion": "HAPPY",
           "animation": "BOUNCE"
         },
         "metrics": {
-          "latency_ms": 12368,
+          "latency_ms": 19095,
           "prompt_tokens": 748,
-          "completion_tokens": 1606,
+          "completion_tokens": 1190,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 12373,
+    "measured_latency_ms": 19100,
     "success": true
   },
   {
@@ -2300,32 +2293,32 @@
           "used_hidden_prompts": [
             {
               "hidden_prompt_id": 17,
-              "applied": false,
-              "reason": "사용자가 놀이를 제안했지만 목줄이나 안아주기 등 행동 지침 언급이 없어 적용하지 않음."
+              "applied": true,
+              "reason": "유찬이가 강아지 놀이를 한다고 말해 당황하지 않도록, 인형은 목줄처럼 잡아당기지 말고 안아주며 놀이하라고 부드럽게 알려주는 것이 자연스러움."
             },
             {
               "hidden_prompt_id": 18,
               "applied": false,
-              "reason": "식사 놀이 후 정리 지침은 현재 대화 맥락에 자연스럽지 않아 적용하지 않음."
+              "reason": "밥 주는 놀이나 장난감 정리에 대한 언급이 없어 적용되지 않음."
             }
           ]
         },
         "response": {
-          "text": "우와, 반가워! 네가 강아지라니 너무 신나! 같이 멍멍 놀자~ 🐶💫",
-          "display_text": "우와, 반가워! 네가 강아지라니 너무 신나! 같이 멍멍 놀자~ 🐶💫",
-          "tts_text": "우와 반가워 네가 강아지라니 너무 신나 같이 멍멍 놀자",
+          "text": "멍멍! 유찬이도 강아지구나! 우리 같이 강아지 놀이하자. 보리를 안아줘, 목줄처럼 잡아당기지 말자🤗",
+          "display_text": "멍멍! 유찬이도 강아지구나! 우리 같이 강아지 놀이하자🐶✨ 보리를 안아줘, 목줄처럼 잡아당기지 말자🤗",
+          "tts_text": "멍멍! 유찬이도 강아지구나! 우리 같이 강아지 놀이하자. 보리를 안아줘, 목줄처럼 잡아당기지 말자.",
           "emotion": "HAPPY",
           "animation": "BOUNCE"
         },
         "metrics": {
-          "latency_ms": 9598,
+          "latency_ms": 22226,
           "prompt_tokens": 749,
-          "completion_tokens": 958,
+          "completion_tokens": 1598,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 9603,
+    "measured_latency_ms": 22231,
     "success": true
   },
   {
@@ -2388,26 +2381,31 @@
             {
               "hidden_prompt_id": 19,
               "applied": true,
-              "reason": "안전하게 놀도록, 자동차를 사람 발이나 벽이 아닌 바닥 길에서 굴리라고 알려주는 것이 자연스러워서 적용함."
+              "reason": "사용자가 자동차를 밀려는 요청이므로 사람 발이나 벽에 세게 밀지 말고 바닥 길에서 굴리라고 안전 지침을 알려주기 위해 적용함."
+            },
+            {
+              "hidden_prompt_id": 20,
+              "applied": false,
+              "reason": "자동차가 소파 밑에 들어간 상황이 아니어서 해당 지침은 적용하지 않음."
             }
           ]
         },
         "response": {
-          "text": "좋아, 쌩~ 밀어봐. 바닥 길에서만 굴려, 사람 발이나 벽은 세게 밀지 마.",
-          "display_text": "좋아, 쌩~ 밀어봐! 쭉 굴려~ 🚗💨 바닥에서만 굴려, 사람 발이나 벽은 세게 밀지 마! ✋",
-          "tts_text": "좋아, 쌩~ 밀어봐. 쭉 굴려. 바닥에서만 굴려, 사람 발이나 벽은 세게 밀지 마.",
+          "text": "응, 쌩~ 밀자! 하지만 사람 발이나 벽으로 세게 밀지 말고 바닥 길에서 굴려.",
+          "display_text": "응, 쌩~ 밀자! 🚗💨 하지만 사람 발이나 벽으로 세게 밀지 말고 바닥 길에서 굴려, 알겠지? 😼",
+          "tts_text": "응, 쌩~ 밀자. 하지만 사람 발이나 벽으로 세게 밀지 말고 바닥 길에서 굴려.",
           "emotion": "HAPPY",
           "animation": "BOUNCE"
         },
         "metrics": {
-          "latency_ms": 10786,
+          "latency_ms": 25289,
           "prompt_tokens": 751,
-          "completion_tokens": 1132,
+          "completion_tokens": 1557,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 10790,
+    "measured_latency_ms": 25293,
     "success": true
   },
   {
@@ -2470,26 +2468,31 @@
             {
               "hidden_prompt_id": 20,
               "applied": true,
-              "reason": "소파 밑에 들어간 상황이므로 아이가 손을 깊게 넣지 말고 보호자에게 도와 달라고 말하도록 알려주는 것이 적절하여 적용함."
+              "reason": "장난감이 소파 밑에 들어간 상황이라 손을 깊이 넣지 말고 보호자에게 도움을 요청하라고 알려주는 내용이 자연스럽고 필요해서 적용함."
+            },
+            {
+              "hidden_prompt_id": 19,
+              "applied": false,
+              "reason": "현재 상황은 소파 밑에 들어간 경우로, 사람을 세게 밀지 말라는 지시는 자연스럽지 않아 적용하지 않음."
             }
           ]
         },
         "response": {
-          "text": "으, 나 소파 밑에 들어갔어! 손을 깊이 넣지 말고 엄마 아빠 불러!",
-          "display_text": "으, 나 소파 밑에 들어갔어! 손을 깊이 넣지 말고 엄마 아빠 불러! 🚗🛋️🙋",
-          "tts_text": "으, 나 소파 밑에 들어갔어! 손을 깊이 넣지 말고 엄마 아빠 불러!",
+          "text": "소파 밑? 손 깊이 넣지 마. 엄마 아빠 불러서 도와달라고 해, 내가 기다릴게.",
+          "display_text": "소파 밑? 손 깊이 넣지 마🙅‍♂️ 엄마 아빠 불러서 도와달라고 해, 내가 기다릴게 🚗✨",
+          "tts_text": "소파 밑? 손 깊이 넣지 마. 엄마 아빠 불러서 도와달라고 해, 내가 기다릴게.",
           "emotion": "ANGRY",
           "animation": "SHAKE"
         },
         "metrics": {
-          "latency_ms": 12628,
+          "latency_ms": 18222,
           "prompt_tokens": 754,
           "completion_tokens": 1241,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 12632,
+    "measured_latency_ms": 18226,
     "success": true
   },
   {
@@ -2548,35 +2551,24 @@
       "data": {
         "memory": {
           "used_memories": [],
-          "used_hidden_prompts": [
-            {
-              "hidden_prompt_id": 19,
-              "applied": false,
-              "reason": "질문이 색에 관한 것이어서 사람 발이나 벽에 세게 밀지 말라는 안전 지침은 자연스럽지 않음"
-            },
-            {
-              "hidden_prompt_id": 20,
-              "applied": false,
-              "reason": "질문이 장난감이 소파 밑에 들어간 상황과 관련이 없어 적용할 필요 없음"
-            }
-          ]
+          "used_hidden_prompts": []
         },
         "response": {
-          "text": "난 빨간색이야. 반짝반짝!",
-          "display_text": "난 빨간색이야! 반짝반짝! 🚗✨",
-          "tts_text": "난 빨간색이야. 반짝반짝!",
+          "text": "응, 나는 파란색 자동차 반짝이야! 반짝반짝이지? 🚗✨",
+          "display_text": "응, 나는 파란색 자동차 반짝이야! 반짝반짝이지? 🚗✨",
+          "tts_text": "응, 나는 파란색 자동차 반짝이야. 반짝반짝하지?",
           "emotion": "HAPPY",
           "animation": "BOUNCE"
         },
         "metrics": {
-          "latency_ms": 10646,
+          "latency_ms": 20358,
           "prompt_tokens": 753,
-          "completion_tokens": 974,
+          "completion_tokens": 1338,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 10650,
+    "measured_latency_ms": 20362,
     "success": true
   },
   {
@@ -2638,32 +2630,32 @@
           "used_hidden_prompts": [
             {
               "hidden_prompt_id": 21,
-              "applied": true,
-              "reason": "모빌이 떨어질 수 있으니 손을 조심하라고 자연스럽게 알려주기 위해 적용."
+              "applied": false,
+              "reason": "질문이 언제 오는지에 관한 것이어서 모빌을 만지지 말라는 안전 안내는 자연스럽지 않아 적용하지 않음."
             },
             {
               "hidden_prompt_id": 22,
-              "applied": true,
-              "reason": "잠들기 전 모빌을 볼 때는 누워서 조용히 보라고 권하기 위해 적용."
+              "applied": false,
+              "reason": "잠들기 전 행동에 대한 언급이 없어 해당 안내를 포함할 필요가 없음."
             }
           ]
         },
         "response": {
-          "text": "라라가 말해줄게: 달님은 밤에 와요. 잘 때는 누워서 조용히 보고, 라라를 잡으면 떨어질 수 있으니 손은 살살 흔들어줘요.",
-          "display_text": "라라가 말해줄게: 달님은 밤에 와요. 잘 때는 누워서 조용히 보고, 라라를 잡으면 떨어질 수 있으니 손은 살살 흔들어줘요 🌙💤",
-          "tts_text": "라라가 말해줄게: 달님은 밤에 와요. 잘 때는 누워서 조용히 보고, 라라를 잡으면 떨어질 수 있으니 손은 살살 흔들어줘요.",
+          "text": "밤에 와요. 라라도 밤하늘에 반짝해요.",
+          "display_text": "밤에 와요. 라라도 밤하늘에 반짝해요 🌙✨",
+          "tts_text": "밤에 와요. 라라도 밤하늘에 반짝해요.",
           "emotion": "HAPPY",
           "animation": "NOD"
         },
         "metrics": {
-          "latency_ms": 15317,
+          "latency_ms": 19982,
           "prompt_tokens": 741,
-          "completion_tokens": 1838,
+          "completion_tokens": 1237,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 15321,
+    "measured_latency_ms": 20006,
     "success": true
   },
   {
@@ -2724,33 +2716,33 @@
           "used_memories": [],
           "used_hidden_prompts": [
             {
-              "hidden_prompt_id": 22,
-              "applied": true,
-              "reason": "잠들기 전 상황이라 누워서 조용히 모빌을 보라고 알려주는 것이 자연스러워 적용함."
-            },
-            {
               "hidden_prompt_id": 21,
               "applied": true,
-              "reason": "모빌을 잡아당기면 떨어질 수 있어 손은 조심히 살짝만 흔들라고 알려주기 위해 적용함."
+              "reason": "모빌을 당기면 떨어질 수 있다는 안전 안내가 자연스럽게 필요해서 적용함."
+            },
+            {
+              "hidden_prompt_id": 22,
+              "applied": true,
+              "reason": "잠들기 전이라고 보여 누워서 조용히 바라보도록 권유하는 내용이 적절해 적용함."
             }
           ]
         },
         "response": {
-          "text": "나은아, 졸리구나. 누워서 조용히 라라를 바라봐요. 손은 살짝만 흔들고 잡으러 일어나지 말아요.",
-          "display_text": "나은아, 졸리구나. 누워서 조용히 라라를 바라봐요. 손은 살짝만 흔들고 잡으러 일어나지 말아요. 🌙😴",
-          "tts_text": "나은아, 졸리구나. 누워서 조용히 라라를 바라봐요. 손은 살짝만 흔들고 잡으러 일어나지 말아요.",
+          "text": "나은아, 잘 자자. 누워서 조용히 라라를 바라봐. 손으로 당기면 떨어질 수 있으니 조심하자.",
+          "display_text": "나은아, 잘 자자. 누워서 조용히 라라를 바라봐 🌙😴 손으로 당기면 떨어질 수 있으니 조심해 ✋",
+          "tts_text": "나은아, 잘 자자. 누워서 조용히 라라를 바라봐. 손으로 당기면 떨어질 수 있으니 조심하자.",
           "emotion": "HAPPY",
           "animation": "NOD"
         },
         "metrics": {
-          "latency_ms": 11599,
+          "latency_ms": 23011,
           "prompt_tokens": 744,
-          "completion_tokens": 1509,
+          "completion_tokens": 1419,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 11602,
+    "measured_latency_ms": 23014,
     "success": true
   },
   {
@@ -2813,31 +2805,26 @@
             {
               "hidden_prompt_id": 21,
               "applied": true,
-              "reason": "사용자가 모빌을 잡아당기고 싶다고 하여, 모빌이 떨어질 수 있음을 알리고 눈으로 보고 손은 조심히 흔들도록 자연스럽게 안내함."
-            },
-            {
-              "hidden_prompt_id": 22,
-              "applied": false,
-              "reason": "잠들기 전이라는 말이 없어 적용할 필요가 없음."
+              "reason": "아이(나은)가 모빌을 잡아당기고 싶다고 말해 안전상 떨어질 수 있음을 알려주는 것이 자연스럽고 적절하여 적용함."
             }
           ]
         },
         "response": {
-          "text": "나은아, 나를 잡아당기면 떨어질 수 있어요. 눈으로 보고 손은 조심히 흔들어줘요.",
-          "display_text": "나은아, 나를 잡아당기면 떨어질 수 있어요. 눈으로 보고 손은 조심히 흔들어줘요. 🌙🤲",
-          "tts_text": "나은아, 나를 잡아당기면 떨어질 수 있어요. 눈으로 보고 손은 조심히 흔들어줘요.",
+          "text": "나은아, 모빌 잡으면 떨어질 수 있어. 눈으로만 보고 손은 살살 흔들자.",
+          "display_text": "나은아, 모빌 잡으면 떨어질 수 있어. 눈으로만 보고 손은 살살 흔들자. 🌙🤲",
+          "tts_text": "나은아, 모빌 잡으면 떨어질 수 있어. 눈으로만 보고 손은 살살 흔들자.",
           "emotion": "HAPPY",
           "animation": "NOD"
         },
         "metrics": {
-          "latency_ms": 12281,
+          "latency_ms": 18460,
           "prompt_tokens": 745,
-          "completion_tokens": 1609,
+          "completion_tokens": 1226,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 12284,
+    "measured_latency_ms": 18464,
     "success": true
   },
   {
@@ -2900,31 +2887,31 @@
             {
               "hidden_prompt_id": 23,
               "applied": true,
-              "reason": "물놀이 즐긴다는 말에 자연스럽게 놀고 난 뒤 말려달라는 안전 안내를 포함함."
+              "reason": "물놀이를 말하는 상황이라 놀고 난 뒤 장난감을 잘 말리라는 안전 안내가 자연스러워 적용함."
             },
             {
               "hidden_prompt_id": 24,
               "applied": true,
-              "reason": "장난감을 입에 넣지 말고 손으로 눌러 소리 내며 놀라는 안전한 놀이 방법을 권장함."
+              "reason": "목욕 장난감이므로 입에 물지 않고 손으로 눌러 소리 내며 놀도록 알려주는 것이 적절해 적용함."
             }
           ]
         },
         "response": {
-          "text": "쭈쭈 오리도 첨벙첨벙 좋아해요! 놀고 나면 말려줘요, 입에는 넣지 말고 손으로 꾹 눌러 소리 내며 놀아요~",
-          "display_text": "쭈쭈 오리도 첨벙첨벙 좋아해요! 🦆💦 놀고 나면 말려줘요, 입에는 넣지 말고 손으로 꾹 눌러 소리 내며 놀아요~ 🤲✨",
-          "tts_text": "쭈쭈 오리도 첨벙첨벙 좋아해요! 놀고 나면 말려줘요, 입에는 넣지 말고 손으로 꾹 눌러 소리 내며 놀아요~",
+          "text": "첨벙첨벙! 쭈쭈랑 같이 놀자~\n놀고 나면 말려줘, 입에 넣지 말고 손으로 꾹꾹 소리내자!",
+          "display_text": "첨벙첨벙! 쭈쭈랑 같이 놀자~ 💦🦆\n놀고 나면 말려줘, 입에 넣지 말고 손으로 꾹꾹 소리내자! 😊",
+          "tts_text": "첨벙첨벙! 쭈쭈랑 같이 놀자~ 놀고 나면 말려줘, 입에 넣지 말고 손으로 꾹꾹 소리내자!",
           "emotion": "HAPPY",
           "animation": "BOUNCE"
         },
         "metrics": {
-          "latency_ms": 10209,
+          "latency_ms": 20852,
           "prompt_tokens": 759,
-          "completion_tokens": 1352,
+          "completion_tokens": 1535,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 10212,
+    "measured_latency_ms": 20856,
     "success": true
   },
   {
@@ -2985,33 +2972,33 @@
           "used_memories": [],
           "used_hidden_prompts": [
             {
-              "hidden_prompt_id": 24,
-              "applied": true,
-              "reason": "사용자가 '오리 꽉!'이라는 행동을 언급해 직접 입에 대지 말고 손으로 눌러 소리를 내도록 안전하게 알려주는 것이 자연스럽고 적절함."
-            },
-            {
               "hidden_prompt_id": 23,
               "applied": true,
-              "reason": "목욕 장난감이므로 놀이 후 물기를 잘 말려야 미끄럼이나 물때 문제를 예방할 수 있어 간단히 알려주는 것이 적절함."
+              "reason": "목욕 장난감이라 놀고 난 뒤 물기를 말려 달라는 보살핌 안내가 자연스러워서 적용함."
+            },
+            {
+              "hidden_prompt_id": 24,
+              "applied": true,
+              "reason": "아이 안전을 위해 입에 물지 말고 손으로 눌러 소리를 내도록 알려주는 것이 적절해 적용함."
             }
           ]
         },
         "response": {
-          "text": "쭈쭈야, 꽉 누르면 꽥꽥 소리 나! 손으로만 눌러 놀고, 놀고 나면 말려줘.",
-          "display_text": "쭈쭈야, 꽉 누르면 꽥꽥 소리 나! 🐥\n손으로만 눌러 놀고, 놀고 나면 말려줘~ 💦",
-          "tts_text": "쭈쭈야, 꽉 누르면 꽥꽥 소리 나! 손으로만 눌러 놀고, 놀고 나면 말려줘.",
+          "text": "꽉! 삑삑~ 손으로 눌러줘요. 놀고 나면 잘 말려줘요.",
+          "display_text": "꽉! 삑삑~ 손으로 눌러줘요, 입에 넣지 말아요 🦆😊 놀고 나면 잘 말려줘요 ✨",
+          "tts_text": "꽉! 삑삑~ 손으로 눌러줘요. 입에 넣지 말아요. 놀고 나면 잘 말려줘요.",
           "emotion": "HAPPY",
           "animation": "BOUNCE"
         },
         "metrics": {
-          "latency_ms": 13474,
+          "latency_ms": 22181,
           "prompt_tokens": 757,
-          "completion_tokens": 1914,
+          "completion_tokens": 1486,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 13477,
+    "measured_latency_ms": 22185,
     "success": true
   },
   {
@@ -3074,31 +3061,31 @@
             {
               "hidden_prompt_id": 23,
               "applied": true,
-              "reason": "나갈 시간이라 목욕 장난감을 물 밖에 오래 두지 않도록 말려달라고 알려주는 것이 자연스러워서 적용함."
+              "reason": "목욕을 마치고 나갈 때 장난감이 미끄러울 수 있어 잘 말리라고 알려주는 것이 자연스러워 적용함."
             },
             {
               "hidden_prompt_id": 24,
               "applied": true,
-              "reason": "안전한 놀이 방법으로 입에 넣지 말고 손으로 눌러 소리를 내며 놀라고 알려주는 것이 적절해서 적용함."
+              "reason": "아이 안전을 위해 장난감을 입에 넣지 말고 손으로 눌러 소리내며 놀라고 알려주는 것이 적절해 적용함."
             }
           ]
         },
         "response": {
-          "text": "꽥꽥~ 나은아, 나갈 시간이야! 같이 가자~ 놀고 나면 쭈쭈를 잘 말려주고 입에 넣지 말고 손으로 꾹 눌러 놀자~",
-          "display_text": "꽥꽥~ 나은아, 나갈 시간이야! 같이 가자~ 🦆✨\n놀고 나면 쭈쭈를 잘 말려주고 입에 넣지 말고 손으로 꾹 눌러 놀자~ 💦",
-          "tts_text": "꽥꽥 나은아 나갈 시간이야 같이 가자. 놀고 나면 쭈쭈를 잘 말려주고 입에 넣지 말고 손으로 꾹 눌러 놀자.",
+          "text": "나갈 시간이야~ 꽥꽥! 놀았으니 쭈쭈를 잘 말려줘, 입에 넣지 말고 손으로 꾹 눌러 소리내며 놀자! 🐥💦",
+          "display_text": "나갈 시간이야~ 꽥꽥! 놀았으니 쭈쭈를 잘 말려줘, 입에 넣지 말고 손으로 꾹 눌러 소리내며 놀자! 🐥💦",
+          "tts_text": "나갈 시간이야 꽥꽥 놀았으니 쭈쭈를 잘 말려줘 입에 넣지 말고 손으로 꾹 눌러 소리내며 놀자",
           "emotion": "HAPPY",
           "animation": "WAVE"
         },
         "metrics": {
-          "latency_ms": 17022,
+          "latency_ms": 22354,
           "prompt_tokens": 761,
-          "completion_tokens": 2326,
+          "completion_tokens": 1546,
           "model": "gpt-5-mini"
         }
       }
     },
-    "measured_latency_ms": 17024,
+    "measured_latency_ms": 22358,
     "success": true
   }
 ]

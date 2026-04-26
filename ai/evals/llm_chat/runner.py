@@ -12,6 +12,7 @@ if str(AI_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_ROOT))
 
 from evals.llm_chat.fixtures import build_chat_request
+from evals.llm_chat.deterministic_metrics import run_deterministic_checks
 
 
 CASES_PATH = Path(__file__).resolve().parent / "cases" / "basic_cases.json"
@@ -58,6 +59,7 @@ def run() -> None:
 
     client = TestClient(app)
     raw_results = []
+    deterministic_results = []
 
     print(f"Loaded cases: {len(cases)}")
 
@@ -69,6 +71,10 @@ def run() -> None:
         try:
             response = call_chat_api(client, request_body)
             elapsed_ms = int((time.perf_counter() - started_at) * 1000)
+            deterministic_result = run_deterministic_checks(
+                response=response,
+                measured_latency_ms=elapsed_ms,
+            )
 
             raw_results.append({
                 "case_id": case_id,
@@ -76,6 +82,12 @@ def run() -> None:
                 "response": response,
                 "measured_latency_ms": elapsed_ms,
                 "success": True,
+            })
+
+            deterministic_results.append({
+                "case_id": case_id,
+                "success": True,
+                "deterministic": deterministic_result,
             })
 
             print(f"[PASS] {case_id} ({elapsed_ms}ms)")
@@ -91,14 +103,26 @@ def run() -> None:
                 "success": False,
             })
 
+            deterministic_results.append({
+                "case_id": case_id,
+                "success": False,
+                "error": str(e),
+            })
+
             print(f"[FAIL] {case_id} - {e}")
 
     output_path = REPORTS_DIR / "raw_results.json"
+    deterministic_output_path = REPORTS_DIR / "deterministic_results.json"
 
     with output_path.open("w", encoding="utf-8") as f:
         json.dump(raw_results, f, ensure_ascii=False, indent=2)
 
     print(f"Saved raw results to: {output_path}")
+
+    with deterministic_output_path.open("w", encoding="utf-8") as f:
+        json.dump(deterministic_results, f, ensure_ascii=False, indent=2)
+
+    print(f"Saved deterministic results to: {deterministic_output_path}")
 
 
 if __name__ == "__main__":

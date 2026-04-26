@@ -1,0 +1,78 @@
+package com.samulnori.bbaekkom.domain.character.controller;
+
+import com.samulnori.bbaekkom.common.dto.ApiResponse;
+import com.samulnori.bbaekkom.common.dto.PageResponse;
+import com.samulnori.bbaekkom.domain.character.dto.response.CharacterDetailResponse;
+import com.samulnori.bbaekkom.domain.character.dto.response.CharacterSummaryResponse;
+import com.samulnori.bbaekkom.domain.character.service.CharacterService;
+import jakarta.validation.constraints.Min;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/v1/profiles")
+@Validated
+public class CharacterController {
+
+    private final CharacterService characterService;
+
+    /**
+     * 캐릭터 목록 조회 API
+     *
+     * @param profileId 프로필 ID
+     * @param page 페이지 번호 (0부터 시작)
+     * @param size 페이지 크기 (최소 1)
+     * @return 페이징 처리된 캐릭터 목록 응답 (PageResponse)
+     */
+    @GetMapping("/{profile_id}/characters")
+    public ResponseEntity<ApiResponse<PageResponse<CharacterSummaryResponse>>> getCharacterList(
+            @PathVariable("profile_id") Long profileId,
+            @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
+            @RequestParam(name = "size", defaultValue = "30") @Min(1) int size) {
+
+        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID 검증 로직 추가 필요
+
+        // 정렬 기준 고정: last_chat_at 내림차순
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "lastChatAt"));
+
+        PageResponse<CharacterSummaryResponse> response = characterService.getCharacterList(profileId, pageable);
+
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "캐릭터 목록 조회 성공",
+                        response));
+    }
+
+    /**
+     * 캐릭터 상세 조회 API
+     *
+     * @param profileId 프로필 ID
+     * @param characterId 캐릭터 ID
+     * @return 캐릭터 상세 정보 응답
+     */
+    @GetMapping("/{profile_id}/characters/{character_id}")
+    public ResponseEntity<ApiResponse<CharacterDetailResponse>> getCharacterDetail(
+            @PathVariable("profile_id") Long profileId,
+            @PathVariable("character_id") Long characterId) {
+
+        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID 검증 로직 추가 필요
+
+        CharacterDetailResponse response = characterService.getCharacterDetail(profileId, characterId);
+
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "캐릭터 상세 조회 성공",
+                        response));
+    }
+}

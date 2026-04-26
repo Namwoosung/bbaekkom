@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 import Button from '../components/Button';
 import ScreenTemplate from '../components/ScreenTemplate';
-import { useAudioMonitor } from '../hooks/useAudioMonitor';
+import { useVADRecorder } from '../hooks/useVADRecorder';
 
 function formatDb(db: number | null): string {
   if (db === null || !Number.isFinite(db)) {
@@ -11,28 +11,47 @@ function formatDb(db: number | null): string {
   return `${db.toFixed(1)} dB`;
 }
 
+function formatSeconds(durationMs: number): string {
+  return `${(durationMs / 1000).toFixed(2)}s`;
+}
+
+function dbToLevelPercent(db: number | null): number {
+  if (db === null || !Number.isFinite(db)) {
+    return 0;
+  }
+
+  return Math.min(100, Math.max(0, ((db + 80) / 80) * 100));
+}
+
 function HomeScreen() {
   const {
-    db,
     error,
     frameCount,
     isMonitoring,
     isRecording,
-    levelPercent,
+    isSpeechActive,
+    lastDb,
+    lastUtteranceDurationMs,
+    lastUtteranceSampleCount,
+    speechSampleCount,
     startMonitoring,
     stopMonitoring,
-  } = useAudioMonitor();
+    utteranceCount,
+  } = useVADRecorder();
 
+  const levelPercent = dbToLevelPercent(lastDb);
   const statusLabel = isMonitoring
-    ? isRecording
-      ? '마이크 입력 확인 중'
-      : '마이크 준비 중'
+    ? isSpeechActive
+      ? '음성 감지 중'
+      : isRecording
+        ? '마이크 입력 확인 중'
+        : '마이크 준비 중'
     : '대기 중';
 
   return (
     <ScreenTemplate
-      title="Audio Monitor"
-      description="마이크 입력을 캡처하고 실시간 데시벨 레벨을 확인합니다."
+      title="VAD Recorder"
+      description="마이크 입력을 감시하고 음성을 자동으로 감지해 PCM 메모리 버퍼에 보관합니다."
       accentClassName="bg-profile-blue"
     >
       <View className="gap-6">
@@ -43,23 +62,44 @@ function HomeScreen() {
 
         <View className="gap-3">
           <View className="flex-row items-end justify-between">
-            <Text className="font-bold text-sm text-black/60">현재 레벨</Text>
-            <Text className="font-extrabold text-4xl text-black">{formatDb(db)}</Text>
+            <Text className="font-bold text-sm text-black/60">현재 데시벨</Text>
+            <Text className="font-extrabold text-4xl text-black">
+              {formatDb(lastDb)}
+            </Text>
           </View>
 
           <View className="h-5 overflow-hidden rounded-full bg-zinc-200">
             <View
-              className="h-full rounded-full bg-profile-green"
+              className={`h-full rounded-full ${
+                isSpeechActive ? 'bg-profile-pink' : 'bg-profile-green'
+              }`}
               style={{ width: `${levelPercent}%` }}
             />
           </View>
         </View>
 
-        <View className="rounded-2xl bg-zinc-100 p-4">
-          <Text className="font-bold text-sm text-black/60">프레임</Text>
-          <Text className="mt-1 font-extrabold text-xl text-black">
-            {frameCount.toLocaleString()}
-          </Text>
+        <View className="gap-3">
+          <View className="rounded-2xl bg-zinc-100 p-4">
+            <Text className="font-bold text-sm text-black/60">현재 발화 버퍼</Text>
+            <Text className="mt-1 font-extrabold text-xl text-black">
+              {speechSampleCount.toLocaleString()} samples
+            </Text>
+          </View>
+
+          <View className="rounded-2xl bg-zinc-100 p-4">
+            <Text className="font-bold text-sm text-black/60">마지막 발화</Text>
+            <Text className="mt-1 font-extrabold text-xl text-black">
+              {lastUtteranceSampleCount.toLocaleString()} samples ·{' '}
+              {formatSeconds(lastUtteranceDurationMs)}
+            </Text>
+          </View>
+
+          <View className="rounded-2xl bg-zinc-100 p-4">
+            <Text className="font-bold text-sm text-black/60">감지 횟수 / 프레임</Text>
+            <Text className="mt-1 font-extrabold text-xl text-black">
+              {utteranceCount.toLocaleString()} / {frameCount.toLocaleString()}
+            </Text>
+          </View>
         </View>
 
         {error ? (

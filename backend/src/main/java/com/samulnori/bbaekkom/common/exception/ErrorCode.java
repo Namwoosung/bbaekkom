@@ -35,6 +35,12 @@ public enum ErrorCode {
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "인증이 필요합니다."),
     /** 접근 권한 없음 */
     FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
+    /** 유효하지 않은 JWT (서명 오류, 형식 오류 등) */
+    INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "유효하지 않은 토큰입니다."),
+    /** 만료된 JWT */
+    EXPIRED_TOKEN(HttpStatus.UNAUTHORIZED, "만료된 토큰입니다."),
+    /** Redis에 Refresh Token 없음 (로그아웃 상태 또는 만료) */
+    REFRESH_TOKEN_NOT_FOUND(HttpStatus.UNAUTHORIZED, "Refresh Token이 존재하지 않습니다."),
 
     // ========================
     // 회원 (User)

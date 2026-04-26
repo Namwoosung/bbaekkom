@@ -10,7 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 
 /**
- * HTTP 에러 처리 유틸리티.
+ * HTTP 에러 유틸리티.
  */
 @Component
 @RequiredArgsConstructor

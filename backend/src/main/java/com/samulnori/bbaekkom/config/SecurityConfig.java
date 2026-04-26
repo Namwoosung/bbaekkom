@@ -1,14 +1,17 @@
 package com.samulnori.bbaekkom.config;
 
+import com.samulnori.bbaekkom.common.security.JwtAuthenticationFilter;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -21,6 +24,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @EnableWebSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
+
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
     /**
      * Spring Security 필터 체인
@@ -41,6 +46,21 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 // 세션을 사용하지 않는 Stateless 정책 적용 (JWT 기반)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // 인증 실패(미인증) → 401, 인가 실패(권한 부족) → 403 및 JSON 반환 핸들링 (GlobalExceptionHandler는
+                // 필터단의 예외를 잡지 못함)
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            // 인증 정보가 없는 요청 → 401 Unauthorized
+                            response.setStatus(HttpStatus.UNAUTHORIZED.value());
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"code\":401,\"message\":\"인증이 필요합니다.\"}");
+                        })
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            // 인증은 됐지만 권한이 없는 요청 → 403 Forbidden
+                            response.setStatus(HttpStatus.FORBIDDEN.value());
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"code\":403,\"message\":\"접근 권한이 없습니다.\"}");
+                        }))
                 // 엔드포인트별 인가(Authorization) 정책
                 // TODO: JWT 구현 완료 후 각 도메인 담당자가 해당 경로의 권한을 세분화해야 합니다.
                 .authorizeHttpRequests(auth -> auth
@@ -57,7 +77,9 @@ public class SecurityConfig {
                         // 보고서(Report) API
                         .requestMatchers("/api/v1/reports/**").permitAll()
                         // 위에 명시되지 않은 나머지 요청은 인증 필요
-                        .anyRequest().authenticated());
+                        .anyRequest().authenticated())
+                // JWT 필터를 UsernamePasswordAuthenticationFilter 앞에 삽입
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

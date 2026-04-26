@@ -11,11 +11,11 @@ function ProfileAvatar({ sizeClassName = 'h-28 w-28' }: ProfileAvatarProps) {
       accessibilityRole="image"
       className={`${sizeClassName} overflow-hidden rounded-full bg-primary`}
     >
-      <View className="absolute -bottom-1 right-2 flex-row items-end">
-        <View className="h-9 w-9 items-center justify-end rounded-full bg-white pb-1">
+      <View className="absolute bottom-3 right-3 flex-row items-end -rotate-12">
+        <View className="h-10 w-10 items-center justify-end rounded-full bg-white pb-2">
           <View className="h-3 w-3 rounded-full bg-black" />
         </View>
-        <View className="-ml-1 h-9 w-9 items-center justify-end rounded-full bg-white pb-2">
+        <View className="-ml-2 h-10 w-10 items-center justify-end rounded-full bg-white pb-3">
           <View className="h-3 w-3 rounded-full bg-black" />
         </View>
       </View>

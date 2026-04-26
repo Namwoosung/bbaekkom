@@ -24,6 +24,29 @@ public class CharacterController {
     private final CharacterService characterService;
 
     /**
+     * 최근 대화한 캐릭터 조회 API
+     * 해당 프로필이 소유한 캐릭터 중 lastChatAt이 가장 최근인 캐릭터 하나를 조회합니다.
+     *
+     * @param profileId 프로필 ID
+     * @return 최근 대화한 캐릭터 상세 정보 응답
+     */
+    @GetMapping("/{profile_id}/characters/recent")
+    public ResponseEntity<ApiResponse<CharacterDetailResponse>> getRecentCharacter(
+            @PathVariable("profile_id") Long profileId) {
+
+        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID 검증 로직 추가 필요
+
+        CharacterDetailResponse response = characterService.getRecentCharacter(profileId);
+
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "최근 대화한 캐릭터 조회 성공",
+                        response));
+    }
+
+    /**
      * 캐릭터 목록 조회 API
      *
      * @param profileId 프로필 ID

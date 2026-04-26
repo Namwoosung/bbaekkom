@@ -14,12 +14,28 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
+
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class CharacterService {
 
     private final CharacterRepository characterRepository;
+
+    /**
+     * 특정 프로필에서 가장 최근에 대화한 캐릭터를 조회합니다.
+     *
+     * @param profileId 프로필 ID
+     * @return 가장 최근에 대화한 캐릭터 상세 정보
+     * @throws BbaekkomException 캐릭터가 하나도 존재하지 않는 경우
+     */
+    public CharacterDetailResponse getRecentCharacter(Long profileId) {
+        Character character = characterRepository.findFirstByProfileIdOrderByLastChatAtDesc(profileId)
+                .orElseThrow(() -> new BbaekkomException(ErrorCode.CHARACTER_NOT_FOUND));
+
+        return CharacterDetailResponse.from(character);
+    }
 
     /**
      * 특정 프로필의 캐릭터 목록을 페이징하여 조회합니다.

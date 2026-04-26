@@ -1,0 +1,46 @@
+import type { ProfileSummary, SelectProfileResult } from './types';
+
+type ProfileClient = {
+  getProfiles: () => Promise<ProfileSummary[]>;
+  selectProfile: (profileId: string) => Promise<SelectProfileResult>;
+};
+
+const MOCK_PROFILES: ProfileSummary[] = [
+  {
+    profileId: '52',
+    name: '김민준',
+    birthDate: '2022-03-15',
+    gender: 'MALE',
+    developmentLevel: 3,
+    lastSelectedAt: '2026-04-25T18:30:00',
+  },
+  {
+    profileId: '53',
+    name: '김서연',
+    birthDate: '2020-07-22',
+    gender: 'FEMALE',
+    developmentLevel: 5,
+    lastSelectedAt: null,
+  },
+];
+
+const profileClient: ProfileClient = {
+  async getProfiles() {
+    // TODO: API 명세 구현 완료 시 아래 mock 반환을 실제 API 호출로 교체
+    // GET /api/v1/profiles
+    // Authorization: Bearer {accessToken}
+    return Promise.resolve(MOCK_PROFILES);
+  },
+  async selectProfile(profileId: string) {
+    // TODO: 인증/인가 로직이 연결되면 accessToken 주입 후 호출
+    // POST /api/v1/profiles/{profileId}/select
+    // Authorization: Bearer {accessToken}
+    return Promise.resolve({
+      profileId,
+      lastSelectedAt: new Date().toISOString(),
+    });
+  },
+};
+
+export default profileClient;
+

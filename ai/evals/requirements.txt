@@ -1,2 +1,4 @@
-python-dotenv
-requests
+-r ../requirements/base.txt
+
+deepeval
+httpx

@@ -23,6 +23,9 @@ MIN_AUDIO_SECONDS = 0.25
 MIN_RMS = 80.0
 TARGET_RMS = 3_000.0
 MAX_PEAK = 32_000
+LOW_SPEECH_RMS_THRESHOLD = 1_200.0
+LOW_SPEECH_TARGET_RMS = 2_200.0
+LOW_SPEECH_MAX_GAIN = 2.5
 
 
 @dataclass(frozen=True)
@@ -52,21 +55,30 @@ def preprocess_for_stt(file_path: str) -> PreprocessResult:
     1. WAV PCM을 mono/16kHz/16-bit로 통일
     2. duration, RMS, peak, silence ratio 측정
     3. Silero VAD로 앞뒤 무음 제거
-    4. RMS/peak 기준 볼륨 정규화
-    5. 전처리된 임시 WAV 파일 생성
+    4. Silero VAD 음성 구간 중 RMS가 낮은 구간만 선별적으로 gain 적용
+    5. RMS/peak 기준 볼륨 정규화
+    6. 전처리된 임시 WAV 파일 생성
     """
     pcm, sample_rate = _load_wav_as_mono_16k_pcm(file_path)
     input_speech_timestamps = _get_silero_speech_timestamps(pcm, sample_rate)
     input_metrics = _measure_metrics(pcm, sample_rate, input_speech_timestamps)
     _validate_audio(input_metrics)
 
-    trimmed_pcm, speech_detected = _trim_silence_with_vad(
+    trimmed_pcm, speech_detected, trim_start_sample = _trim_silence_with_vad(
         pcm,
         input_speech_timestamps,
     )
-    normalized_pcm = _normalize_pcm(trimmed_pcm)
-    output_speech_timestamps = _get_silero_speech_timestamps(normalized_pcm, sample_rate)
-    output_metrics = _measure_metrics(normalized_pcm, sample_rate, output_speech_timestamps)
+    trimmed_speech_timestamps = _shift_speech_timestamps(
+        input_speech_timestamps,
+        trim_start_sample,
+        len(trimmed_pcm) // TARGET_SAMPLE_WIDTH,
+    )
+    boosted_pcm = _boost_low_volume_speech_segments(
+        trimmed_pcm,
+        trimmed_speech_timestamps,
+    )
+    normalized_pcm = _normalize_pcm(boosted_pcm)
+    output_metrics = _measure_metrics(normalized_pcm, sample_rate, trimmed_speech_timestamps)
     _validate_audio(output_metrics)
 
     output_path = _write_temp_wav(normalized_pcm, sample_rate)
@@ -250,21 +262,38 @@ def _calculate_silero_silence_ratio(
 def _trim_silence_with_vad(
     pcm: bytes,
     speech_timestamps: list[dict[str, int]],
-) -> tuple[bytes, bool]:
+) -> tuple[bytes, bool, int]:
     if not speech_timestamps:
-        return pcm, False
+        return pcm, False, 0
 
     total_samples = len(pcm) // TARGET_SAMPLE_WIDTH
     trim_start_sample = max(0, speech_timestamps[0]["start"])
     trim_end_sample = min(total_samples, speech_timestamps[-1]["end"])
 
     if trim_start_sample >= trim_end_sample:
-        return pcm, False
+        return pcm, False, 0
 
     trim_start = trim_start_sample * TARGET_SAMPLE_WIDTH
     trim_end = trim_end_sample * TARGET_SAMPLE_WIDTH
 
-    return pcm[trim_start:trim_end], True
+    return pcm[trim_start:trim_end], True, trim_start_sample
+
+
+def _shift_speech_timestamps(
+    speech_timestamps: list[dict[str, int]],
+    sample_offset: int,
+    total_samples: int,
+) -> list[dict[str, int]]:
+    shifted_timestamps: list[dict[str, int]] = []
+
+    for timestamp in speech_timestamps:
+        start = max(0, min(total_samples, timestamp["start"] - sample_offset))
+        end = max(start, min(total_samples, timestamp["end"] - sample_offset))
+
+        if end > start:
+            shifted_timestamps.append({"start": start, "end": end})
+
+    return shifted_timestamps
 
 
 def _normalize_pcm(pcm: bytes) -> bytes:
@@ -284,6 +313,55 @@ def _normalize_pcm(pcm: bytes) -> bytes:
         return pcm
 
     return audioop.mul(pcm, TARGET_SAMPLE_WIDTH, gain)
+
+
+def _boost_low_volume_speech_segments(
+    pcm: bytes,
+    speech_timestamps: list[dict[str, int]],
+) -> bytes:
+    if not pcm or not speech_timestamps:
+        return pcm
+
+    chunks: list[bytes] = []
+    cursor = 0
+    total_samples = len(pcm) // TARGET_SAMPLE_WIDTH
+
+    for timestamp in speech_timestamps:
+        start_sample = max(0, min(total_samples, timestamp["start"]))
+        end_sample = max(start_sample, min(total_samples, timestamp["end"]))
+        start_byte = start_sample * TARGET_SAMPLE_WIDTH
+        end_byte = end_sample * TARGET_SAMPLE_WIDTH
+
+        if cursor < start_byte:
+            chunks.append(pcm[cursor:start_byte])
+
+        segment = pcm[start_byte:end_byte]
+        chunks.append(_boost_segment_if_quiet(segment))
+        cursor = end_byte
+
+    if cursor < len(pcm):
+        chunks.append(pcm[cursor:])
+
+    return b"".join(chunks)
+
+
+def _boost_segment_if_quiet(segment: bytes) -> bytes:
+    if not segment:
+        return segment
+
+    rms = audioop.rms(segment, TARGET_SAMPLE_WIDTH)
+    peak = audioop.max(segment, TARGET_SAMPLE_WIDTH)
+    if rms <= 0 or peak <= 0 or rms >= LOW_SPEECH_RMS_THRESHOLD:
+        return segment
+
+    rms_gain = LOW_SPEECH_TARGET_RMS / rms
+    peak_gain = MAX_PEAK / peak
+    gain = min(LOW_SPEECH_MAX_GAIN, rms_gain, peak_gain)
+
+    if not math.isfinite(gain) or gain <= 1.0:
+        return segment
+
+    return audioop.mul(segment, TARGET_SAMPLE_WIDTH, gain)
 
 
 def _validate_audio(metrics: AudioMetrics) -> None:

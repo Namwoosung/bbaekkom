@@ -1,5 +1,6 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Image, Pressable, ScrollView, Text, View, Modal } from 'react-native';
+import { useState } from 'react';
 import Face1Icon from '../assets/icons/profile/face-1.svg';
 import Face2Icon from '../assets/icons/profile/face-2.svg';
 import Face3Icon from '../assets/icons/profile/face-3.svg';
@@ -13,6 +14,9 @@ type ProfileSelectScreenProps = {
 };
 
 export default function ProfileSelectScreen({ navigate }: ProfileSelectScreenProps) {
+  const queryClient = useQueryClient();
+  const [profileToDelete, setProfileToDelete] = useState<ProfileSummary | null>(null);
+
   const { data: profiles = [], isLoading } = useQuery({
     queryKey: ['profiles'],
     queryFn: profileClient.getProfiles,
@@ -21,10 +25,23 @@ export default function ProfileSelectScreen({ navigate }: ProfileSelectScreenPro
   const { mutate: selectProfile, isPending: isSelecting } = useMutation({
     mutationFn: profileClient.selectProfile,
     onSuccess: () => {
-      // TODO: 인증/인가 및 선택 프로필 전역 상태 연결 후 서버 응답으로 사용자 컨텍스트 갱신
       navigate('Home');
     },
   });
+
+  const { mutate: deleteProfile, isPending: isDeleting } = useMutation({
+    mutationFn: profileClient.deleteProfile,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['profiles'] });
+      setProfileToDelete(null);
+    },
+  });
+
+  const confirmDelete = () => {
+    if (profileToDelete) {
+      deleteProfile(profileToDelete.profileId);
+    }
+  };
 
   return (
     <View className="relative flex-1 bg-background-base px-6 pt-8 pb-6">
@@ -34,7 +51,7 @@ export default function ProfileSelectScreen({ navigate }: ProfileSelectScreenPro
 
       <View className="items-center">
         <Text className="px-6 text-center font-bold text-xl text-black">
-          빼곰을 시작할 아이는 누구인가요?
+          빼꼼을 시작할 아이는 누구인가요?
         </Text>
 
         <Image
@@ -62,21 +79,61 @@ export default function ProfileSelectScreen({ navigate }: ProfileSelectScreenPro
                 colorTone={getCardTone(index)}
                 disabled={isSelecting}
                 onPress={() => selectProfile(profile.profileId)}
+                onDelete={() => setProfileToDelete(profile)}
               />
             ))}
 
-            <Pressable
-              accessibilityRole="button"
-              className="h-40 w-[48%] items-center justify-center rounded-2xl bg-white"
-              onPress={() => {
-                navigate('ProfileOnboarding');
-              }}
-            >
-              <PlusButtonIcon height={56} width={56} />
-            </Pressable>
+            {profiles.length < 4 ? (
+              <Pressable
+                accessibilityRole="button"
+                className="h-40 w-[48%] items-center justify-center rounded-2xl bg-white"
+                onPress={() => navigate('ProfileOnboarding')}
+              >
+                <PlusButtonIcon height={56} width={56} />
+              </Pressable>
+            ) : null}
           </View>
         )}
       </ScrollView>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        animationType="fade"
+        transparent={true}
+        visible={profileToDelete !== null}
+        onRequestClose={() => setProfileToDelete(null)}
+      >
+        <View className="flex-1 items-center justify-center bg-black/40 px-6">
+          <View className="w-full max-w-[340px] items-center rounded-[32px] bg-white p-6 shadow-sm">
+            <Text className="text-center font-extrabold text-2xl text-black">
+              정말로 지울까요?
+            </Text>
+            <Text className="mt-3 text-center font-regular text-[15px] leading-6 text-black/60">
+              {profileToDelete?.name}의 프로필을 지우고 나면{'\n'}예전 대화, 캐릭터 친구, 리포트를{'\n'}다시 볼 수 없어요.
+            </Text>
+
+            <View className="mt-8 w-full flex-row gap-3">
+              <Pressable
+                accessibilityRole="button"
+                className="flex-1 items-center justify-center rounded-[24px] bg-background-gray py-4"
+                onPress={() => setProfileToDelete(null)}
+              >
+                <Text className="font-bold text-lg text-black/70">취소</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                className="flex-1 items-center justify-center rounded-[24px] bg-[#FF5A5A] py-4"
+                disabled={isDeleting}
+                onPress={confirmDelete}
+              >
+                <Text className="font-bold text-lg text-white">
+                  {isDeleting ? '지우는 중...' : '지우기'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -84,11 +141,13 @@ export default function ProfileSelectScreen({ navigate }: ProfileSelectScreenPro
 function ProfileCard({
   profile,
   onPress,
+  onDelete,
   disabled,
   colorTone,
 }: {
   profile: ProfileSummary;
   onPress: () => void;
+  onDelete: () => void;
   disabled: boolean;
   colorTone: 'blue' | 'yellow' | 'pink' | 'green';
 }) {
@@ -99,17 +158,28 @@ function ProfileCard({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled }}
-      className={`h-40 w-[48%] rounded-2xl p-4 ${CARD_BG_CLASS[colorTone]} ${
+      className={`relative h-40 w-[48%] rounded-2xl p-4 ${CARD_BG_CLASS[colorTone]} ${
         disabled ? 'opacity-60' : 'opacity-100'
       }`}
       disabled={disabled}
       onPress={onPress}
     >
-      <View className="flex-row items-center justify-between">
-        <Text className="font-bold text-xs text-black/70">{selectedLabel}</Text>
+      <View className="flex-row items-start justify-between">
+        <Text className="mt-1 font-bold text-xs text-black/70">{selectedLabel}</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={(e) => {
+            e.stopPropagation();
+            onDelete();
+          }}
+          className="h-8 w-8 items-center justify-center"
+          hitSlop={15}
+        >
+          <Text className="font-bold text-sm text-black/50">✕</Text>
+        </Pressable>
       </View>
 
-      <View className="mt-2 flex-1 items-center justify-center">
+      <View className="flex-1 items-center justify-center">
         <FaceIcon colorTone={colorTone} />
       </View>
 

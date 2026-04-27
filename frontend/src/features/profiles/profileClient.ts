@@ -9,6 +9,7 @@ type ProfileClient = {
   getProfiles: () => Promise<ProfileSummary[]>;
   selectProfile: (profileId: string) => Promise<SelectProfileResult>;
   createProfile: (payload: CreateProfilePayload) => Promise<CreateProfileResult>;
+  deleteProfile: (profileId: string) => Promise<void>;
 };
 
 const MOCK_PROFILES: ProfileSummary[] = [
@@ -35,7 +36,7 @@ const profileClient: ProfileClient = {
     // TODO: API 명세 구현 완료 시 아래 mock 반환을 실제 API 호출로 교체
     // GET /api/v1/profiles
     // Authorization: Bearer {accessToken}
-    return Promise.resolve(MOCK_PROFILES);
+    return Promise.resolve([...MOCK_PROFILES]);
   },
   async selectProfile(profileId: string) {
     // TODO: 인증/인가 로직이 연결되면 accessToken 주입 후 호출
@@ -75,6 +76,16 @@ const profileClient: ProfileClient = {
       developmentLevel: payload.developmentLevel,
       createdAt,
     });
+  },
+  async deleteProfile(profileId: string) {
+    // TODO: API 명세 구현 완료 시 실제 API 호출로 교체
+    // DELETE /api/v1/profiles/{profileId}
+    // Authorization: Bearer {accessToken}
+    const index = MOCK_PROFILES.findIndex(p => p.profileId === profileId);
+    if (index > -1) {
+      MOCK_PROFILES.splice(index, 1);
+    }
+    return Promise.resolve();
   },
 };
 

@@ -69,7 +69,7 @@ export default function ProfileSelectScreen({ navigate }: ProfileSelectScreenPro
               accessibilityRole="button"
               className="h-40 w-[48%] items-center justify-center rounded-2xl bg-white"
               onPress={() => {
-                // TODO: 프로필 생성 화면/플로우 연결 (POST /api/v1/profiles)
+                navigate('ProfileOnboarding');
               }}
             >
               <PlusButtonIcon height={56} width={56} />

@@ -14,3 +14,19 @@ export type SelectProfileResult = {
   lastSelectedAt: string;
 };
 
+export type CreateProfilePayload = {
+  name: string;
+  birthDate: string;
+  gender: 'MALE' | 'FEMALE' | null;
+  developmentLevel: number | null;
+};
+
+export type CreateProfileResult = {
+  profileId: string;
+  name: string;
+  birthDate: string;
+  gender: 'MALE' | 'FEMALE' | null;
+  developmentLevel: number | null;
+  createdAt: string;
+};
+

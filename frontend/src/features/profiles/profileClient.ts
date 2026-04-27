@@ -1,8 +1,14 @@
-import type { ProfileSummary, SelectProfileResult } from './types';
+import type {
+  CreateProfilePayload,
+  CreateProfileResult,
+  ProfileSummary,
+  SelectProfileResult,
+} from './types';
 
 type ProfileClient = {
   getProfiles: () => Promise<ProfileSummary[]>;
   selectProfile: (profileId: string) => Promise<SelectProfileResult>;
+  createProfile: (payload: CreateProfilePayload) => Promise<CreateProfileResult>;
 };
 
 const MOCK_PROFILES: ProfileSummary[] = [
@@ -38,6 +44,36 @@ const profileClient: ProfileClient = {
     return Promise.resolve({
       profileId,
       lastSelectedAt: new Date().toISOString(),
+    });
+  },
+  async createProfile(payload: CreateProfilePayload) {
+    // TODO: API 명세 구현 완료 시 실제 API 호출로 교체
+    // POST /api/v1/profiles
+    // Authorization: Bearer {accessToken}
+    // Content-Type: application/json
+    const createdAt = new Date().toISOString();
+    const nextId = String(
+      MOCK_PROFILES.reduce((maxId, profile) => Math.max(maxId, Number(profile.profileId)), 0) + 1,
+    );
+
+    const newProfile: ProfileSummary = {
+      profileId: nextId,
+      name: payload.name,
+      birthDate: payload.birthDate,
+      gender: payload.gender,
+      developmentLevel: payload.developmentLevel,
+      lastSelectedAt: null,
+    };
+
+    MOCK_PROFILES.push(newProfile);
+
+    return Promise.resolve({
+      profileId: nextId,
+      name: payload.name,
+      birthDate: payload.birthDate,
+      gender: payload.gender,
+      developmentLevel: payload.developmentLevel,
+      createdAt,
     });
   },
 };

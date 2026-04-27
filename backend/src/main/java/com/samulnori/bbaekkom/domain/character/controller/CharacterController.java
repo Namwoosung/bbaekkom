@@ -1,0 +1,125 @@
+package com.samulnori.bbaekkom.domain.character.controller;
+
+import com.samulnori.bbaekkom.common.dto.ApiResponse;
+import com.samulnori.bbaekkom.common.dto.PageResponse;
+import com.samulnori.bbaekkom.domain.character.dto.response.CharacterDetailResponse;
+import com.samulnori.bbaekkom.domain.character.dto.response.CharacterSummaryResponse;
+import com.samulnori.bbaekkom.domain.character.service.CharacterService;
+import jakarta.validation.constraints.Min;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/v1/profiles/{profile_id}/characters")
+@Validated
+public class CharacterController {
+
+    private final CharacterService characterService;
+
+    /**
+     * 최근 대화한 캐릭터 조회 API
+     * 해당 프로필이 소유한 캐릭터 중 lastChatAt이 가장 최근인 캐릭터 하나를 조회합니다.
+     *
+     * @param profileId 프로필 ID
+     * @return 최근 대화한 캐릭터 상세 정보 응답
+     */
+    @GetMapping("/recent")
+    public ResponseEntity<ApiResponse<CharacterDetailResponse>> getRecentCharacter(
+            @PathVariable("profile_id") Long profileId) {
+
+        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID 검증 로직 추가 필요
+
+        CharacterDetailResponse response = characterService.getRecentCharacter(profileId);
+
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "최근 대화한 캐릭터 조회 성공",
+                        response));
+    }
+
+    /**
+     * 캐릭터 목록 조회 API
+     *
+     * @param profileId 프로필 ID
+     * @param page 페이지 번호 (0부터 시작)
+     * @param size 페이지 크기 (최소 1)
+     * @return 페이징 처리된 캐릭터 목록 응답 (PageResponse)
+     */
+    @GetMapping("")
+    public ResponseEntity<ApiResponse<PageResponse<CharacterSummaryResponse>>> getCharacterList(
+            @PathVariable("profile_id") Long profileId,
+            @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
+            @RequestParam(name = "size", defaultValue = "30") @Min(1) int size) {
+
+        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID 검증 로직 추가 필요
+
+        // 정렬 기준 고정: last_chat_at 내림차순
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "lastChatAt"));
+
+        PageResponse<CharacterSummaryResponse> response = characterService.getCharacterList(profileId, pageable);
+
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "캐릭터 목록 조회 성공",
+                        response));
+    }
+
+    /**
+     * 캐릭터 상세 조회 API
+     *
+     * @param profileId 프로필 ID
+     * @param characterId 캐릭터 ID
+     * @return 캐릭터 상세 정보 응답
+     */
+    @GetMapping("/{character_id}")
+    public ResponseEntity<ApiResponse<CharacterDetailResponse>> getCharacterDetail(
+            @PathVariable("profile_id") Long profileId,
+            @PathVariable("character_id") Long characterId) {
+
+        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID 검증 로직 추가 필요
+
+        CharacterDetailResponse response = characterService.getCharacterDetail(profileId, characterId);
+
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "캐릭터 상세 조회 성공",
+                        response));
+    }
+
+    /**
+     * 캐릭터 삭제 API
+     *
+     * @param profileId 프로필 ID
+     * @param characterId 캐릭터 ID
+     * @return 삭제 결과 응답
+     */
+    @DeleteMapping("/{character_id}")
+    public ResponseEntity<ApiResponse<Void>> deleteCharacter(
+            @PathVariable("profile_id") Long profileId,
+            @PathVariable("character_id") Long characterId) {
+
+        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID 검증 로직 추가 필요
+
+        characterService.deleteCharacter(profileId, characterId);
+
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "캐릭터 삭제 성공",
+                        null));
+    }
+}

@@ -6,20 +6,21 @@ import com.samulnori.bbaekkom.common.util.OwnershipValidator;
 import com.samulnori.bbaekkom.common.util.SqidsUtils;
 import com.samulnori.bbaekkom.domain.character.entity.Character;
 import com.samulnori.bbaekkom.domain.character.repository.CharacterRepository;
+import com.samulnori.bbaekkom.domain.chat.client.dto.request.ChatAiMessageRequest;
 import com.samulnori.bbaekkom.domain.chat.dto.request.ChatCreateRequest;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatCreateResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatEndResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatRecentTimerResponse;
 import com.samulnori.bbaekkom.domain.chat.entity.ChatSession;
 import com.samulnori.bbaekkom.domain.chat.repository.ChatSessionRepository;
+import java.io.IOException;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-
-import java.util.Set;
 
 /**
  * 채팅(Chat) 도메인 비즈니스 로직 서비스.
@@ -32,6 +33,7 @@ public class ChatService {
 
     private static final int DEFAULT_REQUESTED_TIMER_MINUTES = 15;
 
+    private static final String DEFAULT_AUDIO_FILE_NAME = "audio.wav";
     private static final Set<String> SUPPORTED_AUDIO_CONTENT_TYPES = Set.of(
             "application/octet-stream",
             "audio/wav",
@@ -53,6 +55,7 @@ public class ChatService {
     private final ChatSessionRepository chatSessionRepository;
     private final CharacterRepository characterRepository;
     private final ChatSseService chatSseService;
+    private final ChatAiMessageDispatcher chatAiMessageDispatcher;
     private final SqidsUtils sqidsUtils;
     private final OwnershipValidator ownershipValidator;
 
@@ -104,18 +107,6 @@ public class ChatService {
                 .build();
     }
 
-    /**
-     * 클라이언트가 전송한 음성 메시지를 접수합니다.
-     *
-     * @param userId           현재 로그인한 유저 ID
-     * @param encodedSessionId 음성을 보낼 채팅 세션의 인코딩된 ID
-     * @param audio            사용자 음성 파일
-     * @param isInterrupted    캐릭터 응답 도중 사용자 발화가 끼어들었는지 여부
-     * @throws BbaekkomException 세션이 존재하지 않을 경우 (CHAT_SESSION_NOT_FOUND)
-     * @throws BbaekkomException 세션이 이미 종료된 경우 (CHAT_SESSION_ALREADY_ENDED)
-     * @throws BbaekkomException 요청한 유저의 세션이 아닐 경우 (FORBIDDEN)
-     * @throws BbaekkomException 음성 파일이 비어 있거나 지원하지 않는 형식일 경우
-     */
     public void receiveVoiceMessage(
             Long userId,
             String encodedSessionId,
@@ -129,54 +120,16 @@ public class ChatService {
         }
 
         ChatSession chatSession = findOwnedActiveSession(userId, encodedSessionId);
+        ChatAiMessageRequest aiMessageRequest = createAiMessageRequest(audio);
 
-        // TODO: FastAPI STT/LLM/TTS 파이프라인 연동 필요
+        chatAiMessageDispatcher.dispatch(chatSession.getId(), aiMessageRequest, isInterrupted);
+
         log.info(
-                "음성 데이터 접수 - chatSessionId: {}, contentType: {}, size: {}, isInterrupted: {}",
+                "Chat voice message accepted - chatSessionId: {}, contentType: {}, size: {}, isInterrupted: {}",
                 chatSession.getId(),
                 audio.getContentType(),
                 audio.getSize(),
                 isInterrupted);
-    }
-
-    private ChatSession findOwnedActiveSession(Long userId, String encodedSessionId) {
-        Long chatSessionId = sqidsUtils.decode(encodedSessionId);
-        if (chatSessionId == null) {
-            throw new BbaekkomException(ErrorCode.CHAT_SESSION_NOT_FOUND);
-        }
-
-        ChatSession chatSession = chatSessionRepository.findByIdWithProfile(chatSessionId)
-                .orElseThrow(() -> new BbaekkomException(ErrorCode.CHAT_SESSION_NOT_FOUND));
-
-        if (!chatSession.getIsActive()) {
-            throw new BbaekkomException(ErrorCode.CHAT_SESSION_ALREADY_ENDED);
-        }
-
-        Long ownerId = chatSession.getCharacter().getProfile().getUser().getId();
-        if (!ownerId.equals(userId)) {
-            throw new BbaekkomException(ErrorCode.FORBIDDEN);
-        }
-
-        return chatSession;
-    }
-
-    private void validateAudioFile(MultipartFile audio) {
-        if (audio == null || audio.isEmpty()) {
-            throw new BbaekkomException(ErrorCode.CHAT_AUDIO_FILE_REQUIRED);
-        }
-
-        String contentType = normalizeContentType(audio.getContentType());
-        if (contentType == null || !SUPPORTED_AUDIO_CONTENT_TYPES.contains(contentType)) {
-            throw new BbaekkomException(ErrorCode.UNSUPPORTED_AUDIO_CONTENT_TYPE);
-        }
-    }
-
-    private String normalizeContentType(String contentType) {
-        if (contentType == null || contentType.isBlank()) {
-            return null;
-        }
-
-        return contentType.split(";")[0].trim().toLowerCase();
     }
 
     @Transactional
@@ -197,6 +150,14 @@ public class ChatService {
                 .build();
     }
 
+    private ChatSession findOwnedActiveSession(Long userId, String encodedSessionId) {
+        ChatSession chatSession = findOwnedChatSession(userId, encodedSessionId);
+        if (!chatSession.getIsActive()) {
+            throw new BbaekkomException(ErrorCode.CHAT_SESSION_ALREADY_ENDED);
+        }
+        return chatSession;
+    }
+
     private ChatSession findOwnedChatSession(Long userId, String encodedSessionId) {
         Long chatSessionId = sqidsUtils.decode(encodedSessionId);
         if (chatSessionId == null) {
@@ -212,5 +173,42 @@ public class ChatService {
         }
 
         return chatSession;
+    }
+
+    private ChatAiMessageRequest createAiMessageRequest(MultipartFile audio) {
+        try {
+            return ChatAiMessageRequest.builder()
+                    .fileContent(audio.getBytes())
+                    .fileName(resolveFileName(audio.getOriginalFilename()))
+                    .contentType(normalizeContentType(audio.getContentType()))
+                    .build();
+        } catch (IOException e) {
+            throw new BbaekkomException(ErrorCode.CHAT_AUDIO_FILE_READ_FAILED);
+        }
+    }
+
+    private void validateAudioFile(MultipartFile audio) {
+        if (audio == null || audio.isEmpty()) {
+            throw new BbaekkomException(ErrorCode.CHAT_AUDIO_FILE_REQUIRED);
+        }
+
+        String contentType = normalizeContentType(audio.getContentType());
+        if (contentType == null || !SUPPORTED_AUDIO_CONTENT_TYPES.contains(contentType)) {
+            throw new BbaekkomException(ErrorCode.UNSUPPORTED_AUDIO_CONTENT_TYPE);
+        }
+    }
+
+    private String normalizeContentType(String contentType) {
+        if (contentType == null || contentType.isBlank()) {
+            return null;
+        }
+        return contentType.split(";")[0].trim().toLowerCase();
+    }
+
+    private String resolveFileName(String fileName) {
+        if (fileName == null || fileName.isBlank()) {
+            return DEFAULT_AUDIO_FILE_NAME;
+        }
+        return fileName;
     }
 }

@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import Animated, {
@@ -8,26 +8,13 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import type { ScreenName } from '../types/navigation';
-import { getProfile, type ProfileInfo } from '../api/profile/getProfile';
+import { getProfile } from '../api/profile/getProfile';
 import MyPageMenuItem from './mypage/components/MyPageMenuItem';
 import ProfileAvatar from './mypage/components/ProfileAvatar';
+import { DEFAULT_PROFILE_ID, MOCK_PROFILE } from './mypage/mocks/profile';
 
 type ProfileScreenProps = {
   navigate: (screen: ScreenName) => void;
-};
-
-const PROFILE_ID = 1;
-const USE_MOCK_PROFILE = true;
-
-const MOCK_PROFILE: ProfileInfo = {
-  profileId: PROFILE_ID,
-  name: '아이1',
-  birthDate: '2024-02-04',
-  gender: 'MALE',
-  developmentLevel: 3,
-  lastSelectedAt: '2026-04-25T18:30:00',
-  createdAt: '2026-04-01T09:00:00',
-  updatedAt: '2026-04-25T18:30:00',
 };
 
 function ProfileScreen({ navigate }: ProfileScreenProps) {
@@ -35,9 +22,8 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
   const translateY = useSharedValue(20);
 
   const { data: profile } = useQuery({
-    queryKey: ['profile', PROFILE_ID],
-    queryFn: () => getProfile(PROFILE_ID),
-    enabled: !USE_MOCK_PROFILE,
+    queryKey: ['profile', DEFAULT_PROFILE_ID],
+    queryFn: () => getProfile(DEFAULT_PROFILE_ID),
     staleTime: 1000 * 60 * 5,
   });
   const displayProfile = profile ?? MOCK_PROFILE;
@@ -78,7 +64,7 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
       <Animated.View className="flex-1" style={animatedStyle}>
         {/* Profile Representative Card */}
         <View className="mb-6 px-6 pt-12">
-          <View className="rounded-[40px] bg-white p-8 shadow-sm border border-black/5">
+          <View className="rounded-[40px] border border-black/5 bg-white p-8 shadow-sm">
             <View className="flex-row items-center justify-between">
               <View className="flex-row items-center">
                 <ProfileAvatar />
@@ -125,11 +111,7 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
           </View>
 
           <View className="mt-auto pb-10">
-            <MyPageMenuItem
-              label="로그아웃"
-              onPress={() => {}}
-              destructive
-            />
+            <MyPageMenuItem label="로그아웃" onPress={() => {}} destructive />
           </View>
         </View>
       </Animated.View>

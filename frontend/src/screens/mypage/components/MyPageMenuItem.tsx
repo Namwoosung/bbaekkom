@@ -9,7 +9,6 @@ import Animated, {
 type MyPageMenuItemProps = {
   label: string;
   onPress?: () => void;
-  rightText?: string;
   showChevron?: boolean;
   destructive?: boolean;
 };
@@ -19,7 +18,6 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 function MyPageMenuItem({
   label,
   onPress,
-  rightText,
   showChevron = false,
   destructive = false,
 }: MyPageMenuItemProps) {
@@ -49,17 +47,13 @@ function MyPageMenuItem({
         style={animatedStyle}
       >
         <Text
-          className={`font-bold text-lg ${destructive ? 'text-error' : 'text-black'
-            }`}
+          className={`font-bold text-lg ${
+            destructive ? 'text-error' : 'text-black'
+          }`}
         >
           {label}
         </Text>
         <View className="flex-row items-center">
-          {rightText ? (
-            <Text className="mr-2 font-bold text-base text-black/50">
-              {rightText}
-            </Text>
-          ) : null}
           {showChevron ? (
             <Text className="font-light text-2xl leading-7 text-black/30">
               〉

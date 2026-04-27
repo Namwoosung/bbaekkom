@@ -1,17 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Modal,
-  Pressable,
-  Text,
-  View,
-} from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-import Button from '../../../components/Button';
 
 type WithdrawModalProps = {
   visible: boolean;
@@ -63,11 +57,7 @@ function WithdrawModal({
   }));
 
   return (
-    <Modal
-      onRequestClose={onClose}
-      transparent
-      visible={shouldRender}
-    >
+    <Modal onRequestClose={onClose} transparent visible={shouldRender}>
       <View className="flex-1 justify-end">
         <Animated.View
           className="absolute inset-0 bg-black/40"
@@ -87,26 +77,26 @@ function WithdrawModal({
 
           {/* Sad Character Peeking (Decorative) */}
           <View className="absolute -top-12 left-10 flex-row items-end">
-            <View className="h-14 w-14 rounded-full bg-zinc-400 border-4 border-white shadow-sm overflow-hidden">
-              <View className="absolute bottom-1 right-2 flex-row items-end -rotate-6">
-                <View className="h-5 w-5 rounded-full bg-white items-center justify-end pb-0.5 shadow-sm">
+            <View className="h-14 w-14 overflow-hidden rounded-full border-4 border-white bg-zinc-400 shadow-sm">
+              <View className="absolute bottom-1 right-2 -rotate-6 flex-row items-end">
+                <View className="h-5 w-5 items-center justify-end rounded-full bg-white pb-0.5 shadow-sm">
                   {/* Sad eye */}
-                  <View className="h-0.5 w-2 bg-zinc-900 rounded-full mb-1" />
+                  <View className="mb-1 h-0.5 w-2 rounded-full bg-zinc-900" />
                 </View>
-                <View className="-ml-1.5 h-5 w-5 rounded-full bg-white items-center justify-end pb-1 shadow-sm">
-                  <View className="h-0.5 w-2 bg-zinc-900 rounded-full mb-0.5" />
+                <View className="-ml-1.5 h-5 w-5 items-center justify-end rounded-full bg-white pb-1 shadow-sm">
+                  <View className="mb-0.5 h-0.5 w-2 rounded-full bg-zinc-900" />
                 </View>
               </View>
             </View>
           </View>
 
-          <View className="rounded-[40px] bg-white p-8 shadow-sm border border-black/5">
+          <View className="rounded-[40px] border border-black/5 bg-white p-8 shadow-sm">
             <View className="mb-6 items-center">
-              <Text className="font-extrabold text-2xl text-black text-center">
+              <Text className="text-center font-extrabold text-2xl text-black">
                 정말 탈퇴하시겠습니까?
               </Text>
-              <Text className="mt-3 font-bold text-base leading-6 text-black/40 text-center">
-                회원 탈퇴 시 모든 프로필 정보와 기록이{"\n"}
+              <Text className="mt-3 text-center font-bold text-base leading-6 text-black/40">
+                회원 탈퇴 시 모든 프로필 정보와 기록이{'\n'}
                 삭제되며 다시 복구할 수 없어요.
               </Text>
             </View>
@@ -114,7 +104,7 @@ function WithdrawModal({
             <View className="mt-8 gap-3">
               <Pressable
                 accessibilityRole="button"
-                className={`items-center rounded-2xl py-5 bg-error shadow-sm ${isDeleting ? 'opacity-50' : ''}`}
+                className={`items-center rounded-2xl bg-error py-5 shadow-sm ${isDeleting ? 'opacity-50' : ''}`}
                 onPress={onConfirm}
                 disabled={isDeleting}
               >
@@ -122,10 +112,10 @@ function WithdrawModal({
                   {isDeleting ? '탈퇴 처리 중...' : '네, 탈퇴할게요'}
                 </Text>
               </Pressable>
-              
+
               <Pressable
                 accessibilityRole="button"
-                className="items-center rounded-2xl py-5 bg-background-base"
+                className="items-center rounded-2xl bg-background-base py-5"
                 onPress={onClose}
               >
                 <Text className="font-extrabold text-lg text-black/60">

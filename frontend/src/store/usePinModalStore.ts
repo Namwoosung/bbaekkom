@@ -26,7 +26,6 @@ type PinModalState = {
   setCurrentPin: (value: string) => void;
   setNewPin: (value: string) => void;
   setConfirmPin: (value: string) => void;
-  setFocusedField: (value: PinModalField | null) => void;
   focusField: (field: PinModalField) => void;
   blurField: (field: PinModalField) => void;
   setFieldTouched: (field: PinModalField) => void;
@@ -118,7 +117,6 @@ export const usePinModalStore = create<PinModalState>((set) => ({
       confirmPin: value,
       errorMessage: null,
     }),
-  setFocusedField: (value) => set({ focusedField: value }),
   focusField: (field) => set({ focusedField: field }),
   blurField: (field) =>
     set((state) => ({

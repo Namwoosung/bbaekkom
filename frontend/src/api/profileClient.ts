@@ -3,7 +3,7 @@ import type {
   CreateProfileResult,
   ProfileSummary,
   SelectProfileResult,
-} from '../../types/profile';
+} from '../types/profile';
 
 type ProfileClient = {
   getProfiles: () => Promise<ProfileSummary[]>;
@@ -90,4 +90,3 @@ const profileClient: ProfileClient = {
 };
 
 export default profileClient;
-

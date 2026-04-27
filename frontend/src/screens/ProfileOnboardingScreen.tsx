@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import profileClient from '../features/profiles/profileClient';
+import profileClient from '../api/profileClient';
 import type { CreateProfilePayload } from '../types/profile';
 import type { ScreenName } from '../types/navigation';
 import { useMemo, useState } from 'react';

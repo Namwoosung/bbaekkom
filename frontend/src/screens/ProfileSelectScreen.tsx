@@ -5,7 +5,7 @@ import Face1Icon from '../assets/icons/profile/face-1.svg';
 import Face2Icon from '../assets/icons/profile/face-2.svg';
 import Face3Icon from '../assets/icons/profile/face-3.svg';
 import PlusButtonIcon from '../assets/icons/profile/add-profile.svg';
-import profileClient from '../features/profiles/profileClient';
+import profileClient from '../api/profileClient';
 import type { ProfileSummary } from '../types/profile';
 import type { ScreenName } from '../types/navigation';
 

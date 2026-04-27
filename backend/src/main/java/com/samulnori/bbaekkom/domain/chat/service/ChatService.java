@@ -2,16 +2,19 @@ package com.samulnori.bbaekkom.domain.chat.service;
 
 import com.samulnori.bbaekkom.common.exception.BbaekkomException;
 import com.samulnori.bbaekkom.common.exception.ErrorCode;
+import com.samulnori.bbaekkom.common.util.OwnershipValidator;
 import com.samulnori.bbaekkom.common.util.SqidsUtils;
 import com.samulnori.bbaekkom.domain.character.entity.Character;
 import com.samulnori.bbaekkom.domain.character.repository.CharacterRepository;
 import com.samulnori.bbaekkom.domain.chat.dto.request.ChatCreateRequest;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatCreateResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatEndResponse;
+import com.samulnori.bbaekkom.domain.chat.dto.response.ChatRecentTimerResponse;
 import com.samulnori.bbaekkom.domain.chat.entity.ChatSession;
 import com.samulnori.bbaekkom.domain.chat.repository.ChatSessionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -26,6 +29,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ChatService {
+
+    private static final int DEFAULT_REQUESTED_TIMER_MINUTES = 15;
 
     private static final Set<String> SUPPORTED_AUDIO_CONTENT_TYPES = Set.of(
             "application/octet-stream",
@@ -49,6 +54,7 @@ public class ChatService {
     private final CharacterRepository characterRepository;
     private final ChatSseService chatSseService;
     private final SqidsUtils sqidsUtils;
+    private final OwnershipValidator ownershipValidator;
 
     /**
      * 대화 세션을 생성합니다.
@@ -81,6 +87,20 @@ public class ChatService {
 
         return ChatCreateResponse.builder()
                 .chatSessionId(encodedId)
+                .build();
+    }
+
+    public ChatRecentTimerResponse getRecentTimer(Long userId, Long profileId) {
+        ownershipValidator.validateProfileOwner(profileId, userId);
+
+        Integer requestedTimerMinutes = chatSessionRepository
+                .findRecentRequestedTimerMinutesByProfileId(profileId, PageRequest.of(0, 1))
+                .stream()
+                .findFirst()
+                .orElse(DEFAULT_REQUESTED_TIMER_MINUTES);
+
+        return ChatRecentTimerResponse.builder()
+                .requestedTimerMinutes(requestedTimerMinutes)
                 .build();
     }
 

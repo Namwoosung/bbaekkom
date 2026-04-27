@@ -8,7 +8,11 @@ class Settings(BaseSettings):
     qwen3_asr_model: str = "Qwen/Qwen3-ASR-1.7B"
     qwen3_asr_require_cuda: bool = False
     qwen3_asr_language: str = "Korean"
-    qwen3_asr_context: str = "Korean child speech. Transcribe only the spoken Korean text."
+    qwen3_asr_context: str = (
+        "한국어 아이 음성입니다. "
+        "들리는 소리를 자연스러운 한국어 문장으로 정확히 받아쓰세요."
+        "비슷하게 들리더라도 문맥상 자연스러운 한국어 표현을 우선하세요. "
+    )
     
     project_name: str = "Bbaekkom AI Server"
 

@@ -3,7 +3,7 @@ import type { ScreenName } from '../types/navigation';
 import KakaoLogo from '../assets/icons/logo/kakao_logo.svg';
 import GoogleLogo from '../assets/icons/logo/google_logo.svg';
 import { queryClient } from '../app/queryClient';
-import { fetchProfileInfo } from '../utils/api';
+import { getProfile } from '../api/profile/getProfile';
 
 type LoginScreenProps = {
   onLogin: () => void;
@@ -15,7 +15,7 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
   const prefetchData = () => {
     queryClient.prefetchQuery({
       queryKey: ['profile', 1],
-      queryFn: () => fetchProfileInfo(1),
+      queryFn: () => getProfile(1),
     });
   };
 

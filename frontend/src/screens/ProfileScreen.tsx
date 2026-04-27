@@ -8,7 +8,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import type { ScreenName } from '../types/navigation';
-import { fetchProfileInfo, type ProfileInfo } from '../utils/api';
+import { getProfile, type ProfileInfo } from '../api/profile/getProfile';
 import MyPageMenuItem from './mypage/components/MyPageMenuItem';
 import ProfileAvatar from './mypage/components/ProfileAvatar';
 
@@ -36,7 +36,7 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
 
   const { data: profile } = useQuery({
     queryKey: ['profile', PROFILE_ID],
-    queryFn: () => fetchProfileInfo(PROFILE_ID),
+    queryFn: () => getProfile(PROFILE_ID),
     enabled: !USE_MOCK_PROFILE,
     staleTime: 1000 * 60 * 5,
   });

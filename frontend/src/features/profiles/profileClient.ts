@@ -3,7 +3,7 @@ import type {
   CreateProfileResult,
   ProfileSummary,
   SelectProfileResult,
-} from './types';
+} from '../../types/profile';
 
 type ProfileClient = {
   getProfiles: () => Promise<ProfileSummary[]>;

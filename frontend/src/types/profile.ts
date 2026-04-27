@@ -29,4 +29,3 @@ export type CreateProfileResult = {
   developmentLevel: number | null;
   createdAt: string;
 };
-

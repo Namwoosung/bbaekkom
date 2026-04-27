@@ -6,7 +6,7 @@ import Face2Icon from '../assets/icons/profile/face-2.svg';
 import Face3Icon from '../assets/icons/profile/face-3.svg';
 import PlusButtonIcon from '../assets/icons/profile/add-profile.svg';
 import profileClient from '../features/profiles/profileClient';
-import type { ProfileSummary } from '../features/profiles/types';
+import type { ProfileSummary } from '../types/profile';
 import type { ScreenName } from '../types/navigation';
 
 type ProfileSelectScreenProps = {

@@ -23,6 +23,12 @@ ALLOWED_WAV_CONTENT_TYPES = {
 }
 
 
+def _delete_temp_file(file_path: str) -> None:
+    if os.path.exists(file_path):
+        os.remove(file_path)
+        logger.info("임시 WAV 파일 삭제: %s", file_path)
+
+
 async def _save_upload_to_temp_wav(file: UploadFile) -> str:
     """
     multipart/form-data로 받은 업로드 파일을 임시 WAV 파일로 저장합니다.
@@ -66,6 +72,17 @@ async def _save_upload_to_temp_wav(file: UploadFile) -> str:
         await file.close()
 
 
+def _build_response(text: str, message: str) -> SttResponse:
+    return SttResponse(
+        status=200,
+        message=message,
+        data=ConversationResponse(
+            user=SttData(text=text),
+            ai=TtsData(text=""),
+        ),
+    )
+
+
 @router.post("/transcribe", response_model=SttResponse)
 async def transcribe(file: UploadFile = File(...)) -> SttResponse:
     """
@@ -81,23 +98,15 @@ async def transcribe(file: UploadFile = File(...)) -> SttResponse:
 
     처리 흐름:
     1. 업로드 파일을 임시 WAV 파일로 저장합니다.
-    2. Qwen3-ASR 모델로 텍스트를 추출합니다.
-    3. Spring 백엔드 응답 규격에 맞춰 status/message/data 형태로 반환합니다.
+    2. STT 전처리 파이프라인으로 mono/16kHz 변환, VAD trim, 볼륨 정규화를 수행합니다.
+    3. Qwen3-ASR 모델로 텍스트를 추출합니다.
+    4. Spring 백엔드 응답 규격에 맞춰 status/message/data 형태로 반환합니다.
     """
     temp_path = await _save_upload_to_temp_wav(file)
     logger.info("업로드 WAV 임시 저장: %s", temp_path)
 
     try:
         text = await transcribe_audio(temp_path)
-        return SttResponse(
-            status=200,
-            message="STT 변환 성공",
-            data=ConversationResponse(
-                user=SttData(text=text),
-                ai=TtsData(text=""),
-            ),
-        )
+        return _build_response(text=text, message="STT 변환 성공")
     finally:
-        if os.path.exists(temp_path):
-            os.remove(temp_path)
-            logger.info("임시 WAV 파일 삭제: %s", temp_path)
+        _delete_temp_file(temp_path)

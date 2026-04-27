@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
-import Face1Icon from '../assets/icons/face/face1.svg';
-import Face2Icon from '../assets/icons/face/face2.svg';
-import Face3Icon from '../assets/icons/face/face3.svg';
+import Face1Icon from '../assets/icons/profile/face-1.svg';
+import Face2Icon from '../assets/icons/profile/face-2.svg';
+import Face3Icon from '../assets/icons/profile/face-3.svg';
+import PlusButtonIcon from '../assets/icons/profile/add-profile.svg';
 import profileClient from '../features/profiles/profileClient';
 import type { ProfileSummary } from '../features/profiles/types';
 import type { ScreenName } from '../types/navigation';
@@ -37,7 +38,7 @@ export default function ProfileSelectScreen({ navigate }: ProfileSelectScreenPro
         </Text>
 
         <Image
-          source={require('../assets/images/logo.png')}
+          source={require('../assets/images/brand/app-logo.png')}
           className="mt-3 h-56 w-56"
           resizeMode="contain"
         />
@@ -71,9 +72,7 @@ export default function ProfileSelectScreen({ navigate }: ProfileSelectScreenPro
                 // TODO: 프로필 생성 화면/플로우 연결 (POST /api/v1/profiles)
               }}
             >
-              <View className="h-12 w-12 items-center justify-center rounded-full border border-zinc-300">
-                <Text className="-mt-1 font-regular text-4xl text-zinc-300">+</Text>
-              </View>
+              <PlusButtonIcon height={56} width={56} />
             </Pressable>
           </View>
         )}

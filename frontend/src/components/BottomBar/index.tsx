@@ -1,12 +1,12 @@
 import { Pressable, View } from 'react-native';
-import CollectionActiveIcon from '../../assets/icons/bottom-bar/collectionActiveIcon.svg';
-import CollectionIcon from '../../assets/icons/bottom-bar/collectionIcon.svg';
-import HomeActiveIcon from '../../assets/icons/bottom-bar/homeActiveIcon.svg';
-import HomeIcon from '../../assets/icons/bottom-bar/homeIcon.svg';
-import ProfileActiveIcon from '../../assets/icons/bottom-bar/profileActiveIcon.svg';
-import ProfileIcon from '../../assets/icons/bottom-bar/profileIcon.svg';
-import ReportActiveIcon from '../../assets/icons/bottom-bar/reportActiveIcon.svg';
-import ReportIcon from '../../assets/icons/bottom-bar/reportIcon.svg';
+import CollectionActiveIcon from '../../assets/icons/navigation/collection-active.svg';
+import CollectionIcon from '../../assets/icons/navigation/collection.svg';
+import HomeActiveIcon from '../../assets/icons/navigation/home-active.svg';
+import HomeIcon from '../../assets/icons/navigation/home.svg';
+import ProfileActiveIcon from '../../assets/icons/navigation/profile-active.svg';
+import ProfileIcon from '../../assets/icons/navigation/profile.svg';
+import ReportActiveIcon from '../../assets/icons/navigation/report-active.svg';
+import ReportIcon from '../../assets/icons/navigation/report.svg';
 import type { ScreenName, TabItem } from '../../types/navigation';
 
 type BottomBarProps = {

@@ -10,6 +10,7 @@ openai==2.32.0
 google-genai==1.73.1
 langchain==1.2.15
 qwen-asr==0.0.6
+silero-vad==6.2.1
 
 # 이미지 데이터 수신
 python-multipart==0.0.26

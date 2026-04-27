@@ -77,6 +77,16 @@ public enum ErrorCode {
     CHAT_AUDIO_FILE_REQUIRED(HttpStatus.BAD_REQUEST, "음성 파일은 필수입니다."),
     /** 지원하지 않는 음성 파일 형식 */
     UNSUPPORTED_AUDIO_CONTENT_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 음성 파일 형식입니다."),
+    /** 음성 파일 읽기 실패 */
+    CHAT_AUDIO_FILE_READ_FAILED(HttpStatus.BAD_REQUEST, "음성 파일을 읽을 수 없습니다."),
+    /** AI 서버 연결 실패 */
+    AI_SERVER_CONNECTION_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "AI 서버에 연결할 수 없습니다."),
+    /** AI 서버 응답 시간 초과 */
+    AI_SERVER_TIMEOUT(HttpStatus.GATEWAY_TIMEOUT, "AI 서버 응답 시간이 초과되었습니다."),
+    /** AI 서버 응답 처리 실패 */
+    AI_SERVER_RESPONSE_ERROR(HttpStatus.BAD_GATEWAY, "AI 서버 응답 처리 중 오류가 발생했습니다."),
+    /** AI 채팅 메시지 처리 실패 */
+    AI_CHAT_MESSAGE_PROCESSING_FAILED(HttpStatus.BAD_GATEWAY, "AI 채팅 메시지 처리 중 오류가 발생했습니다."),
     /** SSE 연결 실패 */
     SSE_CONNECTION_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "SSE 연결에 실패했습니다."),
     /** SSE 데이터 전송 실패 */

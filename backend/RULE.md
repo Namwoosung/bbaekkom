@@ -67,7 +67,27 @@
 - **경로/쿼리 파라미터 검증:** `@PathVariable`, `@RequestParam` 검증이 필요한 경우 Controller 클래스에 `@Validated`를 붙입니다.
 - **검증 실패 응답:** 유효성 검사 실패 시 `GlobalExceptionHandler`가 자동으로 잡아 `ApiResponse` JSON 형식의 400 Bad Request로 응답합니다. 별도 처리가 필요하지 않습니다.
 
-## 10. 💡 기타 주의 사항
+## 10. 🔐 소유권(권한) 검증 규칙
+
+- **공통 유틸 사용 강제:** API에서 특정 리소스(Profile, Character, ChatSession, Report 등)에 접근할 때, 해당 리소스가 현재 인증된 사용자 소유인지 반드시 **`com.samulnori.bbaekkom.common.util.OwnershipValidator`** 를 통해 검증해야 합니다.
+- **검증 위치:** 소유권 검증은 **Service 계층**에서 수행합니다. Controller에서 직접 검증하지 않습니다.
+- **에러 응답 기준:**
+  - 리소스가 존재하지 않는 경우 → 각 도메인의 `NOT_FOUND` 에러코드
+  - 리소스는 존재하지만 소유자가 다른 경우 → `FORBIDDEN` 에러코드
+- **사용 방법:**
+  - URL에 `profileId`가 포함된 경우: `validateProfileOwner(profileId, userId)` 하나로 해당 프로필 및 하위 리소스 소유권 검증 완료
+  - `profileId` 없이 리소스 ID만 있는 경우: 각 리소스 전용 메서드 사용
+  ```java
+  // profileId가 URL에 있는 경우 (예: /profiles/{profileId}/characters)
+  ownershipValidator.validateProfileOwner(profileId, userId);
+
+  // 리소스 ID만 있는 경우
+  ownershipValidator.validateCharacterOwner(characterId, userId);
+  ownershipValidator.validateChatSessionOwner(chatSessionId, userId);
+  ownershipValidator.validateReportOwner(reportId, userId);
+  ```
+
+## 11. 💡 기타 주의 사항
 
 - 코드 생성 및 리팩토링 과정에서 남겨진 중요한 주석이나 Javadoc은 특별한 이유가 없다면 함부로 지우지 마세요.
 - 데이터베이스 비밀번호나 API Key 등 민감한 인프라 환경 변수는 하드코딩하지 않고, `.env` 파일과 시스템 Spring 설정을 활용해 주입받는 방식을 취하세요.

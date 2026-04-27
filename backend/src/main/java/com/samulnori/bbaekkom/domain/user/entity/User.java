@@ -47,17 +47,16 @@ public class User {
     /**
      * OAuth 소셜 로그인으로 신규 사용자를 생성합니다.
      *
-     * @param email         OAuth 제공자에서 받은 이메일
-     * @param provider      OAuth 제공자 이름 (kakao, google)
-     * @param isPushEnabled 푸시 알림 수신 동의 여부
+     * @param email    OAuth 제공자에서 받은 이메일
+     * @param provider OAuth 제공자 이름 (kakao, google)
      * @return 생성된 User 엔티티
      */
-    public static User create(String email, String provider, Boolean isPushEnabled) {
+    public static User create(String email, String provider) {
         LocalDateTime now = LocalDateTime.now();
         return User.builder()
                 .email(email)
                 .provider(provider)
-                .isPushEnabled(isPushEnabled)
+                .isPushEnabled(false) // 기본 false로 생성하고 사용자가 변경할 수 있도록 함
                 .createdAt(now)
                 .updatedAt(now)
                 .build();

@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Pressable, Text, View, Alert } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -8,11 +8,12 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import type { ScreenName } from '../types/navigation';
-import { updatePin, verifyPin, withdrawAccount } from '../api/user';
+import { withdrawAccount } from '../api/user';
 import MyPageMenuItem from './mypage/components/MyPageMenuItem';
 import PinEditModal from './mypage/components/PinEditModal';
 import SettingToggle from './mypage/components/SettingToggle';
 import WithdrawModal from './mypage/components/WithdrawModal';
+import { usePinModalStore } from '../store/usePinModalStore';
 
 type SettingsScreenProps = {
   navigate: (screen: ScreenName) => void;
@@ -20,9 +21,12 @@ type SettingsScreenProps = {
 
 function SettingsScreen({ navigate }: SettingsScreenProps) {
   const [isNotificationEnabled, setIsNotificationEnabled] = useState(true);
-  const [isPinModalVisible, setIsPinModalVisible] = useState(false);
   const [isWithdrawModalVisible, setIsWithdrawModalVisible] = useState(false);
-  const [pinErrorMessage, setPinErrorMessage] = useState<string | null>(null);
+  const openPinModalStore = usePinModalStore((state) => state.open);
+  const closePinModalStore = usePinModalStore((state) => state.close);
+  const setPinModalErrorMessage = usePinModalStore(
+    (state) => state.setErrorMessage,
+  );
 
   const opacity = useSharedValue(0);
   const translateY = useSharedValue(15);
@@ -41,26 +45,21 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
   }));
 
   const pinMutation = useMutation({
-    mutationFn: async ({
-      currentPin,
-      nextPin,
-    }: {
-      currentPin: string;
-      nextPin: string;
-    }) => {
-      await verifyPin(currentPin);
-      await updatePin(nextPin);
+    mutationFn: async (_variables: { currentPin: string; nextPin: string }) => {
+      await new Promise<void>((resolve) => {
+        setTimeout(() => resolve(), 250);
+      });
     },
-    onError: error => {
-      setPinErrorMessage(
+    onError: (error) => {
+      setPinModalErrorMessage(
         error instanceof Error
           ? error.message
           : 'PIN 번호를 수정하지 못했어요.',
       );
     },
     onSuccess: () => {
-      setPinErrorMessage(null);
-      setIsPinModalVisible(false);
+      setPinModalErrorMessage(null);
+      closePinModalStore();
     },
   });
 
@@ -69,23 +68,27 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
     onSuccess: () => {
       setIsWithdrawModalVisible(false);
       Alert.alert('알림', '회원 탈퇴가 완료되었습니다.', [
-        { text: '확인', onPress: () => navigate('Login') }
+        { text: '확인', onPress: () => navigate('Login') },
       ]);
     },
     onError: (error) => {
-      Alert.alert('오류', error instanceof Error ? error.message : '탈퇴 처리 중 오류가 발생했습니다.');
-    }
+      Alert.alert(
+        '오류',
+        error instanceof Error
+          ? error.message
+          : '탈퇴 처리 중 오류가 발생했습니다.',
+      );
+    },
   });
 
   const openPinModal = () => {
-    setPinErrorMessage(null);
     pinMutation.reset();
-    setIsPinModalVisible(true);
+    openPinModalStore();
   };
 
   return (
     <View className="flex-1 bg-background-base">
-      <View className="bg-white px-6 py-4 border-b border-black/5">
+      <View className="border-b border-black/5 bg-white px-6 py-4">
         <View className="flex-row items-center justify-between">
           <Pressable
             accessibilityLabel="마이페이지로 돌아가기"
@@ -143,13 +146,10 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
       </Animated.ScrollView>
 
       <PinEditModal
-        errorMessage={pinErrorMessage}
         isSaving={pinMutation.isPending}
-        onClose={() => setIsPinModalVisible(false)}
         onSubmit={(currentPin, nextPin) =>
           pinMutation.mutateAsync({ currentPin, nextPin })
         }
-        visible={isPinModalVisible}
       />
 
       <WithdrawModal

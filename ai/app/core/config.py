@@ -5,6 +5,14 @@ class Settings(BaseSettings):
     gms_key: str = ""
     gms_base_url: str = "https://gms.ssafy.io/gmsapi/api.openai.com/v1"
     gms_model: str = "gpt-5-mini"
+    qwen3_asr_model: str = "Qwen/Qwen3-ASR-1.7B"
+    qwen3_asr_require_cuda: bool = False
+    qwen3_asr_language: str = "Korean"
+    qwen3_asr_context: str = (
+        "한국어 아이 음성입니다. "
+        "들리는 소리를 자연스러운 한국어 문장으로 정확히 받아쓰세요."
+        "비슷하게 들리더라도 문맥상 자연스러운 한국어 표현을 우선하세요. "
+    )
     
     project_name: str = "Bbaekkom AI Server"
 

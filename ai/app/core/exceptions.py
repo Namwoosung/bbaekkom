@@ -29,6 +29,30 @@ class LLMException(BaseAppException):
             data=data
         )
 
+class STTValidationException(BaseAppException):
+    """
+    STT 요청 오디오가 올바르지 않을 때 발생하는 예외입니다.
+    """
+    def __init__(self, message: str, data: Optional[dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            status_code=400,
+            error_code="STT_VALIDATION_ERROR",
+            data=data
+        )
+
+class STTModelException(BaseAppException):
+    """
+    STT 모델 로드 또는 추론 중 문제가 생겼을 때 발생하는 예외입니다.
+    """
+    def __init__(self, message: str, data: Optional[dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            status_code=502,
+            error_code="STT_MODEL_ERROR",
+            data=data
+        )
+
 class ValidationException(BaseAppException):
     """
     비즈니스 로직 검증 에러

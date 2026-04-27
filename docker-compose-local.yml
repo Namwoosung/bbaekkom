@@ -30,6 +30,8 @@ services:
       - SPRING_PROFILES_ACTIVE=local
       - MYSQL_HOST=bbaekkom-mysql
       - MYSQL_PORT=3306
+      - REDIS_HOST=bbaekkom-redis
+      - REDIS_PORT=6379
     depends_on:
       - bbaekkom-redis
       - bbaekkom-mysql

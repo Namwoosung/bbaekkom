@@ -5,7 +5,8 @@ export type ScreenName =
   | 'Profile'
   | 'Login'
   | 'ProfileSelect'
-  | 'ProfileOnboarding';
+  | 'ProfileOnboarding'
+  | 'Settings';
 
 export type TabItem = {
   key: ScreenName;

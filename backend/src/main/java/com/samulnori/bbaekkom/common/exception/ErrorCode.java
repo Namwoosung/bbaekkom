@@ -37,6 +37,12 @@ public enum ErrorCode {
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "인증이 필요합니다."),
     /** 접근 권한 없음 */
     FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
+    /** 유효하지 않은 JWT (서명 오류, 형식 오류 등) */
+    INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "유효하지 않은 토큰입니다."),
+    /** 만료된 JWT */
+    EXPIRED_TOKEN(HttpStatus.UNAUTHORIZED, "만료된 토큰입니다."),
+    /** Redis에 Refresh Token 없음 (로그아웃 상태 또는 만료) */
+    REFRESH_TOKEN_NOT_FOUND(HttpStatus.UNAUTHORIZED, "Refresh Token이 존재하지 않습니다."),
 
     // ========================
     // 회원 (User)
@@ -55,6 +61,10 @@ public enum ErrorCode {
     // ========================
     /** 존재하지 않는 캐릭터 */
     CHARACTER_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 캐릭터입니다."),
+    /** 히든 프롬프트 개수 초과 */
+    HIDDEN_PROMPT_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "히든 프롬프트는 최대 10개까지 생성 가능합니다."),
+    /** 존재하지 않는 히든 프롬프트 */
+    HIDDEN_PROMPT_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 히든 프롬프트입니다."),
 
     // ========================
     // 채팅 (Chat)
@@ -67,6 +77,16 @@ public enum ErrorCode {
     CHAT_AUDIO_FILE_REQUIRED(HttpStatus.BAD_REQUEST, "음성 파일은 필수입니다."),
     /** 지원하지 않는 음성 파일 형식 */
     UNSUPPORTED_AUDIO_CONTENT_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 음성 파일 형식입니다."),
+    /** 음성 파일 읽기 실패 */
+    CHAT_AUDIO_FILE_READ_FAILED(HttpStatus.BAD_REQUEST, "음성 파일을 읽을 수 없습니다."),
+    /** AI 서버 연결 실패 */
+    AI_SERVER_CONNECTION_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "AI 서버에 연결할 수 없습니다."),
+    /** AI 서버 응답 시간 초과 */
+    AI_SERVER_TIMEOUT(HttpStatus.GATEWAY_TIMEOUT, "AI 서버 응답 시간이 초과되었습니다."),
+    /** AI 서버 응답 처리 실패 */
+    AI_SERVER_RESPONSE_ERROR(HttpStatus.BAD_GATEWAY, "AI 서버 응답 처리 중 오류가 발생했습니다."),
+    /** AI 채팅 메시지 처리 실패 */
+    AI_CHAT_MESSAGE_PROCESSING_FAILED(HttpStatus.BAD_GATEWAY, "AI 채팅 메시지 처리 중 오류가 발생했습니다."),
     /** SSE 연결 실패 */
     SSE_CONNECTION_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "SSE 연결에 실패했습니다."),
     /** SSE 데이터 전송 실패 */

@@ -1,4 +1,7 @@
-const BASE_URL = 'http://10.0.2.2:8080/api/v1';
+import { API_BASE_URL } from '@env';
+
+const DEFAULT_API_BASE_URL = 'http://10.0.2.2:8080/api/v1';
+const BASE_URL = API_BASE_URL || DEFAULT_API_BASE_URL;
 
 export interface ApiResponse<T> {
   status: number;

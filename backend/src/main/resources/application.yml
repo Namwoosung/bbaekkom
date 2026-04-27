@@ -17,6 +17,11 @@ spring:
       max-file-size: 10MB
       max-request-size: 10MB
 
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+
 cloud:
   aws:
     credentials:
@@ -32,3 +37,12 @@ cloud:
 sqids:
   min-length: ${SQIDS_MIN_LENGTH}
   alphabet: ${SQIDS_ALPHABET}
+
+# JWT 설정
+jwt:
+  # HS256 서명용 Base64 인코딩 시크릿 키
+  secret: ${JWT_SECRET}
+  # Access Token 만료 시간 (밀리초) — 기본 15분
+  access-expiry: ${JWT_ACCESS_EXPIRY:900000}
+  # Refresh Token 만료 시간 (밀리초) — 기본 7일
+  refresh-expiry: ${JWT_REFRESH_EXPIRY:604800000}

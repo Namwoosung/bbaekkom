@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/api/v1/profiles")
+@RequestMapping("/api/v1/profiles/{profile_id}/characters")
 @Validated
 public class CharacterController {
 
@@ -30,7 +30,7 @@ public class CharacterController {
      * @param profileId 프로필 ID
      * @return 최근 대화한 캐릭터 상세 정보 응답
      */
-    @GetMapping("/{profile_id}/characters/recent")
+    @GetMapping("/recent")
     public ResponseEntity<ApiResponse<CharacterDetailResponse>> getRecentCharacter(
             @PathVariable("profile_id") Long profileId) {
 
@@ -54,7 +54,7 @@ public class CharacterController {
      * @param size 페이지 크기 (최소 1)
      * @return 페이징 처리된 캐릭터 목록 응답 (PageResponse)
      */
-    @GetMapping("/{profile_id}/characters")
+    @GetMapping("")
     public ResponseEntity<ApiResponse<PageResponse<CharacterSummaryResponse>>> getCharacterList(
             @PathVariable("profile_id") Long profileId,
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
@@ -82,7 +82,7 @@ public class CharacterController {
      * @param characterId 캐릭터 ID
      * @return 캐릭터 상세 정보 응답
      */
-    @GetMapping("/{profile_id}/characters/{character_id}")
+    @GetMapping("/{character_id}")
     public ResponseEntity<ApiResponse<CharacterDetailResponse>> getCharacterDetail(
             @PathVariable("profile_id") Long profileId,
             @PathVariable("character_id") Long characterId) {
@@ -106,7 +106,7 @@ public class CharacterController {
      * @param characterId 캐릭터 ID
      * @return 삭제 결과 응답
      */
-    @DeleteMapping("/{profile_id}/characters/{character_id}")
+    @DeleteMapping("/{character_id}")
     public ResponseEntity<ApiResponse<Void>> deleteCharacter(
             @PathVariable("profile_id") Long profileId,
             @PathVariable("character_id") Long characterId) {

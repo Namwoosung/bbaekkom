@@ -2,6 +2,7 @@ import { Text, View } from 'react-native';
 import Button from '../components/Button';
 import ScreenTemplate from '../components/ScreenTemplate';
 import { useVADRecorder } from '../hooks/useVADRecorder';
+import type { ScreenName } from '../types/navigation';
 
 function formatDb(db: number | null): string {
   if (db === null || !Number.isFinite(db)) {
@@ -23,7 +24,7 @@ function dbToLevelPercent(db: number | null): number {
   return Math.min(100, Math.max(0, ((db + 80) / 80) * 100));
 }
 
-function HomeScreen() {
+function HomeScreen({ navigate }: { navigate: (screen: ScreenName) => void }) {
   const {
     error,
     frameCount,
@@ -55,6 +56,15 @@ function HomeScreen() {
       accentClassName="bg-profile-blue"
     >
       <View className="gap-6">
+        {/* Force connection to MyPage */}
+        <View className="mb-4">
+          <Button
+            label="dev: mypage (강제 연결)"
+            tone="yellow"
+            onPress={() => navigate('Profile')}
+          />
+        </View>
+
         <View className="gap-2">
           <Text className="font-bold text-sm text-black/60">상태</Text>
           <Text className="font-extrabold text-2xl text-black">{statusLabel}</Text>

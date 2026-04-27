@@ -1,7 +1,9 @@
-import { View, Text, Image, Pressable, Dimensions } from 'react-native';
+import { View, Text, Image, Pressable } from 'react-native';
 import type { ScreenName } from '../types/navigation';
 import KakaoLogo from '../assets/icons/logo/kakao_logo.svg';
 import GoogleLogo from '../assets/icons/logo/google_logo.svg';
+import { queryClient } from '../app/queryClient';
+import { getProfile } from '../api/profile/getProfile';
 
 type LoginScreenProps = {
   onLogin: () => void;
@@ -9,13 +11,23 @@ type LoginScreenProps = {
 };
 
 export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
+  // Prefetch profile data when login is successful
+  const prefetchData = () => {
+    queryClient.prefetchQuery({
+      queryKey: ['profile', 1],
+      queryFn: () => getProfile(1),
+    });
+  };
+
   // TODO: 실제 Kakao SDK 연동
   const handleKakaoLogin = () => {
+    prefetchData();
     onLogin();
   };
 
   // TODO: 실제 Google SDK 연동
   const handleGoogleLogin = () => {
+    prefetchData();
     onLogin();
   };
 
@@ -90,6 +102,9 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
           <View className="flex-row justify-center pb-6 gap-6">
             <Pressable onPress={() => navigate('ProfileSelect')}>
               <Text className="text-[11px] text-zinc-400">dev: profile</Text>
+            </Pressable>
+            <Pressable onPress={() => navigate('Profile')}>
+              <Text className="text-[11px] text-zinc-400">dev: mypage</Text>
             </Pressable>
             <Pressable onPress={() => navigate('Home')}>
               <Text className="text-[11px] text-zinc-400">dev: main</Text>

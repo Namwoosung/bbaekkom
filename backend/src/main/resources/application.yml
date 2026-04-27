@@ -38,6 +38,12 @@ sqids:
   min-length: ${SQIDS_MIN_LENGTH}
   alphabet: ${SQIDS_ALPHABET}
 
+ai:
+  client:
+    base-url: ${AI_CLIENT_BASE_URL}
+    connect-timeout-ms: ${AI_CLIENT_CONNECT_TIMEOUT_MS}
+    response-timeout-ms: ${AI_CLIENT_RESPONSE_TIMEOUT_MS}
+
 # JWT 설정
 jwt:
   # HS256 서명용 Base64 인코딩 시크릿 키

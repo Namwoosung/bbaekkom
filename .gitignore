@@ -82,3 +82,15 @@ env/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# =========================
+# AI Assistants
+# =========================
+.agents/
+.claudecode/
+.cursorrules
+.gemini/
+.opencode/
+.qodo/
+.ref/
+.cursor/

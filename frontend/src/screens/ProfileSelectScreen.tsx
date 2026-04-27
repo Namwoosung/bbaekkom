@@ -1,5 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import Face1Icon from '../assets/icons/face/face1.svg';
+import Face2Icon from '../assets/icons/face/face2.svg';
+import Face3Icon from '../assets/icons/face/face3.svg';
 import profileClient from '../features/profiles/profileClient';
 import type { ProfileSummary } from '../features/profiles/types';
 import type { ScreenName } from '../types/navigation';
@@ -35,13 +38,13 @@ export default function ProfileSelectScreen({ navigate }: ProfileSelectScreenPro
 
         <Image
           source={require('../assets/images/logo.png')}
-          className="mt-3 h-48 w-48"
+          className="mt-3 h-56 w-56"
           resizeMode="contain"
         />
       </View>
 
       <ScrollView
-        className="mt-6 flex-1"
+        className="mt-10 flex-1"
         contentContainerClassName="pb-6"
         showsVerticalScrollIndicator={false}
       >
@@ -108,7 +111,7 @@ function ProfileCard({
       </View>
 
       <View className="mt-2 flex-1 items-center justify-center">
-        <Text className="font-bold text-4xl text-black/90">{getFaceIcon(colorTone)}</Text>
+        <FaceIcon colorTone={colorTone} />
       </View>
 
       <Text className="font-extrabold text-lg text-black">{profile.name}</Text>
@@ -131,18 +134,18 @@ function getCardTone(index: number): 'blue' | 'yellow' | 'pink' | 'green' {
   return tones[index % tones.length];
 }
 
-function getFaceIcon(colorTone: 'blue' | 'yellow' | 'pink' | 'green'): string {
+function FaceIcon({ colorTone }: { colorTone: 'blue' | 'yellow' | 'pink' | 'green' }) {
   switch (colorTone) {
     case 'blue':
-      return '👀';
+      return <Face1Icon height={34} width={60} />;
     case 'yellow':
-      return '😑';
+      return <Face2Icon height={38} width={60} />;
     case 'pink':
-      return '😉';
+      return <Face3Icon height={40} width={60} />;
     case 'green':
-      return '😊';
+      return <Face1Icon height={34} width={60} />;
     default:
-      return '🙂';
+      return <Face1Icon height={34} width={60} />;
   }
 }
 

@@ -1,14 +1,26 @@
 package com.samulnori.bbaekkom.domain.report.service;
 
+import com.samulnori.bbaekkom.common.exception.BbaekkomException;
+import com.samulnori.bbaekkom.common.exception.ErrorCode;
 import com.samulnori.bbaekkom.common.util.OwnershipValidator;
 import com.samulnori.bbaekkom.domain.chat.entity.ChatSession;
 import com.samulnori.bbaekkom.domain.chat.repository.ChatSessionRepository;
+import com.samulnori.bbaekkom.domain.profile.entity.Profile;
 import com.samulnori.bbaekkom.domain.report.dto.response.DailyChatSessionDto;
 import com.samulnori.bbaekkom.domain.report.dto.response.DailyReportDto;
 import com.samulnori.bbaekkom.domain.report.dto.response.DailyReportListResponse;
 import com.samulnori.bbaekkom.domain.report.dto.response.MonthlyReportResponse;
+import com.samulnori.bbaekkom.domain.report.dto.response.WeeklyReportDetailResponse;
 import com.samulnori.bbaekkom.domain.report.dto.response.WeeklyReportDto;
 import com.samulnori.bbaekkom.domain.report.entity.Report;
+import com.samulnori.bbaekkom.domain.report.entity.ReportDevelopmentLevel;
+import com.samulnori.bbaekkom.domain.report.entity.ReportEmotion;
+import com.samulnori.bbaekkom.domain.report.entity.ReportGuide;
+import com.samulnori.bbaekkom.domain.report.entity.ReportKeyword;
+import com.samulnori.bbaekkom.domain.report.repository.ReportDevelopmentLevelRepository;
+import com.samulnori.bbaekkom.domain.report.repository.ReportEmotionRepository;
+import com.samulnori.bbaekkom.domain.report.repository.ReportGuideRepository;
+import com.samulnori.bbaekkom.domain.report.repository.ReportKeywordRepository;
 import com.samulnori.bbaekkom.domain.report.repository.ReportRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -18,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -30,6 +43,10 @@ public class ReportService {
 
     private final ReportRepository reportRepository;
     private final ChatSessionRepository chatSessionRepository;
+    private final ReportKeywordRepository reportKeywordRepository;
+    private final ReportGuideRepository reportGuideRepository;
+    private final ReportEmotionRepository reportEmotionRepository;
+    private final ReportDevelopmentLevelRepository reportDevelopmentLevelRepository;
     private final OwnershipValidator ownershipValidator;
 
     /**
@@ -161,6 +178,104 @@ public class ReportService {
                 .date(date)
                 .dailyReports(dailyReports)
                 .weeklyReport(weeklyReportDto)
+                .build();
+    }
+
+    /**
+     * 주간 리포트 상세 조회 API
+     *
+     * @param profileId 프로필 ID
+     * @param reportId 리포트 ID
+     * @return 주간 리포트 상세 정보
+     */
+    public WeeklyReportDetailResponse getWeeklyReportDetail(Long profileId, Long reportId) {
+        // TODO: JWT 인증 연동 시 실제 사용자 ID 검증 로직 추가
+        // ownershipValidator.validateProfileOwner(profileId, currentUserId);
+
+        Report report = reportRepository.findByIdWithProfile(reportId)
+                .orElseThrow(() -> new BbaekkomException(ErrorCode.REPORT_NOT_FOUND));
+
+        if (!report.getProfile().getId().equals(profileId)) {
+            throw new BbaekkomException(ErrorCode.FORBIDDEN);
+        }
+
+        Profile profile = report.getProfile();
+
+        // 1. Keywords
+        List<ReportKeyword> keywords = reportKeywordRepository.findByReportIdOrderByFrequencyDesc(reportId);
+        List<WeeklyReportDetailResponse.TopWordDto> topWords = keywords.stream()
+                .map(kw -> WeeklyReportDetailResponse.TopWordDto.builder()
+                        .reportKeywordId(kw.getId())
+                        .keyword(kw.getKeyword())
+                        .frequency(kw.getFrequency())
+                        .build())
+                .collect(Collectors.toList());
+
+        WeeklyReportDetailResponse.KeywordDto keywordDto = WeeklyReportDetailResponse.KeywordDto.builder()
+                .totalWordSpoken(report.getTotalWordsSpoken())
+                .topWords(topWords)
+                .build();
+
+        // 2. Parenting Recommendations
+        List<ReportGuide> guides = reportGuideRepository.findByReportId(reportId);
+        List<WeeklyReportDetailResponse.ParentingGuideDto> parentingGuides = guides.stream()
+                .map(g -> WeeklyReportDetailResponse.ParentingGuideDto.builder()
+                        .category(g.getCategory().name())
+                        .content(g.getContent())
+                        .build())
+                .collect(Collectors.toList());
+
+        WeeklyReportDetailResponse.ParentingRecommendationDto parentingDto = WeeklyReportDetailResponse.ParentingRecommendationDto.builder()
+                .parentingGuides(parentingGuides)
+                .parentingRecommendationSummary(report.getParentingRecommendationSummary())
+                .build();
+
+        // 3. Emotion State
+        List<ReportEmotion> reportEmotions = reportEmotionRepository.findByReportIdWithEmotion(reportId);
+        List<WeeklyReportDetailResponse.EmotionScoreDto> emotionScores = reportEmotions.stream()
+                .map(re -> WeeklyReportDetailResponse.EmotionScoreDto.builder()
+                        .emotionName(re.getEmotion().getEmotionName())
+                        .score(re.getScore())
+                        .build())
+                .collect(Collectors.toList());
+
+        WeeklyReportDetailResponse.EmotionStateDto emotionDto = WeeklyReportDetailResponse.EmotionStateDto.builder()
+                .emotionScores(emotionScores)
+                .emotionSummary(report.getEmotionSummary())
+                .build();
+
+        // 4. Development Status
+        Optional<ReportDevelopmentLevel> devLevelOpt = reportDevelopmentLevelRepository.findByReportId(reportId);
+        WeeklyReportDetailResponse.DevelopmentStatusDto devStatusDto = devLevelOpt.map(dev -> 
+                WeeklyReportDetailResponse.DevelopmentStatusDto.builder()
+                        .mluScore(dev.getMluScore())
+                        .sentenceCompletenessPct(dev.getSentenceCompletenessPct())
+                        .contextUnderstandingScore(dev.getContextUnderstandingScore())
+                        .developmentSummary(report.getDevelopmentSummary())
+                        .build()
+        ).orElseGet(() -> 
+                WeeklyReportDetailResponse.DevelopmentStatusDto.builder()
+                        .developmentSummary(report.getDevelopmentSummary())
+                        .build()
+        );
+
+        return WeeklyReportDetailResponse.builder()
+                .profileId(profile.getId())
+                .name(profile.getName())
+                .birthDate(profile.getBirthDate())
+                .gender(profile.getGender().name())
+                .reportId(report.getId())
+                .periodStartDate(report.getPeriodStartDate())
+                .periodEndDate(report.getPeriodEndDate())
+                .totalChatSessions(report.getTotalChatSessions())
+                .totalChatDurationSeconds(report.getTotalChatDurationSeconds())
+                .daysAfterBirth(report.getDaysAfterBirth())
+                .developmentLevelSnapshot(report.getDevelopmentLevelSnapshot())
+                .createdAt(report.getCreatedAt())
+                .keywords(keywordDto)
+                .parentingRecommendation(parentingDto)
+                .emotionState(emotionDto)
+                .developmentStatus(devStatusDto)
                 .build();
     }
 }

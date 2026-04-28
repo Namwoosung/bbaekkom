@@ -2,9 +2,12 @@ package com.samulnori.bbaekkom.domain.character.controller;
 
 import com.samulnori.bbaekkom.common.dto.ApiResponse;
 import com.samulnori.bbaekkom.common.dto.PageResponse;
+import com.samulnori.bbaekkom.domain.character.dto.request.CharacterNameUpdateRequest;
 import com.samulnori.bbaekkom.domain.character.dto.response.CharacterDetailResponse;
+import com.samulnori.bbaekkom.domain.character.dto.response.CharacterNameUpdateResponse;
 import com.samulnori.bbaekkom.domain.character.dto.response.CharacterSummaryResponse;
 import com.samulnori.bbaekkom.domain.character.service.CharacterService;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -12,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -96,6 +100,27 @@ public class CharacterController {
                 .body(ApiResponse.success(
                         HttpStatus.OK.value(),
                         "캐릭터 상세 조회 성공",
+                        response));
+    }
+
+    @PatchMapping("/{character_id}/name")
+    public ResponseEntity<ApiResponse<CharacterNameUpdateResponse>> updateCharacterName(
+            @AuthenticationPrincipal Long currentUserId,
+            @PathVariable("profile_id") @Min(1) Long profileId,
+            @PathVariable("character_id") @Min(1) Long characterId,
+            @RequestBody @Valid CharacterNameUpdateRequest request) {
+
+        CharacterNameUpdateResponse response = characterService.updateCharacterName(
+                currentUserId,
+                profileId,
+                characterId,
+                request);
+
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "캐릭터 이름 설정 성공",
                         response));
     }
 

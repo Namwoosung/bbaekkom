@@ -92,3 +92,33 @@
 - 코드 생성 및 리팩토링 과정에서 남겨진 중요한 주석이나 Javadoc은 특별한 이유가 없다면 함부로 지우지 마세요.
 - 데이터베이스 비밀번호나 API Key 등 민감한 인프라 환경 변수는 하드코딩하지 않고, `.env` 파일과 시스템 Spring 설정을 활용해 주입받는 방식을 취하세요.
 - 주석은 상세하게 달아주고 메소드별로 Javadoc을 간단한 설명과 @param, @return, @throws를 필요한 것에 한해서 작성하세요.
+
+## 12. AI 서버 통신 DTO 규칙
+
+- FastAPI 등 AI 서버와 통신할 때는 백엔드 클라이언트 응답 포맷으로 `AiApiResponse<T>`를 사용합니다.
+- 일반 클라이언트 응답에 사용하는 `ApiResponse<T>`와 AI 서버 응답 DTO를 혼용하지 않습니다.
+- `AiApiResponse<T>`는 AI 서버의 공통 응답 구조를 매핑하기 위한 DTO이며, Controller 응답으로 직접 반환하지 않습니다.
+- AI 서버 도메인별 응답 데이터는 `AiApiResponse<T>`의 `data` 타입으로 분리해 정의합니다.
+
+```java
+AiApiResponse<ChatAiMessageResponse>
+```
+
+```java
+public class ChatAiMessageResponse {
+    private ChatAiUserMessageResponse user;
+    private ChatAiAssistantMessageResponse ai;
+}
+```
+
+- AI 서버 요청/응답 DTO는 해당 도메인의 `client/dto/request`, `client/dto/response` 패키지 하위에 둡니다.
+  - 예: `domain/chat/client/dto/request`
+  - 예: `domain/chat/client/dto/response`
+- AI 서버 통신 구현체는 해당 도메인의 `client` 패키지에 둡니다.
+  - 예: `domain/chat/client/ChatAiClient.java`
+  - 예: `domain/chat/client/ChatAiHttpClient.java`
+- Service 계층은 WebClient 구현체에 직접 의존하지 않고, 도메인 client 인터페이스에 의존합니다.
+- WebClient 설정은 `config` 패키지에서 관리합니다.
+- AI 서버 `base-url`, timeout 등 외부 설정은 YAML과 환경 변수로 관리합니다.
+- AI 서버 통신 실패, timeout, 응답 매핑 실패는 `BbaekkomException`과 `ErrorCode`로 변환합니다.
+- Controller는 AI 서버 DTO를 알지 못해야 합니다.

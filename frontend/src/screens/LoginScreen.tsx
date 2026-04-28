@@ -5,12 +5,13 @@ import {
   isErrorWithCode,
   statusCodes,
 } from '@react-native-google-signin/google-signin';
+import { login as kakaoLogin } from '@react-native-kakao/user';
 import type { ScreenName } from '../types/navigation';
 import KakaoLogo from '../assets/icons/auth/kakao.svg';
 import GoogleLogo from '../assets/icons/auth/google.svg';
 import { queryClient } from '../app/queryClient';
 import { getProfile } from '../api/profile/getProfile';
-import { socialLogin } from '../api/auth/socialLogin';
+import { socialLogin, type SocialLoginData } from '../api/auth/socialLogin';
 import { saveRefreshToken } from '../services/authTokenStorage';
 import { useAuthStore } from '../store/useAuthStore';
 
@@ -20,9 +21,11 @@ type LoginScreenProps = {
 };
 
 export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
+  const [isKakaoLoading, setIsKakaoLoading] = useState(false);
+  const [kakaoLoginError, setKakaoLoginError] = useState('');
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [googleLoginError, setGoogleLoginError] = useState('');
-  const setAccessToken = useAuthStore(state => state.setAccessToken);
+  const setAccessToken = useAuthStore((state) => state.setAccessToken);
 
   const prefetchData = () => {
     queryClient.prefetchQuery({
@@ -31,10 +34,53 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
     });
   };
 
-  // TODO: 실제 Kakao SDK 연동
-  const handleKakaoLogin = () => {
+  const completeLogin = async (loginData: SocialLoginData) => {
+    setAccessToken(loginData.accessToken);
+    await saveRefreshToken(loginData.refreshToken);
+
+    if (loginData.isNewUser) {
+      // TODO: 신규 유저 알림 설정 모달 표시
+    }
+
     prefetchData();
     onLogin();
+  };
+
+  const handleKakaoLogin = async () => {
+    if (isKakaoLoading) return;
+
+    setKakaoLoginError('');
+    setIsKakaoLoading(true);
+
+    try {
+      const kakaoToken = await kakaoLogin();
+      const kakaoAccessToken = kakaoToken.accessToken;
+
+      if (!kakaoAccessToken) {
+        throw new Error('Kakao access token was not returned.');
+      }
+
+      const loginData = await socialLogin({
+        provider: 'KAKAO',
+        providerToken: kakaoAccessToken,
+      });
+
+      await completeLogin(loginData);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const isUserCancelled =
+        message.toLowerCase().includes('cancel') ||
+        message.includes('CANCELED') ||
+        message.includes('CANCELLED');
+
+      if (!isUserCancelled) {
+        setKakaoLoginError(
+          '카카오 로그인에 실패했어요. 잠시 후 다시 시도해주세요.',
+        );
+      }
+    } finally {
+      setIsKakaoLoading(false);
+    }
   };
 
   const handleGoogleLogin = async () => {
@@ -63,15 +109,7 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
         providerToken: googleIdToken,
       });
 
-      setAccessToken(loginData.accessToken);
-      await saveRefreshToken(loginData.refreshToken);
-
-      if (loginData.isNewUser) {
-        // TODO: 신규 유저 알림 설정 모달 표시
-      }
-
-      prefetchData();
-      onLogin();
+      await completeLogin(loginData);
     } catch (error) {
       if (isErrorWithCode(error)) {
         if (error.code === statusCodes.SIGN_IN_CANCELLED) {
@@ -99,7 +137,7 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
   };
 
   return (
-    <View className="relative flex-1 overflow-hidden bg-[#FFFDF8]">
+    <View className="relative flex-1 overflow-hidden bg-background-base">
       <View className="absolute -left-16 -top-16 h-64 w-64 rounded-full bg-[#FFF0E0] opacity-60" />
       <View className="absolute -right-20 top-1/4 h-48 w-48 rounded-full bg-[#E5F4FF] opacity-60" />
       <View className="absolute -left-12 bottom-1/4 h-40 w-40 rounded-full bg-[#F3E8FF] opacity-60" />
@@ -126,20 +164,31 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
 
         <View className="mb-8 w-full gap-3 px-2">
           <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isKakaoLoading }}
+            disabled={isKakaoLoading}
             onPress={handleKakaoLogin}
             style={({ pressed }) => ({
               opacity: pressed ? 0.8 : 1,
               transform: [{ scale: pressed ? 0.98 : 1 }],
             })}
-            className="flex-row items-center justify-center rounded-[20px] bg-[#FEE500] py-[16px] shadow-sm elevation-1"
+            className={`elevation-1 flex-row items-center justify-center rounded-2xl bg-primary py-4 shadow-sm ${
+              isKakaoLoading ? 'opacity-70' : 'opacity-100'
+            }`}
           >
             <View className="absolute left-6">
               <KakaoLogo width={20} height={20} />
             </View>
-            <Text className="text-[15px] font-extrabold text-black opacity-85">
-              카카오로 시작하기
+            <Text className="font-extrabold text-base text-black opacity-85">
+              {isKakaoLoading ? '카카오 로그인 중...' : '카카오로 시작하기'}
             </Text>
           </Pressable>
+
+          {kakaoLoginError ? (
+            <Text className="px-2 text-center font-bold text-sm text-error">
+              {kakaoLoginError}
+            </Text>
+          ) : null}
 
           <Pressable
             accessibilityRole="button"
@@ -150,20 +199,20 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
               opacity: pressed ? 0.8 : 1,
               transform: [{ scale: pressed ? 0.98 : 1 }],
             })}
-            className={`flex-row items-center justify-center rounded-[20px] border border-zinc-200 bg-white py-[16px] shadow-sm elevation-1 ${
+            className={`elevation-1 flex-row items-center justify-center rounded-2xl border border-zinc-200 bg-white py-4 shadow-sm ${
               isGoogleLoading ? 'opacity-70' : 'opacity-100'
             }`}
           >
             <View className="absolute left-6">
               <GoogleLogo width={20} height={20} />
             </View>
-            <Text className="text-[15px] font-extrabold text-black opacity-85">
+            <Text className="font-extrabold text-base text-black opacity-85">
               {isGoogleLoading ? '구글 로그인 중...' : '구글로 시작하기'}
             </Text>
           </Pressable>
 
           {googleLoginError ? (
-            <Text className="px-2 text-center text-sm font-bold text-error">
+            <Text className="px-2 text-center font-bold text-sm text-error">
               {googleLoginError}
             </Text>
           ) : null}
@@ -190,7 +239,7 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
 function FeatureItem({ icon, text }: { icon: string; text: string }) {
   return (
     <View className="flex-row items-center px-4 py-2">
-      <View className="mr-3 h-8 w-8 items-center justify-center rounded-full bg-white shadow-sm elevation-1">
+      <View className="elevation-1 mr-3 h-8 w-8 items-center justify-center rounded-full bg-white shadow-sm">
         <Text className="text-sm">{icon}</Text>
       </View>
       <Text className="text-sm font-semibold text-zinc-600">{text}</Text>

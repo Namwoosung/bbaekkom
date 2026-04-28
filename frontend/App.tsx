@@ -1,13 +1,17 @@
 import { Alert, StatusBar, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useState } from 'react';
-import { launchImageLibrary } from 'react-native-image-picker';
+import {
+  launchCamera,
+  launchImageLibrary,
+  type ImagePickerResponse,
+} from 'react-native-image-picker';
 import QueryProvider from './src/app/providers/QueryProvider';
 import BottomBar from './src/components/BottomBar';
+import ImageUploadModal from './src/components/ImageUploadModal';
 import CollectionScreen from './src/screens/CollectionScreen';
 import ConversationScreen from './src/screens/ConversationScreen';
 import HomeScreen from './src/screens/HomeScreen';
-import ImageUploadModal from './src/screens/home/components/ImageUploadModal';
 import ObjectPhotoConfirmScreen from './src/screens/ObjectPhotoConfirmScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import ReportScreen from './src/screens/ReportScreen';
@@ -60,14 +64,7 @@ function AppContent() {
     activeScreen !== 'ProfileOnboarding' &&
     activeScreen !== 'ObjectPhotoConfirm';
 
-  const handleImageUploadPress = async () => {
-    closeImageUploadModal();
-
-    const result = await launchImageLibrary({
-      mediaType: 'photo',
-      selectionLimit: 1,
-    });
-
+  const handleImagePickerResponse = (result: ImagePickerResponse) => {
     if (result.didCancel) {
       return;
     }
@@ -91,6 +88,28 @@ function AppContent() {
     setActiveScreen('ObjectPhotoConfirm');
   };
 
+  const handleCameraPress = async () => {
+    closeImageUploadModal();
+
+    const result = await launchCamera({
+      mediaType: 'photo',
+      saveToPhotos: false,
+    });
+
+    handleImagePickerResponse(result);
+  };
+
+  const handleImageUploadPress = async () => {
+    closeImageUploadModal();
+
+    const result = await launchImageLibrary({
+      mediaType: 'photo',
+      selectionLimit: 1,
+    });
+
+    handleImagePickerResponse(result);
+  };
+
   return (
     <SafeAreaView
       className="flex-1 bg-background-base"
@@ -109,6 +128,7 @@ function AppContent() {
         )}
         <ImageUploadModal
           visible={isImageUploadModalOpen}
+          onCameraPress={handleCameraPress}
           onClose={closeImageUploadModal}
           onUploadPress={handleImageUploadPress}
         />

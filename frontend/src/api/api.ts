@@ -27,31 +27,5 @@ api.interceptors.request.use(config => {
     config.headers.set('Authorization', `Bearer ${config.accessToken}`);
   }
 
-  if (__DEV__) {
-    console.log('[API Request]', {
-      baseURL: config.baseURL,
-      method: config.method,
-      url: config.url,
-    });
-  }
-
   return config;
 });
-
-api.interceptors.response.use(
-  response => response,
-  error => {
-    if (__DEV__) {
-      console.log('[API Error]', {
-        baseURL: error.config?.baseURL,
-        code: error.code,
-        message: error.message,
-        method: error.config?.method,
-        status: error.response?.status,
-        url: error.config?.url,
-      });
-    }
-
-    return Promise.reject(error);
-  },
-);

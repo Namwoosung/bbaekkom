@@ -5,6 +5,7 @@ export type ScreenName =
   | 'Profile'
   | 'Login'
   | 'ProfileSelect'
+  | 'ProfileOnboarding'
   | 'Settings'
   | 'Conversation';
 

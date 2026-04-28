@@ -1,5 +1,12 @@
-import { View, Text } from 'react-native';
-import Button from '../components/Button';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Image, Pressable, ScrollView, Text, View, Modal } from 'react-native';
+import { useState } from 'react';
+import Face1Icon from '../assets/icons/profile/face1.svg';
+import Face2Icon from '../assets/icons/profile/face2.svg';
+import Face3Icon from '../assets/icons/profile/face3.svg';
+import PlusButtonIcon from '../assets/icons/profile/addProfile.svg';
+import profileClient from '../api/profileClient';
+import type { ProfileSummary } from '../types/profile';
 import type { ScreenName } from '../types/navigation';
 
 type ProfileSelectScreenProps = {
@@ -7,13 +14,217 @@ type ProfileSelectScreenProps = {
 };
 
 export default function ProfileSelectScreen({ navigate }: ProfileSelectScreenProps) {
+  const queryClient = useQueryClient();
+  const [profileToDelete, setProfileToDelete] = useState<ProfileSummary | null>(null);
+
+  const { data: profiles = [], isLoading } = useQuery({
+    queryKey: ['profiles'],
+    queryFn: profileClient.getProfiles,
+  });
+
+  const { mutate: selectProfile, isPending: isSelecting } = useMutation({
+    mutationFn: profileClient.selectProfile,
+    onSuccess: () => {
+      navigate('Home');
+    },
+  });
+
+  const { mutate: deleteProfile, isPending: isDeleting } = useMutation({
+    mutationFn: profileClient.deleteProfile,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['profiles'] });
+      setProfileToDelete(null);
+    },
+  });
+
+  const confirmDelete = () => {
+    if (profileToDelete) {
+      deleteProfile(profileToDelete.profileId);
+    }
+  };
+
   return (
-    <View className="flex-1 items-center justify-center bg-background-base px-6">
-      <Text className="text-2xl font-extrabold text-primary mb-8">프로필 선택</Text>
-      
-      <View className="w-full gap-4">
-        <Button label="메인 화면으로 이동" tone="green" onPress={() => navigate('Home')} />
+    <View className="relative flex-1 bg-background-base px-6 pt-8 pb-6">
+      <View className="absolute -left-16 -top-16 h-64 w-64 rounded-full bg-[#FFF0E0] opacity-60" />
+      <View className="absolute -right-20 top-1/4 h-48 w-48 rounded-full bg-[#E5F4FF] opacity-60" />
+      <View className="absolute -left-12 bottom-1/4 h-40 w-40 rounded-full bg-[#F3E8FF] opacity-60" />
+
+      <View className="items-center">
+        <Text className="px-6 text-center font-bold text-xl text-black">
+          빼꼼을 시작할 아이는 누구인가요?
+        </Text>
+
+        <Image
+          source={require('../assets/images/brand/appLogo.png')}
+          className="mt-3 h-56 w-56"
+          resizeMode="contain"
+        />
       </View>
+
+      <ScrollView
+        className="mt-10 flex-1"
+        contentContainerClassName="pb-6"
+        showsVerticalScrollIndicator={false}
+      >
+        {isLoading ? (
+          <View className="rounded-3xl bg-white p-6">
+            <Text className="font-bold text-base text-black">프로필을 불러오는 중이에요...</Text>
+          </View>
+        ) : (
+          <View className="flex-row flex-wrap justify-between gap-y-3">
+            {profiles.map((profile, index) => (
+              <ProfileCard
+                key={profile.profileId}
+                profile={profile}
+                colorTone={getCardTone(index)}
+                disabled={isSelecting}
+                onPress={() => selectProfile(profile.profileId)}
+                onDelete={() => setProfileToDelete(profile)}
+              />
+            ))}
+
+            {profiles.length < 4 ? (
+              <Pressable
+                accessibilityRole="button"
+                className="h-40 w-[48%] items-center justify-center rounded-2xl bg-white"
+                onPress={() => navigate('ProfileOnboarding')}
+              >
+                <PlusButtonIcon height={56} width={56} />
+              </Pressable>
+            ) : null}
+          </View>
+        )}
+      </ScrollView>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        animationType="fade"
+        transparent={true}
+        visible={profileToDelete !== null}
+        onRequestClose={() => setProfileToDelete(null)}
+      >
+        <View className="flex-1 items-center justify-center bg-black/40 px-6">
+          <View className="w-full max-w-[340px] items-center rounded-[32px] bg-white p-6 shadow-sm">
+            <Text className="text-center font-extrabold text-2xl text-black">
+              정말로 지울까요?
+            </Text>
+            <Text className="mt-3 text-center font-regular text-[15px] leading-6 text-black/60">
+              {profileToDelete?.name}의 프로필을 지우고 나면{'\n'}예전 대화, 캐릭터 친구, 리포트를{'\n'}다시 볼 수 없어요.
+            </Text>
+
+            <View className="mt-8 w-full flex-row gap-3">
+              <Pressable
+                accessibilityRole="button"
+                className="flex-1 items-center justify-center rounded-[24px] bg-background-gray py-4"
+                onPress={() => setProfileToDelete(null)}
+              >
+                <Text className="font-bold text-lg text-black/70">취소</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                className="flex-1 items-center justify-center rounded-[24px] bg-[#FF5A5A] py-4"
+                disabled={isDeleting}
+                onPress={confirmDelete}
+              >
+                <Text className="font-bold text-lg text-white">
+                  {isDeleting ? '지우는 중...' : '지우기'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
+}
+
+function ProfileCard({
+  profile,
+  onPress,
+  onDelete,
+  disabled,
+  colorTone,
+}: {
+  profile: ProfileSummary;
+  onPress: () => void;
+  onDelete: () => void;
+  disabled: boolean;
+  colorTone: 'blue' | 'yellow' | 'pink' | 'green';
+}) {
+  const ageInMonths = getAgeInMonths(profile.birthDate);
+  const selectedLabel = profile.lastSelectedAt ? '최근 선택됨' : '';
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      className={`relative h-40 w-[48%] rounded-2xl p-4 ${CARD_BG_CLASS[colorTone]} ${
+        disabled ? 'opacity-60' : 'opacity-100'
+      }`}
+      disabled={disabled}
+      onPress={onPress}
+    >
+      <View className="flex-row items-start justify-between">
+        <Text className="mt-1 font-bold text-xs text-black/70">{selectedLabel}</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={(e) => {
+            e.stopPropagation();
+            onDelete();
+          }}
+          className="h-8 w-8 items-center justify-center"
+          hitSlop={15}
+        >
+          <Text className="font-bold text-sm text-black/50">✕</Text>
+        </Pressable>
+      </View>
+
+      <View className="flex-1 items-center justify-center">
+        <FaceIcon colorTone={colorTone} />
+      </View>
+
+      <Text className="font-extrabold text-lg text-black">{profile.name}</Text>
+      <View className="mt-1 flex-row items-center justify-between">
+        <Text className="font-bold text-xs text-black/70">{`${ageInMonths}개월`}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+const CARD_BG_CLASS: Record<'blue' | 'yellow' | 'pink' | 'green', string> = {
+  blue: 'bg-profile-blue',
+  yellow: 'bg-profile-yellow',
+  pink: 'bg-profile-pink',
+  green: 'bg-profile-green',
+};
+
+function getCardTone(index: number): 'blue' | 'yellow' | 'pink' | 'green' {
+  const tones: Array<'blue' | 'yellow' | 'pink' | 'green'> = ['blue', 'yellow', 'pink', 'green'];
+  return tones[index % tones.length];
+}
+
+function FaceIcon({ colorTone }: { colorTone: 'blue' | 'yellow' | 'pink' | 'green' }) {
+  switch (colorTone) {
+    case 'blue':
+      return <Face1Icon height={34} width={60} />;
+    case 'yellow':
+      return <Face2Icon height={38} width={60} />;
+    case 'pink':
+      return <Face3Icon height={40} width={60} />;
+    case 'green':
+      return <Face1Icon height={34} width={60} />;
+    default:
+      return <Face1Icon height={34} width={60} />;
+  }
+}
+
+function getAgeInMonths(birthDate: string): number {
+  const today = new Date();
+  const birthday = new Date(birthDate);
+
+  const years = today.getFullYear() - birthday.getFullYear();
+  const months = today.getMonth() - birthday.getMonth();
+  const dayOffset = today.getDate() < birthday.getDate() ? -1 : 0;
+
+  return Math.max(0, years * 12 + months + dayOffset);
 }

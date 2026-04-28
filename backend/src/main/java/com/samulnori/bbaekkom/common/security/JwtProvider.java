@@ -112,4 +112,13 @@ public class JwtProvider {
         byte[] keyBytes = Decoders.BASE64.decode(secret);
         return Keys.hmacShaKeyFor(keyBytes);
     }
+
+    /**
+     * Refresh Token 만료 시간(밀리초)을 반환합니다.
+     *
+     * @return Refresh Token 만료 시간 (ms)
+     */
+    public long getRefreshExpiry() {
+        return refreshExpiry;
+    }
 }

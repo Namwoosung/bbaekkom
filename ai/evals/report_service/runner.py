@@ -2,11 +2,15 @@ import csv
 import json
 import sys
 import time
+from collections import defaultdict
 from pathlib import Path
 from typing import Any, Dict, List
 
+import pymysql
+import pymysql.cursors
 from deepeval.test_case import LLMTestCase
 from fastapi.testclient import TestClient
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # app 패키지와 evals 패키지를 import할 수 있도록 ai 루트를 sys.path에 추가한다.
 AI_ROOT = Path(__file__).resolve().parents[2]
@@ -17,9 +21,124 @@ from evals.report_service.deepeval_metrics import build_geval_metrics
 from evals.report_service.deterministic_metrics import run_deterministic_checks
 
 
-CASES_PATH = Path(__file__).resolve().parent / "cases" / "basic_cases.json"
 REPORTS_DIR = Path(__file__).resolve().parent / "reports"
 REPORTS_DIR.mkdir(exist_ok=True)
+
+_SQL = """
+SELECT
+    p.profile_id,
+    p.name,
+    p.birth_date,
+    p.gender,
+    p.development_level,
+    cs.chat_session_id,
+    cs.started_at AS start_at,
+    cs.ended_at   AS end_at,
+    c.character_id,
+    c.personality_id,
+    hp.prompt     AS hidden_prompt,
+    cm.chat_message_id,
+    cm.sender_type,
+    cm.content
+FROM profiles p
+JOIN characters c       ON c.profile_id       = p.profile_id
+JOIN chat_sessions cs   ON cs.character_id    = c.character_id
+JOIN chat_messages cm   ON cm.chat_session_id = cs.chat_session_id
+LEFT JOIN (
+    SELECT character_id, MIN(hidden_prompt_id) AS first_id
+    FROM hidden_prompts
+    GROUP BY character_id
+) hp_min ON hp_min.character_id = c.character_id
+LEFT JOIN hidden_prompts hp ON hp.hidden_prompt_id = hp_min.first_id
+ORDER BY p.profile_id, cs.chat_session_id, cm.chat_message_id
+"""
+
+
+class _DbSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=Path(__file__).resolve().parents[3] / ".env",
+        extra="ignore",
+    )
+    mysql_host: str = "localhost"
+    mysql_port: int = 3307
+    mysql_username: str = "root"
+    mysql_root_password: str = ""
+    mysql_database: str = "bbaekkom"
+
+
+_db_settings = _DbSettings()
+
+
+def _connect_db() -> pymysql.Connection:
+    return pymysql.connect(
+        host=_db_settings.mysql_host,
+        port=_db_settings.mysql_port,
+        user=_db_settings.mysql_username,
+        password=_db_settings.mysql_root_password,
+        database=_db_settings.mysql_database,
+        charset="utf8mb4",
+        cursorclass=pymysql.cursors.DictCursor,
+    )
+
+
+def load_cases_from_db() -> List[Dict[str, Any]]:
+    """
+    MySQL DB에서 profiles/characters/chat_sessions/chat_messages를 JOIN해
+    ReportRequest 형태의 케이스 목록을 반환한다.
+    각 profile이 하나의 케이스가 된다.
+    """
+    conn = _connect_db()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(_SQL)
+            rows = cur.fetchall()
+    finally:
+        conn.close()
+
+    # profile_id → profile 메타 + sessions 집계
+    profiles: Dict[int, Dict[str, Any]] = {}
+    sessions: Dict[int, Dict[str, Any]] = {}  # chat_session_id → session dict
+
+    for row in rows:
+        pid = row["profile_id"]
+        sid = row["chat_session_id"]
+
+        if pid not in profiles:
+            profiles[pid] = {
+                "profile_id": pid,
+                "name": row["name"],
+                "birth_date": row["birth_date"].isoformat() if hasattr(row["birth_date"], "isoformat") else row["birth_date"],
+                "gender": row["gender"],
+                "development_level": row["development_level"],
+                "chat_history": [],
+                "_session_ids": [],
+            }
+
+        if sid not in sessions:
+            session = {
+                "chat_session_id": sid,
+                "start_at": row["start_at"].isoformat() if row["start_at"] else None,
+                "end_at": row["end_at"].isoformat() if row["end_at"] else None,
+                "character_info": {
+                    "character_id": row["character_id"],
+                    "personality_id": row["personality_id"],
+                    "hidden_prompt": row["hidden_prompt"] or "",
+                },
+                "messages": [],
+            }
+            sessions[sid] = session
+            profiles[pid]["_session_ids"].append(sid)
+
+        sessions[sid]["messages"].append({
+            "chat_message_id": row["chat_message_id"],
+            "sender_type": row["sender_type"],
+            "content": row["content"],
+        })
+
+    for pid, profile in profiles.items():
+        profile["chat_history"] = [sessions[sid] for sid in profile.pop("_session_ids")]
+
+    return [{"request": profile} for profile in profiles.values()]
 
 
 def validate_gms_key() -> None:
@@ -41,9 +160,6 @@ def call_report_api(client: TestClient, request_body: Dict[str, Any]) -> Dict[st
 
 
 def build_context(case: Dict[str, Any], response: Dict[str, Any]) -> List[str]:
-    """
-    request/response 정보를 G-Eval context 문자열로 만든다.
-    """
     req = case["request"]
     sessions = req.get("chat_history", [])
 
@@ -168,13 +284,12 @@ def write_summary_md(deepeval_results: List[Dict[str, Any]]) -> None:
 
 def run() -> None:
     """
-    basic_cases.json의 모든 케이스를 API로 실행하고,
+    DB의 모든 프로필을 케이스로 읽어 API로 실행하고,
     deterministic + LLM-as-judge 평가를 수행해 결과를 저장한다.
     """
     validate_gms_key()
 
-    with CASES_PATH.open("r", encoding="utf-8") as f:
-        cases = json.load(f)
+    cases = load_cases_from_db()
 
     from app.main import app
 
@@ -184,7 +299,7 @@ def run() -> None:
     raw_results = []
     all_results = []
 
-    print(f"Loaded cases: {len(cases)}")
+    print(f"Loaded cases from DB: {len(cases)}")
 
     for index, case in enumerate(cases):
         request_body = case["request"]
@@ -238,7 +353,7 @@ def run() -> None:
             print(f"[FAIL] {case_id} - {e}")
 
     with (REPORTS_DIR / "raw_results.json").open("w", encoding="utf-8") as f:
-        json.dump(raw_results, f, ensure_ascii=False, indent=2)
+        json.dump(raw_results, f, ensure_ascii=False, indent=2, default=str)
 
     with (REPORTS_DIR / "eval_results.json").open("w", encoding="utf-8") as f:
         json.dump(all_results, f, ensure_ascii=False, indent=2)

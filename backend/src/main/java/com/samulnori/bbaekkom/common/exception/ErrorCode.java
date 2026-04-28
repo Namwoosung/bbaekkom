@@ -83,6 +83,8 @@ public enum ErrorCode {
     CHAT_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 채팅 세션입니다."),
     /** 이미 종료된 채팅 세션 */
     CHAT_SESSION_ALREADY_ENDED(HttpStatus.BAD_REQUEST, "이미 종료된 대화 세션입니다."),
+    /** 대화 리포트 조회 불가 상태 */
+    CHAT_SESSION_REPORT_NOT_READY(HttpStatus.BAD_REQUEST, "종료되지 않은 대화 세션은 리포트를 조회할 수 없습니다."),
     /** 음성 파일 누락 */
     CHAT_AUDIO_FILE_REQUIRED(HttpStatus.BAD_REQUEST, "음성 파일은 필수입니다."),
     /** 지원하지 않는 음성 파일 형식 */

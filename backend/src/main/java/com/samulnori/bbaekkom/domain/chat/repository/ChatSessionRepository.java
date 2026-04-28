@@ -23,7 +23,7 @@ public interface ChatSessionRepository extends JpaRepository<ChatSession, Long> 
            "JOIN c.profile p " +
            "WHERE p.id = :profileId " +
            "ORDER BY cs.startedAt DESC, cs.id DESC")
-    List<Integer> findRecentRequestedTimerMinutesByProfileId(
+    List<Integer> findRequestedTimerMinutesByProfileIdOrderByStartedAtDesc(
             @Param("profileId") Long profileId,
             Pageable pageable);
 }

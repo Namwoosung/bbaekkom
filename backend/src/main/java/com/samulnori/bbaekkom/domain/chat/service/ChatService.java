@@ -97,7 +97,7 @@ public class ChatService {
         ownershipValidator.validateProfileOwner(profileId, userId);
 
         Integer requestedTimerMinutes = chatSessionRepository
-                .findRecentRequestedTimerMinutesByProfileId(profileId, PageRequest.of(0, 1))
+                .findRequestedTimerMinutesByProfileIdOrderByStartedAtDesc(profileId, PageRequest.of(0, 1))
                 .stream()
                 .findFirst()
                 .orElse(DEFAULT_REQUESTED_TIMER_MINUTES);

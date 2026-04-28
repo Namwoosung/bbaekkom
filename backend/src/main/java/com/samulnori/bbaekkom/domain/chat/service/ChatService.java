@@ -10,10 +10,17 @@ import com.samulnori.bbaekkom.domain.chat.client.dto.request.ChatAiMessageReques
 import com.samulnori.bbaekkom.domain.chat.dto.request.ChatCreateRequest;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatCreateResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatEndResponse;
+import com.samulnori.bbaekkom.domain.chat.dto.response.ChatMessageListResponse;
+import com.samulnori.bbaekkom.domain.chat.dto.response.ChatMessageResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatRecentTimerResponse;
+import com.samulnori.bbaekkom.domain.chat.entity.ChatMessage;
 import com.samulnori.bbaekkom.domain.chat.entity.ChatSession;
+import com.samulnori.bbaekkom.domain.chat.repository.ChatMessageRepository;
 import com.samulnori.bbaekkom.domain.chat.repository.ChatSessionRepository;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +39,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class ChatService {
 
     private static final int DEFAULT_REQUESTED_TIMER_MINUTES = 15;
+    private static final int CHAT_MESSAGE_PAGE_EXTRA_SIZE = 1;
 
     private static final String DEFAULT_AUDIO_FILE_NAME = "audio.wav";
     private static final Set<String> SUPPORTED_AUDIO_CONTENT_TYPES = Set.of(
@@ -53,6 +61,7 @@ public class ChatService {
     );
 
     private final ChatSessionRepository chatSessionRepository;
+    private final ChatMessageRepository chatMessageRepository;
     private final CharacterRepository characterRepository;
     private final ChatSseService chatSseService;
     private final ChatAiMessageDispatcher chatAiMessageDispatcher;
@@ -104,6 +113,36 @@ public class ChatService {
 
         return ChatRecentTimerResponse.builder()
                 .requestedTimerMinutes(requestedTimerMinutes)
+                .build();
+    }
+
+    public ChatMessageListResponse getChatMessages(
+            Long userId,
+            String encodedSessionId,
+            Long cursor,
+            int size) {
+
+        ChatSession chatSession = findOwnedChatSession(userId, encodedSessionId);
+        List<ChatMessage> queriedMessages = chatMessageRepository.findMessagesBeforeCursor(
+                chatSession.getId(),
+                cursor,
+                PageRequest.of(0, size + CHAT_MESSAGE_PAGE_EXTRA_SIZE));
+
+        boolean hasNext = queriedMessages.size() > size;
+        List<ChatMessage> pageMessages = new ArrayList<>(
+                hasNext ? queriedMessages.subList(0, size) : queriedMessages);
+        Collections.reverse(pageMessages);
+
+        Long nextCursor = hasNext && !pageMessages.isEmpty() ? pageMessages.getFirst().getId() : null;
+        List<ChatMessageResponse> messages = pageMessages.stream()
+                .map(ChatMessageResponse::from)
+                .toList();
+
+        return ChatMessageListResponse.builder()
+                .chatSessionId(encodedSessionId)
+                .messages(messages)
+                .hasNext(hasNext)
+                .nextCursor(nextCursor)
                 .build();
     }
 

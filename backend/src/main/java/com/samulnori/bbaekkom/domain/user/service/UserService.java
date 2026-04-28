@@ -90,7 +90,7 @@ public class UserService {
         User user = findUserOrThrow(userId);
 
         if (user.getPinHash() == null) {
-            throw new BbaekkomException(ErrorCode.INVALID_PIN); // 등록되지 않은 경우도 실패로 간주
+            throw new BbaekkomException(ErrorCode.PIN_NOT_SET);
         }
 
         if (!passwordEncoder.matches(rawPin, user.getPinHash())) {

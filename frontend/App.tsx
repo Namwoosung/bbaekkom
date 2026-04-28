@@ -1,14 +1,17 @@
-import { Alert, StatusBar, useColorScheme, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, StatusBar, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { useState } from 'react';
 import {
   launchCamera,
   launchImageLibrary,
   type ImagePickerResponse,
 } from 'react-native-image-picker';
+import { refreshAccessToken } from './src/api/auth/refreshAccessToken';
 import QueryProvider from './src/app/providers/QueryProvider';
 import BottomBar from './src/components/BottomBar';
 import ImageUploadModal from './src/components/ImageUploadModal';
+import { initializeGoogleSignIn } from './src/lib/google';
+import { initializeKakao } from './src/lib/kakao';
 import LoginScreen from './src/screens/auth/LoginScreen';
 import CollectionScreen from './src/screens/collection/CollectionScreen';
 import ConversationScreen from './src/screens/conversation/ConversationScreen';
@@ -19,12 +22,23 @@ import ProfileScreen from './src/screens/profile/ProfileScreen';
 import ProfileSelectScreen from './src/screens/profile/ProfileSelectScreen';
 import ReportScreen from './src/screens/report/ReportScreen';
 import SettingsScreen from './src/screens/settings/SettingsScreen';
+import {
+  clearRefreshToken,
+  getRefreshToken,
+  saveRefreshToken,
+} from './src/services/authTokenStorage';
+import { useAuthStore } from './src/store/useAuthStore';
 import { useImageUploadModalStore } from './src/store/useImageUploadModalStore';
 import { useObjectPhotoStore } from './src/store/useObjectPhotoStore';
 import type { ScreenName } from './src/types/navigation';
 
 function App() {
   const isDarkMode = useColorScheme() === 'dark';
+
+  useEffect(() => {
+    initializeGoogleSignIn();
+    initializeKakao();
+  }, []);
 
   return (
     <SafeAreaProvider>
@@ -38,9 +52,12 @@ function App() {
 
 function AppContent() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isBootstrappingAuth, setIsBootstrappingAuth] = useState(true);
   const [activeScreen, setActiveScreen] = useState<ScreenName>(
     isAuthenticated ? 'ProfileSelect' : 'Login',
   );
+  const setAccessToken = useAuthStore((state) => state.setAccessToken);
+  const clearAccessToken = useAuthStore((state) => state.clearAccessToken);
   const closeImageUploadModal = useImageUploadModalStore(
     (state) => state.close,
   );
@@ -50,6 +67,30 @@ function AppContent() {
   const setSelectedImage = useObjectPhotoStore(
     (state) => state.setSelectedImage,
   );
+
+  useEffect(() => {
+    const bootstrapAuth = async () => {
+      try {
+        const refreshToken = await getRefreshToken();
+        if (!refreshToken) {
+          return;
+        }
+
+        const refreshed = await refreshAccessToken({ refreshToken });
+        setAccessToken(refreshed.accessToken);
+        await saveRefreshToken(refreshed.refreshToken);
+        setIsAuthenticated(true);
+        setActiveScreen('ProfileSelect');
+      } catch {
+        clearAccessToken();
+        await clearRefreshToken();
+      } finally {
+        setIsBootstrappingAuth(false);
+      }
+    };
+
+    bootstrapAuth();
+  }, [clearAccessToken, setAccessToken]);
 
   const handleLogin = () => {
     setIsAuthenticated(true);
@@ -109,6 +150,21 @@ function AppContent() {
 
     handleImagePickerResponse(result);
   };
+
+  if (isBootstrappingAuth) {
+    return (
+      <SafeAreaView
+        className="flex-1 bg-background-base"
+        edges={['top', 'bottom']}
+      >
+        <View className="flex-1 items-center justify-center px-6">
+          <Text className="text-center font-bold text-base text-zinc-600">
+            로그인 정보를 확인하고 있어요...
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView

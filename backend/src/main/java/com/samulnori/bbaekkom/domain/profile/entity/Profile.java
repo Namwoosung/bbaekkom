@@ -84,6 +84,5 @@ public class Profile {
 
     public void select() {
         this.lastSelectedAt = LocalDateTime.now();
-        this.updatedAt = LocalDateTime.now();
     }
 }

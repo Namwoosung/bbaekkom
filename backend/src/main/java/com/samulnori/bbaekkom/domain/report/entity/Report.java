@@ -31,11 +31,7 @@ public class Report {
     @JoinColumn(name = "profile_id", nullable = false)
     private Profile profile;
 
-    @Column(name = "report_year", nullable = false, columnDefinition = "int unsigned")
-    private Integer reportYear;
 
-    @Column(name = "report_week", nullable = false, columnDefinition = "int unsigned")
-    private Integer reportWeek;
 
     @Column(name = "period_start_date", nullable = false)
     private LocalDate periodStartDate;
@@ -52,14 +48,20 @@ public class Report {
     @Column(name = "days_after_birth", nullable = false, columnDefinition = "int unsigned")
     private Integer daysAfterBirth;
 
-    @Column(name = "development_level_snapshot", columnDefinition = "tinyint unsigned")
+    @Column(name = "development_level_snapshot", columnDefinition = "tinyint unsigned", nullable = false)
     private Integer developmentLevelSnapshot;
 
-    @Column(name = "development_summary", columnDefinition = "text")
+    @Column(name = "total_words_spoken", nullable = false, columnDefinition = "int unsigned")
+    private Integer totalWordsSpoken;
+
+    @Column(name = "development_summary", columnDefinition = "text", nullable = false)
     private String developmentSummary;
 
-    @Column(name = "parenting_recommendation_summary", columnDefinition = "text")
+    @Column(name = "parenting_recommendation_summary", columnDefinition = "text", nullable = false)
     private String parentingRecommendationSummary;
+
+    @Column(name = "emotion_summary", columnDefinition = "text", nullable = false)
+    private String emotionSummary;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

@@ -7,11 +7,11 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-import type { ScreenName } from '../types/navigation';
-import { getProfile } from '../api/profile/getProfile';
-import MyPageMenuItem from './mypage/components/MyPageMenuItem';
-import ProfileAvatar from './mypage/components/ProfileAvatar';
-import { DEFAULT_PROFILE_ID, MOCK_PROFILE } from './mypage/mocks/profile';
+import { getProfile } from '../../api/profile/getProfile';
+import MyPageMenuItem from '../../components/mypage/MyPageMenuItem';
+import ProfileAvatar from '../../components/mypage/ProfileAvatar';
+import { DEFAULT_PROFILE_ID, MOCK_PROFILE } from '../../mocks/profile';
+import type { ScreenName } from '../../types/navigation';
 
 type ProfileScreenProps = {
   navigate: (screen: ScreenName) => void;

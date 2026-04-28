@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import ScreenTemplate from '../components/ScreenTemplate';
+import ScreenTemplate from '../../components/ScreenTemplate';
 
 function ReportScreen() {
   return (

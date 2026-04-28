@@ -8,10 +8,10 @@ import Svg, {
   Path,
   Stop,
 } from 'react-native-svg';
-import { startConversation } from '../api/conversation/startConversation';
-import { useConversationStore } from '../store/useConversationStore';
-import { useImageUploadModalStore } from '../store/useImageUploadModalStore';
-import type { ScreenName } from '../types/navigation';
+import { startConversation } from '../../api/conversation/startConversation';
+import { useConversationStore } from '../../store/useConversationStore';
+import { useImageUploadModalStore } from '../../store/useImageUploadModalStore';
+import type { ScreenName } from '../../types/navigation';
 
 const RECENT_CHARACTER_ID = 1;
 const DEFAULT_CONVERSATION_MINUTES = 10;

@@ -1,7 +1,7 @@
 import { Image, Pressable, Text, View } from 'react-native';
-import { useImageUploadModalStore } from '../store/useImageUploadModalStore';
-import { useObjectPhotoStore } from '../store/useObjectPhotoStore';
-import type { ScreenName } from '../types/navigation';
+import { useImageUploadModalStore } from '../../store/useImageUploadModalStore';
+import { useObjectPhotoStore } from '../../store/useObjectPhotoStore';
+import type { ScreenName } from '../../types/navigation';
 
 type ObjectPhotoConfirmScreenProps = {
   navigate: (screen: ScreenName) => void;

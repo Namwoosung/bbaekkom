@@ -1,4 +1,4 @@
-import type { ProfileInfo } from '../../../api/profile/getProfile';
+import type { ProfileInfo } from '../api/profile/getProfile';
 
 export const DEFAULT_PROFILE_ID = 1;
 

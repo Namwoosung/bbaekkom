@@ -70,16 +70,31 @@ public class Profile {
         return profile;
     }
 
-    public void update(String name, LocalDate birthDate, Gender gender, Integer developmentLevel) {
-        if (name != null)
+    public boolean update(String name, LocalDate birthDate, Gender gender, Integer developmentLevel) {
+        boolean isUpdated = false;
+        
+        if (name != null && !name.equals(this.name)) {
             this.name = name;
-        if (birthDate != null)
+            isUpdated = true;
+        }
+        if (birthDate != null && !birthDate.equals(this.birthDate)) {
             this.birthDate = birthDate;
-        if (gender != null)
+            isUpdated = true;
+        }
+        if (gender != null && !gender.equals(this.gender)) {
             this.gender = gender;
-        if (developmentLevel != null)
+            isUpdated = true;
+        }
+        if (developmentLevel != null && !developmentLevel.equals(this.developmentLevel)) {
             this.developmentLevel = developmentLevel;
-        this.updatedAt = LocalDateTime.now();
+            isUpdated = true;
+        }
+        
+        if (isUpdated) {
+            this.updatedAt = LocalDateTime.now();
+        }
+        
+        return isUpdated;
     }
 
     public void select() {

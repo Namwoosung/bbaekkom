@@ -77,12 +77,16 @@ public class ProfileService {
     public ProfileResponse updateProfile(Long userId, Long profileId, UpdateProfileRequest request) {
         Profile profile = ownershipValidator.validateProfileOwner(profileId, userId);
 
-        profile.update(
+        boolean isUpdated = profile.update(
                 request.getName(),
                 request.getBirthDate(),
                 request.getGender(),
                 request.getDevelopmentLevel()
         );
+
+        if (!isUpdated) {
+            throw new BbaekkomException(ErrorCode.NO_CHANGES_DETECTED);
+        }
 
         return ProfileResponse.from(profile);
     }

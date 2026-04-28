@@ -4,6 +4,7 @@ import { useState } from 'react';
 import QueryProvider from './src/app/providers/QueryProvider';
 import BottomBar from './src/components/BottomBar';
 import CollectionScreen from './src/screens/CollectionScreen';
+import ConversationScreen from './src/screens/ConversationScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import ReportScreen from './src/screens/ReportScreen';
@@ -37,7 +38,8 @@ function AppContent() {
   const showBottomBar =
     activeScreen !== 'Login' &&
     activeScreen !== 'ProfileSelect' &&
-    activeScreen !== 'Settings';
+    activeScreen !== 'Settings' &&
+    activeScreen !== 'Conversation';
 
   return (
     <SafeAreaView className="flex-1 bg-background-base" edges={['top', 'bottom']}>
@@ -73,6 +75,8 @@ function CurrentScreen({
       return <ProfileScreen navigate={navigate} />;
     case 'Settings':
       return <SettingsScreen navigate={navigate} />;
+    case 'Conversation':
+      return <ConversationScreen navigate={navigate} />;
     case 'Home':
     default:
       return <HomeScreen navigate={navigate} />;

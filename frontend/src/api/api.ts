@@ -1,5 +1,6 @@
 import { API_BASE_URL } from '@env';
 import axios from 'axios';
+import { useAuthStore } from '../store/useAuthStore';
 
 declare module 'axios' {
   export interface AxiosRequestConfig {
@@ -23,8 +24,10 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use(config => {
-  if (config.accessToken) {
-    config.headers.set('Authorization', `Bearer ${config.accessToken}`);
+  const accessToken = config.accessToken || useAuthStore.getState().accessToken;
+
+  if (accessToken) {
+    config.headers.set('Authorization', `Bearer ${accessToken}`);
   }
 
   return config;

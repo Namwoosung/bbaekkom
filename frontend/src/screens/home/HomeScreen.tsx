@@ -2,11 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Pressable, Text, View } from 'react-native';
 import Svg, {
   Circle,
-  Defs,
-  Ellipse,
-  LinearGradient,
   Path,
-  Stop,
 } from 'react-native-svg';
 import { startConversation } from '../../api/conversation/startConversation';
 import { useConversationStore } from '../../store/useConversationStore';

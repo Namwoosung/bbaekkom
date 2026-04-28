@@ -8,7 +8,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import type { ScreenName } from '../types/navigation';
-import { withdrawAccount } from '../api/user';
+import { withdrawAccount } from '../api/profile/withdrawAccount';
 import MyPageMenuItem from './mypage/components/MyPageMenuItem';
 import PinEditModal from './mypage/components/PinEditModal';
 import SettingToggle from './mypage/components/SettingToggle';

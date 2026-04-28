@@ -1,4 +1,4 @@
-import { api, type ApiResponse } from '../../utils/api';
+import { api, type ApiResponse } from '../api';
 
 export interface ProfileInfo {
   profileId: number;
@@ -15,8 +15,11 @@ export async function getProfile(
   profileId: number,
   accessToken?: string,
 ): Promise<ProfileInfo> {
-  const response = await api.get(`/profiles/${profileId}`, { accessToken });
-  const json: ApiResponse<ProfileInfo> = await response.json();
+  const response = await api.get<ApiResponse<ProfileInfo>>(
+    `/profiles/${profileId}`,
+    { accessToken },
+  );
+  const json = response.data;
 
   if (json.status !== 200) {
     throw new Error(json.message || 'Failed to fetch profile info');

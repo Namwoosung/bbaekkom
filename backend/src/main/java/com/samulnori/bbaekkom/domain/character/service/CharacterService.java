@@ -3,8 +3,11 @@ package com.samulnori.bbaekkom.domain.character.service;
 import com.samulnori.bbaekkom.common.dto.PageResponse;
 import com.samulnori.bbaekkom.common.exception.BbaekkomException;
 import com.samulnori.bbaekkom.common.exception.ErrorCode;
+import com.samulnori.bbaekkom.common.util.OwnershipValidator;
+import com.samulnori.bbaekkom.domain.character.dto.request.CharacterNameUpdateRequest;
 import com.samulnori.bbaekkom.domain.character.dto.response.CharacterDetailResponse;
 import com.samulnori.bbaekkom.domain.character.dto.response.CharacterListResponse;
+import com.samulnori.bbaekkom.domain.character.dto.response.CharacterNameUpdateResponse;
 import com.samulnori.bbaekkom.domain.character.dto.response.CharacterSummaryResponse;
 import com.samulnori.bbaekkom.domain.character.entity.Character;
 import com.samulnori.bbaekkom.domain.character.repository.CharacterRepository;
@@ -14,14 +17,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Optional;
-
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class CharacterService {
 
     private final CharacterRepository characterRepository;
+    private final OwnershipValidator ownershipValidator;
 
     /**
      * 특정 프로필에서 가장 최근에 대화한 캐릭터를 조회합니다.
@@ -75,6 +77,27 @@ public class CharacterService {
     public void deleteCharacter(Long profileId, Long characterId) {
         Character character = findCharacterByIdAndValidateOwnership(profileId, characterId);
         characterRepository.delete(character);
+    }
+
+    @Transactional
+    public CharacterNameUpdateResponse updateCharacterName(
+            Long userId,
+            Long profileId,
+            Long characterId,
+            CharacterNameUpdateRequest request) {
+
+        ownershipValidator.validateProfileOwner(profileId, userId);
+
+        Character character = characterRepository.findByIdWithProfile(characterId)
+                .orElseThrow(() -> new BbaekkomException(ErrorCode.CHARACTER_NOT_FOUND));
+
+        if (!character.getProfile().getId().equals(profileId)) {
+            throw new BbaekkomException(ErrorCode.FORBIDDEN);
+        }
+
+        character.updateCharacterName(request.getCharacterName().trim());
+
+        return CharacterNameUpdateResponse.from(character);
     }
 
     /**

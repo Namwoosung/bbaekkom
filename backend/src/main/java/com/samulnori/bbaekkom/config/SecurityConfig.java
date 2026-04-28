@@ -58,6 +58,7 @@ public class SecurityConfig {
                 // 엔드포인트별 인가(Authorization) 정책
                 // TODO: JWT 구현 완료 후 각 도메인 담당자가 해당 경로의 권한을 세분화해야 합니다.
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/v1/profiles/*/characters/**").authenticated()
                         // 소셜 로그인, 토큰 재발급은 인증 없이 접근 가능
                         .requestMatchers("/api/v1/auth/login").permitAll()
                         .requestMatchers("/api/v1/auth/token/refresh").permitAll()

@@ -24,9 +24,9 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 
     @Query("SELECT r FROM Report r " +
            "WHERE r.profile.id = :profileId " +
-           "AND r.periodEndDate >= :startDate AND r.periodStartDate <= :endDate")
-    List<Report> findByProfileIdAndDateRange(
+           "AND r.createdAt >= :startDate AND r.createdAt < :endDate")
+    List<Report> findByProfileIdAndCreatedAtRange(
             @Param("profileId") Long profileId,
-            @Param("startDate") java.time.LocalDate startDate,
-            @Param("endDate") java.time.LocalDate endDate);
+            @Param("startDate") java.time.LocalDateTime startDate,
+            @Param("endDate") java.time.LocalDateTime endDate);
 }

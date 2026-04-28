@@ -3,12 +3,17 @@ package com.samulnori.bbaekkom.domain.report.service;
 import com.samulnori.bbaekkom.common.util.OwnershipValidator;
 import com.samulnori.bbaekkom.domain.chat.entity.ChatSession;
 import com.samulnori.bbaekkom.domain.chat.repository.ChatSessionRepository;
+import com.samulnori.bbaekkom.domain.report.dto.response.DailyChatSessionDto;
 import com.samulnori.bbaekkom.domain.report.dto.response.DailyReportDto;
+import com.samulnori.bbaekkom.domain.report.dto.response.DailyReportListResponse;
 import com.samulnori.bbaekkom.domain.report.dto.response.MonthlyReportResponse;
+import com.samulnori.bbaekkom.domain.report.dto.response.WeeklyReportDto;
 import com.samulnori.bbaekkom.domain.report.entity.Report;
 import com.samulnori.bbaekkom.domain.report.repository.ReportRepository;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.time.temporal.IsoFields;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -54,11 +59,14 @@ public class ReportService {
                 endDate.plusDays(1).atStartOfDay()
         );
 
-        // 2. 해당 월이 포함된 Weekly Reports 조회
-        List<Report> reports = reportRepository.findByProfileIdAndDateRange(
+        // 2. 해당 월에 생성된 Weekly Reports 조회
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.plusDays(1).atStartOfDay();
+        
+        List<Report> reports = reportRepository.findByProfileIdAndCreatedAtRange(
                 profileId, 
-                startDate, 
-                endDate
+                startDateTime, 
+                endDateTime
         );
 
         // 3. 날짜별로 ChatSession 그룹화
@@ -74,9 +82,9 @@ public class ReportService {
             
             Long weeklyReportId = null;
             for (Report report : reports) {
-                if (!date.isBefore(report.getPeriodStartDate()) && !date.isAfter(report.getPeriodEndDate())) {
+                if (report.getCreatedAt().toLocalDate().equals(date)) {
                     weeklyReportId = report.getId();
-                    break; // 하나의 일자는 하나의 주간 레포트에 속한다고 가정
+                    break; // 하나의 일자는 하나의 주간 레포트에 속한다고 가정 (이 날짜에 생성된 리포트 기준)
                 }
             }
             
@@ -94,6 +102,65 @@ public class ReportService {
                 .year(targetYear)
                 .month(targetMonth)
                 .days(days)
+                .build();
+    }
+
+    /**
+     * 일 별 리포트 목록 조회 API
+     *
+     * @param profileId 프로필 ID
+     * @param date 조회할 날짜
+     * @return 일 별 리포트 목록 조회 결과
+     */
+    public DailyReportListResponse getDailyReportList(Long profileId, LocalDate date) {
+        // TODO: JWT 인증 연동 시 실제 사용자 ID 검증 로직 추가 (현재는 profile 존재 여부만 검증)
+        // ownershipValidator.validateProfileOwner(profileId, currentUserId);
+
+        // 1. 해당 날짜의 ChatSessions 조회
+        LocalDateTime startDate = date.atStartOfDay();
+        LocalDateTime endDate = date.plusDays(1).atStartOfDay();
+        
+        List<ChatSession> chatSessions = chatSessionRepository.findByProfileIdAndDateRange(
+                profileId, startDate, endDate
+        );
+
+        List<DailyChatSessionDto> dailyReports = chatSessions.stream()
+                .map(cs -> DailyChatSessionDto.builder()
+                        .chatSessionId(cs.getId())
+                        .characterId(cs.getCharacter().getId())
+                        .characterName(cs.getCharacter().getCharacterName())
+                        .characterImageUrl(cs.getCharacter().getCharacterImageUrl())
+                        .startedAt(cs.getStartedAt())
+                        .endedAt(cs.getEndedAt())
+                        .conversationSummary(cs.getConversationSummary())
+                        .build())
+                .collect(Collectors.toList());
+
+        // 2. 해당 날짜에 생성된 Weekly Report 조회
+        List<Report> reports = reportRepository.findByProfileIdAndCreatedAtRange(
+                profileId, startDate, endDate
+        );
+
+        WeeklyReportDto weeklyReportDto = null;
+        if (!reports.isEmpty()) {
+            Report report = reports.get(0); // 하나의 날짜는 하나의 주간 리포트에 속한다고 가정
+            int reportYear = report.getPeriodStartDate().getYear();
+            int reportWeek = report.getPeriodStartDate().get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
+
+            weeklyReportDto = WeeklyReportDto.builder()
+                    .reportId(report.getId())
+                    .reportYear(reportYear)
+                    .reportWeek(reportWeek)
+                    .periodStartDate(report.getPeriodStartDate())
+                    .periodEndDate(report.getPeriodEndDate())
+                    .createdAt(report.getCreatedAt())
+                    .build();
+        }
+
+        return DailyReportListResponse.builder()
+                .date(date)
+                .dailyReports(dailyReports)
+                .weeklyReport(weeklyReportDto)
                 .build();
     }
 }

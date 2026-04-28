@@ -1,8 +1,10 @@
 package com.samulnori.bbaekkom.domain.report.controller;
 
 import com.samulnori.bbaekkom.common.dto.ApiResponse;
+import com.samulnori.bbaekkom.domain.report.dto.response.DailyReportListResponse;
 import com.samulnori.bbaekkom.domain.report.dto.response.MonthlyReportResponse;
 import com.samulnori.bbaekkom.domain.report.service.ReportService;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -44,6 +46,30 @@ public class ReportController {
                 .body(ApiResponse.success(
                         HttpStatus.OK.value(),
                         "월 별 리포트 생성 여부 조회 성공",
+                        response));
+    }
+
+    /**
+     * 일 별 리포트 목록 조회 API
+     *
+     * @param profileId 프로필 ID
+     * @param date 조회할 날짜 (YYYY-MM-DD)
+     * @return 일 별 리포트 목록 조회 결과
+     */
+    @GetMapping("/daily")
+    public ResponseEntity<ApiResponse<DailyReportListResponse>> getDailyReportList(
+            @PathVariable("profile_id") Long profileId,
+            @RequestParam(name = "date") LocalDate date) {
+
+        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID 검증 로직 추가 필요
+
+        DailyReportListResponse response = reportService.getDailyReportList(profileId, date);
+
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "일 별 리포트 목록 조회 성공",
                         response));
     }
 }

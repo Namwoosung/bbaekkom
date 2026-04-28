@@ -10,6 +10,7 @@ import Svg, {
 } from 'react-native-svg';
 import { startConversation } from '../api/conversation/startConversation';
 import { useConversationStore } from '../store/useConversationStore';
+import { useImageUploadModalStore } from '../store/useImageUploadModalStore';
 import type { ScreenName } from '../types/navigation';
 
 const RECENT_CHARACTER_ID = 1;
@@ -34,6 +35,7 @@ type PressableButtonProps = {
 
 function HomeScreen({ navigate }: HomeScreenProps) {
   const hasRecentObject = true; // TODO: API 연동 후 최근 대화한 사물/친구 여부로 변경
+  const openImageUploadModal = useImageUploadModalStore((state) => state.open);
   const setChatSessionId = useConversationStore(
     (state) => state.setChatSessionId,
   );
@@ -73,7 +75,7 @@ function HomeScreen({ navigate }: HomeScreenProps) {
           <EmptyFriendCard />
         )}
 
-        <NewFriendCard onPress={() => navigate('Collection')} />
+        <NewFriendCard onPress={openImageUploadModal} />
       </View>
     </View>
   );

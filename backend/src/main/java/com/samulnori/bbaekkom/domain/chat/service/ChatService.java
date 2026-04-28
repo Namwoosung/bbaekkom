@@ -2,6 +2,7 @@ package com.samulnori.bbaekkom.domain.chat.service;
 
 import com.samulnori.bbaekkom.common.exception.BbaekkomException;
 import com.samulnori.bbaekkom.common.exception.ErrorCode;
+import com.samulnori.bbaekkom.common.util.OwnershipValidator;
 import com.samulnori.bbaekkom.common.util.SqidsUtils;
 import com.samulnori.bbaekkom.domain.character.entity.Character;
 import com.samulnori.bbaekkom.domain.character.repository.CharacterRepository;
@@ -9,21 +10,28 @@ import com.samulnori.bbaekkom.domain.chat.client.dto.request.ChatAiMessageReques
 import com.samulnori.bbaekkom.domain.chat.dto.request.ChatCreateRequest;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatCreateResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatEndResponse;
+import com.samulnori.bbaekkom.domain.chat.dto.response.ChatRecentTimerResponse;
 import com.samulnori.bbaekkom.domain.chat.entity.ChatSession;
 import com.samulnori.bbaekkom.domain.chat.repository.ChatSessionRepository;
 import java.io.IOException;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+/**
+ * 채팅(Chat) 도메인 비즈니스 로직 서비스.
+ */
 @Service
 @Slf4j
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ChatService {
+
+    private static final int DEFAULT_REQUESTED_TIMER_MINUTES = 15;
 
     private static final String DEFAULT_AUDIO_FILE_NAME = "audio.wav";
     private static final Set<String> SUPPORTED_AUDIO_CONTENT_TYPES = Set.of(
@@ -49,23 +57,53 @@ public class ChatService {
     private final ChatSseService chatSseService;
     private final ChatAiMessageDispatcher chatAiMessageDispatcher;
     private final SqidsUtils sqidsUtils;
+    private final OwnershipValidator ownershipValidator;
 
+    /**
+     * 대화 세션을 생성합니다.
+     * 존재하지 않는 캐릭터이거나, 요청한 유저 소유가 아닌 캐릭터일 경우 예외를 발생시킵니다.
+     *
+     * @param userId  현재 로그인한 유저의 ID
+     * @param request 대화 세션 생성 요청 DTO (characterId, requestedTimerMinutes)
+     * @return 생성된 대화 세션의 난독화된 ID를 담은 응답 DTO
+     * @throws BbaekkomException 캐릭터가 존재하지 않을 경우 (CHARACTER_NOT_FOUND)
+     * @throws BbaekkomException 요청한 유저의 캐릭터가 아닐 경우 (FORBIDDEN)
+     */
     @Transactional
     public ChatCreateResponse createChatSession(Long userId, ChatCreateRequest request) {
+        // 1. 캐릭터 존재 여부 검증
         Character character = characterRepository.findByIdWithProfile(request.getCharacterId())
                 .orElseThrow(() -> new BbaekkomException(ErrorCode.CHARACTER_NOT_FOUND));
 
+        // 2. 캐릭터 소유권 검증
         Long characterOwnerId = character.getProfile().getUser().getId();
         if (!characterOwnerId.equals(userId)) {
             throw new BbaekkomException(ErrorCode.FORBIDDEN);
         }
 
+        // 3. 대화 세션 엔티티 생성 및 저장
         ChatSession chatSession = ChatSession.create(character, request.getRequestedTimerMinutes());
         ChatSession savedSession = chatSessionRepository.save(chatSession);
+
+        // 4. 저장된 PK를 Sqids로 난독화하여 응답 반환
         String encodedId = sqidsUtils.encode(savedSession.getId());
 
         return ChatCreateResponse.builder()
                 .chatSessionId(encodedId)
+                .build();
+    }
+
+    public ChatRecentTimerResponse getRecentTimer(Long userId, Long profileId) {
+        ownershipValidator.validateProfileOwner(profileId, userId);
+
+        Integer requestedTimerMinutes = chatSessionRepository
+                .findRequestedTimerMinutesByProfileIdOrderByStartedAtDesc(profileId, PageRequest.of(0, 1))
+                .stream()
+                .findFirst()
+                .orElse(DEFAULT_REQUESTED_TIMER_MINUTES);
+
+        return ChatRecentTimerResponse.builder()
+                .requestedTimerMinutes(requestedTimerMinutes)
                 .build();
     }
 

@@ -1,7 +1,7 @@
 import { View, Text, Image, Pressable } from 'react-native';
 import type { ScreenName } from '../types/navigation';
-import KakaoLogo from '../assets/icons/logo/kakao_logo.svg';
-import GoogleLogo from '../assets/icons/logo/google_logo.svg';
+import KakaoLogo from '../assets/icons/auth/kakao.svg';
+import GoogleLogo from '../assets/icons/auth/google.svg';
 import { queryClient } from '../app/queryClient';
 import { getProfile } from '../api/profile/getProfile';
 
@@ -44,7 +44,7 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
         {/* Brand Section */}
         <View className="items-center mb-6 mt-6">
           <Image
-            source={require('../assets/images/logo.png')}
+            source={require('../assets/images/brand/appLogo.png')}
             className="w-56 h-56 mb-4"
             resizeMode="contain"
           />

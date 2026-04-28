@@ -62,4 +62,23 @@ public class User {
                 .build();
     }
 
+    /**
+     * PIN 번호 해시값을 업데이트합니다.
+     *
+     * @param pinHash 암호화된 PIN
+     */
+    public void updatePinHash(String pinHash) {
+        this.pinHash = pinHash;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    /**
+     * 푸시 알림 설정 상태를 업데이트합니다.
+     *
+     * @param isPushEnabled 변경할 알림 설정 여부
+     */
+    public void updatePushEnabled(boolean isPushEnabled) {
+        this.isPushEnabled = isPushEnabled;
+        this.updatedAt = LocalDateTime.now();
+    }
 }

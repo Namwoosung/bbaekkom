@@ -63,4 +63,9 @@ public class Character {
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
+    public void updateCharacterName(String characterName) {
+        this.characterName = characterName;
+        this.updatedAt = LocalDateTime.now();
+    }
 }

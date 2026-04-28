@@ -1,23 +1,27 @@
-import { StatusBar, Alert, Text, useColorScheme, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useEffect, useState } from 'react';
-import { launchImageLibrary } from 'react-native-image-picker';
+import { Alert, StatusBar, Text, useColorScheme, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import {
+  launchCamera,
+  launchImageLibrary,
+  type ImagePickerResponse,
+} from 'react-native-image-picker';
+import { refreshAccessToken } from './src/api/auth/refreshAccessToken';
 import QueryProvider from './src/app/providers/QueryProvider';
 import BottomBar from './src/components/BottomBar';
-import CollectionScreen from './src/screens/CollectionScreen';
-import ConversationScreen from './src/screens/ConversationScreen';
-import HomeScreen from './src/screens/HomeScreen';
-import ImageUploadModal from './src/screens/home/components/ImageUploadModal';
-import ObjectPhotoConfirmScreen from './src/screens/ObjectPhotoConfirmScreen';
-import ProfileScreen from './src/screens/ProfileScreen';
-import ReportScreen from './src/screens/ReportScreen';
-import LoginScreen from './src/screens/LoginScreen';
-import ProfileSelectScreen from './src/screens/ProfileSelectScreen';
-import ProfileOnboardingScreen from './src/screens/ProfileOnboardingScreen';
-import SettingsScreen from './src/screens/SettingsScreen';
-import { refreshAccessToken } from './src/api/auth/refreshAccessToken';
+import ImageUploadModal from './src/components/ImageUploadModal';
 import { initializeGoogleSignIn } from './src/lib/google';
 import { initializeKakao } from './src/lib/kakao';
+import LoginScreen from './src/screens/auth/LoginScreen';
+import CollectionScreen from './src/screens/collection/CollectionScreen';
+import ConversationScreen from './src/screens/conversation/ConversationScreen';
+import HomeScreen from './src/screens/home/HomeScreen';
+import ObjectPhotoConfirmScreen from './src/screens/object-photo/ObjectPhotoConfirmScreen';
+import ProfileOnboardingScreen from './src/screens/profile/ProfileOnboardingScreen';
+import ProfileScreen from './src/screens/profile/ProfileScreen';
+import ProfileSelectScreen from './src/screens/profile/ProfileSelectScreen';
+import ReportScreen from './src/screens/report/ReportScreen';
+import SettingsScreen from './src/screens/settings/SettingsScreen';
 import {
   clearRefreshToken,
   getRefreshToken,
@@ -52,8 +56,17 @@ function AppContent() {
   const [activeScreen, setActiveScreen] = useState<ScreenName>(
     isAuthenticated ? 'ProfileSelect' : 'Login',
   );
-  const setAccessToken = useAuthStore(state => state.setAccessToken);
-  const clearAccessToken = useAuthStore(state => state.clearAccessToken);
+  const setAccessToken = useAuthStore((state) => state.setAccessToken);
+  const clearAccessToken = useAuthStore((state) => state.clearAccessToken);
+  const closeImageUploadModal = useImageUploadModalStore(
+    (state) => state.close,
+  );
+  const isImageUploadModalOpen = useImageUploadModalStore(
+    (state) => state.isOpen,
+  );
+  const setSelectedImage = useObjectPhotoStore(
+    (state) => state.setSelectedImage,
+  );
 
   useEffect(() => {
     const bootstrapAuth = async () => {
@@ -78,15 +91,6 @@ function AppContent() {
 
     bootstrapAuth();
   }, [clearAccessToken, setAccessToken]);
-  const closeImageUploadModal = useImageUploadModalStore(
-    (state) => state.close,
-  );
-  const isImageUploadModalOpen = useImageUploadModalStore(
-    (state) => state.isOpen,
-  );
-  const setSelectedImage = useObjectPhotoStore(
-    (state) => state.setSelectedImage,
-  );
 
   const handleLogin = () => {
     setIsAuthenticated(true);
@@ -101,14 +105,7 @@ function AppContent() {
     activeScreen !== 'ProfileOnboarding' &&
     activeScreen !== 'ObjectPhotoConfirm';
 
-  const handleImageUploadPress = async () => {
-    closeImageUploadModal();
-
-    const result = await launchImageLibrary({
-      mediaType: 'photo',
-      selectionLimit: 1,
-    });
-
+  const handleImagePickerResponse = (result: ImagePickerResponse) => {
     if (result.didCancel) {
       return;
     }
@@ -132,6 +129,28 @@ function AppContent() {
     setActiveScreen('ObjectPhotoConfirm');
   };
 
+  const handleCameraPress = async () => {
+    closeImageUploadModal();
+
+    const result = await launchCamera({
+      mediaType: 'photo',
+      saveToPhotos: false,
+    });
+
+    handleImagePickerResponse(result);
+  };
+
+  const handleImageUploadPress = async () => {
+    closeImageUploadModal();
+
+    const result = await launchImageLibrary({
+      mediaType: 'photo',
+      selectionLimit: 1,
+    });
+
+    handleImagePickerResponse(result);
+  };
+
   if (isBootstrappingAuth) {
     return (
       <SafeAreaView
@@ -139,8 +158,8 @@ function AppContent() {
         edges={['top', 'bottom']}
       >
         <View className="flex-1 items-center justify-center px-6">
-          <Text className="text-center font-bold text-base text-black/60">
-            로그인 상태를 확인하는 중이에요...
+          <Text className="text-center font-bold text-base text-zinc-600">
+            로그인 정보를 확인하고 있어요...
           </Text>
         </View>
       </SafeAreaView>
@@ -165,6 +184,7 @@ function AppContent() {
         )}
         <ImageUploadModal
           visible={isImageUploadModalOpen}
+          onCameraPress={handleCameraPress}
           onClose={closeImageUploadModal}
           onUploadPress={handleImageUploadPress}
         />

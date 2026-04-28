@@ -1,19 +1,19 @@
 import { useState } from 'react';
-import { View, Text, Image, Pressable } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 import {
   GoogleSignin,
   isErrorWithCode,
   statusCodes,
 } from '@react-native-google-signin/google-signin';
 import { login as kakaoLogin } from '@react-native-kakao/user';
-import type { ScreenName } from '../types/navigation';
-import KakaoLogo from '../assets/icons/auth/kakao.svg';
-import GoogleLogo from '../assets/icons/auth/google.svg';
-import { queryClient } from '../app/queryClient';
-import { getProfile } from '../api/profile/getProfile';
-import { socialLogin, type SocialLoginData } from '../api/auth/socialLogin';
-import { saveRefreshToken } from '../services/authTokenStorage';
-import { useAuthStore } from '../store/useAuthStore';
+import { socialLogin, type SocialLoginData } from '../../api/auth/socialLogin';
+import { getProfile } from '../../api/profile/getProfile';
+import { queryClient } from '../../app/queryClient';
+import GoogleLogo from '../../assets/icons/auth/google.svg';
+import KakaoLogo from '../../assets/icons/auth/kakao.svg';
+import { saveRefreshToken } from '../../services/authTokenStorage';
+import { useAuthStore } from '../../store/useAuthStore';
+import type { ScreenName } from '../../types/navigation';
 
 type LoginScreenProps = {
   onLogin: () => void;
@@ -47,7 +47,9 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
   };
 
   const handleKakaoLogin = async () => {
-    if (isKakaoLoading) return;
+    if (isKakaoLoading) {
+      return;
+    }
 
     setKakaoLoginError('');
     setIsKakaoLoading(true);
@@ -84,7 +86,9 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
   };
 
   const handleGoogleLogin = async () => {
-    if (isGoogleLoading) return;
+    if (isGoogleLoading) {
+      return;
+    }
 
     setGoogleLoginError('');
     setIsGoogleLoading(true);
@@ -145,18 +149,18 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
       <View className="flex-1 px-6 pt-12">
         <View className="mb-6 mt-6 items-center">
           <Image
-            source={require('../assets/images/brand/appLogo.png')}
+            source={require('../../assets/images/brand/appLogo.png')}
             className="mb-4 h-56 w-56"
             resizeMode="contain"
           />
           <Text className="text-center font-bold text-lg leading-relaxed text-zinc-700">
-            우리 아이만의 사물 친구를 만나보세요
+            우리 아이만의 특별 친구를 만나보세요
           </Text>
         </View>
 
         <View className="mt-4 flex-1 items-center justify-start px-2">
           <View className="w-full gap-y-3">
-            <FeatureItem icon="✨" text="사물을 따뜻한 친구로 만들어요" />
+            <FeatureItem icon="✨" text="특별한 물건을 친구로 만들어요" />
             <FeatureItem icon="🌱" text="아이와 대화하며 성장을 기록해요" />
             <FeatureItem icon="📒" text="부모님은 리포트로 확인해요" />
           </View>

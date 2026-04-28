@@ -1,13 +1,13 @@
 import { Pressable, Text, View } from 'react-native';
-import { useConversationStore } from '../store/useConversationStore';
-import type { ScreenName } from '../types/navigation';
+import { useConversationStore } from '../../store/useConversationStore';
+import type { ScreenName } from '../../types/navigation';
 
 type ConversationScreenProps = {
   navigate: (screen: ScreenName) => void;
 };
 
 function ConversationScreen({ navigate }: ConversationScreenProps) {
-  const chatSessionId = useConversationStore(state => state.chatSessionId);
+  const chatSessionId = useConversationStore((state) => state.chatSessionId);
 
   return (
     <View className="flex-1 bg-background-base px-6 py-8">

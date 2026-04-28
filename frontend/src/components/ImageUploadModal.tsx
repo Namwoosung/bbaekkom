@@ -2,12 +2,14 @@ import { Modal, Pressable, Text, View } from 'react-native';
 
 type ImageUploadModalProps = {
   visible: boolean;
+  onCameraPress: () => void;
   onClose: () => void;
   onUploadPress: () => void;
 };
 
 function ImageUploadModal({
   visible,
+  onCameraPress,
   onClose,
   onUploadPress,
 }: ImageUploadModalProps) {
@@ -26,7 +28,7 @@ function ImageUploadModal({
       >
         <Pressable className="rounded-3xl bg-background-base px-9 pb-16 pt-16">
           <View className="gap-8">
-            <ModalActionButton label="촬영하기" onPress={() => {}} />
+            <ModalActionButton label="촬영하기" onPress={onCameraPress} />
             <ModalActionButton label="이미지 업로드" onPress={onUploadPress} />
           </View>
         </Pressable>

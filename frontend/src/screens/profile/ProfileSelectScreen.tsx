@@ -1,21 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image, Pressable, ScrollView, Text, View, Modal } from 'react-native';
 import { useState } from 'react';
-import Face1Icon from '../assets/icons/profile/face1.svg';
-import Face2Icon from '../assets/icons/profile/face2.svg';
-import Face3Icon from '../assets/icons/profile/face3.svg';
-import PlusButtonIcon from '../assets/icons/profile/addProfile.svg';
-import profileClient from '../api/profileClient';
-import type { ProfileSummary } from '../types/profile';
-import type { ScreenName } from '../types/navigation';
+import profileClient from '../../api/profileClient';
+import PlusButtonIcon from '../../assets/icons/profile/addProfile.svg';
+import Face1Icon from '../../assets/icons/profile/face1.svg';
+import Face2Icon from '../../assets/icons/profile/face2.svg';
+import Face3Icon from '../../assets/icons/profile/face3.svg';
+import type { ScreenName } from '../../types/navigation';
+import type { ProfileSummary } from '../../types/profile';
 
 type ProfileSelectScreenProps = {
   navigate: (screen: ScreenName) => void;
 };
 
-export default function ProfileSelectScreen({ navigate }: ProfileSelectScreenProps) {
+export default function ProfileSelectScreen({
+  navigate,
+}: ProfileSelectScreenProps) {
   const queryClient = useQueryClient();
-  const [profileToDelete, setProfileToDelete] = useState<ProfileSummary | null>(null);
+  const [profileToDelete, setProfileToDelete] = useState<ProfileSummary | null>(
+    null,
+  );
 
   const { data: profiles = [], isLoading } = useQuery({
     queryKey: ['profiles'],
@@ -44,7 +48,7 @@ export default function ProfileSelectScreen({ navigate }: ProfileSelectScreenPro
   };
 
   return (
-    <View className="relative flex-1 bg-background-base px-6 pt-8 pb-6">
+    <View className="relative flex-1 bg-background-base px-6 pb-6 pt-8">
       <View className="absolute -left-16 -top-16 h-64 w-64 rounded-full bg-[#FFF0E0] opacity-60" />
       <View className="absolute -right-20 top-1/4 h-48 w-48 rounded-full bg-[#E5F4FF] opacity-60" />
       <View className="absolute -left-12 bottom-1/4 h-40 w-40 rounded-full bg-[#F3E8FF] opacity-60" />
@@ -55,7 +59,7 @@ export default function ProfileSelectScreen({ navigate }: ProfileSelectScreenPro
         </Text>
 
         <Image
-          source={require('../assets/images/brand/appLogo.png')}
+          source={require('../../assets/images/brand/appLogo.png')}
           className="mt-3 h-56 w-56"
           resizeMode="contain"
         />
@@ -68,7 +72,9 @@ export default function ProfileSelectScreen({ navigate }: ProfileSelectScreenPro
       >
         {isLoading ? (
           <View className="rounded-3xl bg-white p-6">
-            <Text className="font-bold text-base text-black">프로필을 불러오는 중이에요...</Text>
+            <Text className="font-bold text-base text-black">
+              프로필을 불러오는 중이에요...
+            </Text>
           </View>
         ) : (
           <View className="flex-row flex-wrap justify-between gap-y-3">
@@ -109,7 +115,8 @@ export default function ProfileSelectScreen({ navigate }: ProfileSelectScreenPro
               정말로 지울까요?
             </Text>
             <Text className="mt-3 text-center font-regular text-[15px] leading-6 text-black/60">
-              {profileToDelete?.name}의 프로필을 지우고 나면{'\n'}예전 대화, 캐릭터 친구, 리포트를{'\n'}다시 볼 수 없어요.
+              {profileToDelete?.name}의 프로필을 지우고 나면{'\n'}예전 대화,
+              캐릭터 친구, 리포트를{'\n'}다시 볼 수 없어요.
             </Text>
 
             <View className="mt-8 w-full flex-row gap-3">
@@ -165,7 +172,9 @@ function ProfileCard({
       onPress={onPress}
     >
       <View className="flex-row items-start justify-between">
-        <Text className="mt-1 font-bold text-xs text-black/70">{selectedLabel}</Text>
+        <Text className="mt-1 font-bold text-xs text-black/70">
+          {selectedLabel}
+        </Text>
         <Pressable
           accessibilityRole="button"
           onPress={(e) => {
@@ -199,11 +208,20 @@ const CARD_BG_CLASS: Record<'blue' | 'yellow' | 'pink' | 'green', string> = {
 };
 
 function getCardTone(index: number): 'blue' | 'yellow' | 'pink' | 'green' {
-  const tones: Array<'blue' | 'yellow' | 'pink' | 'green'> = ['blue', 'yellow', 'pink', 'green'];
+  const tones: Array<'blue' | 'yellow' | 'pink' | 'green'> = [
+    'blue',
+    'yellow',
+    'pink',
+    'green',
+  ];
   return tones[index % tones.length];
 }
 
-function FaceIcon({ colorTone }: { colorTone: 'blue' | 'yellow' | 'pink' | 'green' }) {
+function FaceIcon({
+  colorTone,
+}: {
+  colorTone: 'blue' | 'yellow' | 'pink' | 'green';
+}) {
   switch (colorTone) {
     case 'blue':
       return <Face1Icon height={34} width={60} />;

@@ -7,13 +7,13 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-import type { ScreenName } from '../types/navigation';
-import { withdrawAccount } from '../api/profile/withdrawAccount';
-import MyPageMenuItem from './mypage/components/MyPageMenuItem';
-import PinEditModal from './mypage/components/PinEditModal';
-import SettingToggle from './mypage/components/SettingToggle';
-import WithdrawModal from './mypage/components/WithdrawModal';
-import { usePinModalStore } from '../store/usePinModalStore';
+import { withdrawAccount } from '../../api/profile/withdrawAccount';
+import MyPageMenuItem from '../../components/mypage/MyPageMenuItem';
+import PinEditModal from '../../components/mypage/PinEditModal';
+import SettingToggle from '../../components/mypage/SettingToggle';
+import WithdrawModal from '../../components/mypage/WithdrawModal';
+import { usePinModalStore } from '../../store/usePinModalStore';
+import type { ScreenName } from '../../types/navigation';
 
 type SettingsScreenProps = {
   navigate: (screen: ScreenName) => void;

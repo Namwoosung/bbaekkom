@@ -17,12 +17,12 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-import Button from '../../../components/Button';
+import Button from '../Button';
 import {
   getPinModalValidation,
   type PinModalField,
   usePinModalStore,
-} from '../../../store/usePinModalStore';
+} from '../../store/usePinModalStore';
 
 type PinEditModalProps = {
   isSaving: boolean;

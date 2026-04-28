@@ -64,7 +64,7 @@ public class SecurityConfig {
                         // 로그아웃은 유효한 Access Token 필요
                         .requestMatchers("/api/v1/auth/logout").authenticated()
                         // 회원(User) API
-                        .requestMatchers("/api/v1/users/**").permitAll()
+                        .requestMatchers("/api/v1/users/**").authenticated()
                         // 프로필(Profile) API
                         .requestMatchers("/api/v1/profiles/**").permitAll()
                         // 캐릭터(Character) API
@@ -105,5 +105,15 @@ public class SecurityConfig {
         // 서버의 모든 경로에 위 CORS 정책 적용
         source.registerCorsConfiguration("/**", configuration);
         return source;
+    }
+
+    /**
+     * PIN 암호화를 위한 BCryptPasswordEncoder 빈 등록
+     *
+     * @return PasswordEncoder 구현체
+     */
+    @Bean
+    public org.springframework.security.crypto.password.PasswordEncoder passwordEncoder() {
+        return new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder();
     }
 }

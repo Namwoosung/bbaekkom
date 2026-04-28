@@ -5,6 +5,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface ReportRepository extends JpaRepository<Report, Long> {
@@ -20,4 +22,12 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
            "JOIN FETCH r.profile p " +
            "WHERE r.id = :id")
     Optional<Report> findByIdWithProfile(@Param("id") Long id);
+
+    @Query("SELECT r FROM Report r " +
+           "WHERE r.profile.id = :profileId " +
+           "AND r.createdAt >= :startDate AND r.createdAt < :endDate")
+    List<Report> findByProfileIdAndCreatedAtRange(
+            @Param("profileId") Long profileId,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate);
 }

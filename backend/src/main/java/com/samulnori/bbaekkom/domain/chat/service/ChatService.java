@@ -118,11 +118,17 @@ public class ChatService {
 
     public ChatMessageListResponse getChatMessages(
             Long userId,
+            Long profileId,
             String encodedSessionId,
             Long cursor,
             int size) {
 
+        ownershipValidator.validateProfileOwner(profileId, userId);
         ChatSession chatSession = findOwnedChatSession(userId, encodedSessionId);
+        if (!chatSession.getCharacter().getProfile().getId().equals(profileId)) {
+            throw new BbaekkomException(ErrorCode.FORBIDDEN);
+        }
+
         List<ChatMessage> queriedMessages = chatMessageRepository.findMessagesBeforeCursor(
                 chatSession.getId(),
                 cursor,

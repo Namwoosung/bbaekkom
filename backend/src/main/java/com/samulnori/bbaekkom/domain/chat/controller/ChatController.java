@@ -4,18 +4,11 @@ import com.samulnori.bbaekkom.common.dto.ApiResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.request.ChatCreateRequest;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatCreateResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatEndResponse;
-import com.samulnori.bbaekkom.domain.chat.dto.response.ChatMessageListResponse;
 import com.samulnori.bbaekkom.domain.chat.service.ChatService;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,11 +21,7 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/chats")
-@Validated
 public class ChatController {
-
-    private static final int DEFAULT_MESSAGE_PAGE_SIZE = 20;
-    private static final int MAX_MESSAGE_PAGE_SIZE = 50;
 
     private final ChatService chatService;
 
@@ -50,24 +39,6 @@ public class ChatController {
                 .body(ApiResponse.success(
                         HttpStatus.CREATED.value(),
                         "대화세션 생성 성공",
-                        response));
-    }
-
-    @GetMapping("/{chatSessionId}/messages")
-    public ResponseEntity<ApiResponse<ChatMessageListResponse>> getChatMessages(
-            @AuthenticationPrincipal Long currentUserId,
-            @PathVariable("chatSessionId") String chatSessionId,
-            @RequestParam(name = "cursor", required = false) @Positive Long cursor,
-            @RequestParam(name = "size", defaultValue = "" + DEFAULT_MESSAGE_PAGE_SIZE)
-            @Min(1) @Max(MAX_MESSAGE_PAGE_SIZE) int size) {
-
-        ChatMessageListResponse response = chatService.getChatMessages(currentUserId, chatSessionId, cursor, size);
-
-        return ResponseEntity
-                .status(HttpStatus.OK)
-                .body(ApiResponse.success(
-                        HttpStatus.OK.value(),
-                        "대화 메시지 조회 성공",
                         response));
     }
 

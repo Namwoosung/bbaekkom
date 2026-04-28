@@ -45,7 +45,7 @@ public class AuthService {
         User user = userRepository.findByEmail(email)
                 .orElseGet(() -> userRepository.save(User.create(email, provider.toLowerCase())));
 
-        return issueTokens(user.getId(), isNewUser);
+        return issueTokens(user.getId(), isNewUser, user.getPinHash() != null);
     }
 
     /**
@@ -65,11 +65,15 @@ public class AuthService {
         }
 
         String newAccessToken = jwtProvider.generateAccessToken(userId);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BbaekkomException(ErrorCode.USER_NOT_FOUND));
+
         return TokenResponse.builder()
                 .accessToken(newAccessToken)
                 .refreshToken(refreshToken)
                 .tokenType("Bearer")
                 .isNewUser(false)
+                .hasPin(user.getPinHash() != null)
                 .build();
     }
 
@@ -91,7 +95,7 @@ public class AuthService {
     }
 
     /** JWT 토큰 발급 및 Redis 저장. */
-    private TokenResponse issueTokens(Long userId, boolean isNewUser) {
+    private TokenResponse issueTokens(Long userId, boolean isNewUser, boolean hasPin) {
         String accessToken = jwtProvider.generateAccessToken(userId);
         String refreshToken = jwtProvider.generateRefreshToken(userId);
 
@@ -103,6 +107,7 @@ public class AuthService {
                 .refreshToken(refreshToken)
                 .tokenType("Bearer")
                 .isNewUser(isNewUser)
+                .hasPin(hasPin)
                 .build();
     }
 }

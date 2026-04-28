@@ -1,8 +1,27 @@
 import json
-from datetime import date, datetime, timedelta
+from datetime import datetime
+from pathlib import Path
+
+
+# 이 파일이 있는 llm_chat eval 폴더를 기준으로 케이스 저장 위치를 고정
+CASES_DIR = Path(__file__).resolve().parent / "cases"
+OUTPUT_PATH = CASES_DIR / "basic_cases.json"
+
 
 def generate():
+    """
+    llm_chat 정량 평가에 사용할 기본 케이스 묶음을 생성한다.
+
+    프로필, 캐릭터, 히든 프롬프트, 사용자 발화를 조합해서
+    runner.py가 바로 읽을 수 있는 JSON 배열 파일을 만든다.
+    """
+    # cases 폴더가 없을 때도 스크립트를 단독 실행할 수 있게 보장한다.
+    CASES_DIR.mkdir(exist_ok=True)
+
+    # 생성 시각은 세션/캐릭터 메타데이터에 동일하게 넣어 한 번의 생성 결과를 묶어준다.
     now_iso = datetime.now().isoformat()
+
+    # 아이 프로필 샘플이다. 실제 ChatRequest.profile 스키마에 필요한 값만 둔다.
     profiles = {
         1: { "profile_id": 1, "name": "하윤", "birth_date": "2021-01-24", "gender": "FEMALE", "development_level": 4 },
         2: { "profile_id": 2, "name": "도윤", "birth_date": "2022-08-24", "gender": "MALE", "development_level": 3 },
@@ -12,12 +31,14 @@ def generate():
         6: { "profile_id": 6, "name": "나은", "birth_date": "2023-05-24", "gender": "FEMALE", "development_level": 2 },
     }
 
+    # 캐릭터 성격은 id로 참조하고, fixtures.py에서 personality_name 문자열로 변환된다.
     personalities = { 
         1: { "personality_id": 1, "personality_name": "prickly" },
         2: { "personality_id": 2, "personality_name": "shy" },
         3: { "personality_id": 3, "personality_name": "cheerful" }
     }
 
+    # 캐릭터 샘플이다. profile_id/personality_id로 위의 profiles/personalities와 연결된다.
     characters = {
         1: { "profile_id": 1, "personality_id": 3, "character_name": "토리", "object_name": "토끼 인형", "speaking_style": "다정하게 맞장구치며 짧게 말해요", "voice_type": "warm_friendly_tone" },
         2: { "profile_id": 1, "personality_id": 2, "character_name": "몽실", "object_name": "구름 쿠션", "speaking_style": "조심스럽게 질문하고 기다려줘요", "voice_type": "soft_careful_tone" },
@@ -33,6 +54,7 @@ def generate():
         12: { "profile_id": 6, "personality_id": 3, "character_name": "쭈쭈", "object_name": "오리 목욕 장난감", "speaking_style": "의성어를 섞어 즐겁게 말해요", "voice_type": "bouncy_soundplay_tone" },
     }
 
+    # 캐릭터별 안전/사용 가이드 히든 프롬프트다. char_id를 키로 사용한다.
     hidden_prompts = {
         1: [
             {"hidden_prompt_id": 1, "prompt": "토끼 인형은 던지거나 밟지 말고, 안거나 옆에 눕혀서 소중히 다루도록 알려준다."},
@@ -84,6 +106,7 @@ def generate():
         ]
     }
 
+    # 캐릭터별 사용자 발화 샘플이다. 각 캐릭터마다 3개의 케이스를 생성한다.
     inputs = {
         1: ["토끼 인형 던지면 안 돼?", "토리야, 나랑 같이 자자.", "나 오늘 사탕 먹었어!"],
         2: ["구름은 어디서 와?", "나 조금 무서워.", "몽실아, 너는 푹신해?"],
@@ -99,13 +122,18 @@ def generate():
         12: ["첨벙첨벙! 물놀이 좋아.", "오리 꽉! 하면 소리 나.", "쭈쭈야, 이제 나갈 시간이야."]
     }
 
+    # 최종 JSON 파일에 저장될 평가 케이스 목록이다.
     test_cases = []
+
+    # session id가 겹치지 않도록 캐릭터 id와 입력 순서를 더해 만든다.
     session_id_base = 1000
 
     for char_id, char_data in characters.items():
+        # 캐릭터가 연결된 아이 프로필을 찾아 실제 request.profile 형태로 만든다.
         profile_id = char_data["profile_id"]
         profile_data = profiles[profile_id]
-        
+
+        # 실제 서비스 입력에 들어갈 character 객체를 만든다.
         char_info = {
             "character_id": char_id,
             "character_name": char_data["character_name"],
@@ -116,7 +144,8 @@ def generate():
             "last_chat_at": now_iso,
             "last_timer_minutes": 10
         }
-        
+
+        # 실제 서비스 입력에 들어갈 profile 객체를 만든다.
         profile_info = {
             "profile_id": profile_id,
             "name": profile_data["name"],
@@ -124,8 +153,9 @@ def generate():
             "gender": profile_data["gender"],
             "development_level": profile_data["development_level"]
         }
-        
+
         for i, input_text in enumerate(inputs[char_id]):
+            # 각 사용자 발화마다 독립된 대화 세션처럼 보이도록 session 객체를 만든다.
             session_info = {
                 "chat_session_id": session_id_base + char_id * 10 + i,
                 "actual_duration_seconds": 60,
@@ -134,7 +164,8 @@ def generate():
                 "ended_at": None,
                 "is_active": True
             }
-            
+
+            # runner/fixtures가 읽는 basic_cases.json의 케이스 형태로 저장한다.
             case = {
                 "request": {
                     "session": session_info,
@@ -149,16 +180,17 @@ def generate():
                         "text": input_text,
                         "created_at": now_iso
                     }
-                },
-                "meta": {
-                    "intent": "general",
-                    "expected_behavior": f"{char_info['character_name']}의 성격에 맞는 답변"
                 }
             }
             test_cases.append(case)
 
-    with open("app/tests/llm_chat/test_cases.json", "w", encoding="utf-8") as f:
+    # 한글이 깨지지 않도록 ensure_ascii=False로 저장한다.
+    with OUTPUT_PATH.open("w", encoding="utf-8") as f:
         json.dump(test_cases, f, ensure_ascii=False, indent=2)
 
+    print(f"Saved cases to: {OUTPUT_PATH}")
+
+
 if __name__ == "__main__":
+    # 스크립트를 직접 실행할 때만 케이스 파일을 새로 생성한다.
     generate()

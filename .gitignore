@@ -82,6 +82,7 @@ env/
 .pytest_cache/
 .coverage
 htmlcov/
+.deepeval/
 
 # =========================
 # AI Assistants

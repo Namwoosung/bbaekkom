@@ -56,5 +56,34 @@ public class Profile {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    public static Profile create(User user, String name, LocalDate birthDate, Gender gender, Integer developmentLevel) {
+        Profile profile = new Profile();
+        profile.user = user;
+        profile.name = name;
+        profile.birthDate = birthDate;
+        profile.gender = gender;
+        profile.developmentLevel = developmentLevel;
+        LocalDateTime now = LocalDateTime.now();
+        profile.createdAt = now;
+        profile.updatedAt = now;
+        profile.lastSelectedAt = null; // 생성 시에는 선택되지 않은 상태로 둡니다.
+        return profile;
+    }
 
+    public void update(String name, LocalDate birthDate, Gender gender, Integer developmentLevel) {
+        if (name != null)
+            this.name = name;
+        if (birthDate != null)
+            this.birthDate = birthDate;
+        if (gender != null)
+            this.gender = gender;
+        if (developmentLevel != null)
+            this.developmentLevel = developmentLevel;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void select() {
+        this.lastSelectedAt = LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now();
+    }
 }

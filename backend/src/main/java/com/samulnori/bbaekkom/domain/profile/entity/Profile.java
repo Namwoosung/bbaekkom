@@ -41,10 +41,10 @@ public class Profile {
     private LocalDate birthDate;
 
     @Enumerated(EnumType.STRING)
-    @Column(length = 20)
+    @Column(nullable = false, length = 20)
     private Gender gender;
 
-    @Column(name = "development_level", columnDefinition = "tinyint unsigned")
+    @Column(name = "development_level", nullable = false, columnDefinition = "tinyint unsigned")
     private Integer developmentLevel;
 
     @Column(name = "last_selected_at")

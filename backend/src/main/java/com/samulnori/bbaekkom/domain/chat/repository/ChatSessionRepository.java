@@ -26,4 +26,13 @@ public interface ChatSessionRepository extends JpaRepository<ChatSession, Long> 
     List<Integer> findRequestedTimerMinutesByProfileIdOrderByStartedAtDesc(
             @Param("profileId") Long profileId,
             Pageable pageable);
+
+    @Query("SELECT cs FROM ChatSession cs " +
+           "JOIN cs.character c " +
+           "WHERE c.profile.id = :profileId " +
+           "AND cs.startedAt >= :startDate AND cs.startedAt < :endDate")
+    List<ChatSession> findByProfileIdAndDateRange(
+            @Param("profileId") Long profileId,
+            @Param("startDate") java.time.LocalDateTime startDate,
+            @Param("endDate") java.time.LocalDateTime endDate);
 }

@@ -17,4 +17,6 @@ public class TokenResponse {
     private final String tokenType;
     /** 신규 가입자 여부. true: 신규 가입, false: 기존 회원 로그인 */
     private final boolean isNewUser;
+    /** 사용자의 PIN 번호 설정 여부 */
+    private final boolean hasPin;
 }

@@ -65,6 +65,8 @@ public enum ErrorCode {
     // ========================
     /** 존재하지 않는 프로필 */
     PROFILE_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 프로필입니다."),
+    /** 프로필 개수 초과 */
+    PROFILE_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "프로필은 최대 4개까지 생성할 수 있습니다."),
 
     // ========================
     // 캐릭터 (Character)

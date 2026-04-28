@@ -21,6 +21,11 @@ export async function socialLogin(
     '/auth/login',
     request,
   );
+  const json = response.data;
 
-  return response.data.data;
+  if (json.status !== 200 && json.status !== 201) {
+    throw new Error(json.message || 'Failed to sign in');
+  }
+
+  return json.data;
 }

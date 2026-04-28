@@ -1,4 +1,4 @@
-import { api, type ApiResponse } from '../api';
+import { tokenRefreshClient, type ApiResponse } from '../api';
 import type { SocialLoginData } from './socialLogin';
 
 export interface RefreshAccessTokenRequest {
@@ -8,7 +8,7 @@ export interface RefreshAccessTokenRequest {
 export async function refreshAccessToken(
   request: RefreshAccessTokenRequest,
 ): Promise<SocialLoginData> {
-  const response = await api.post<ApiResponse<SocialLoginData>>(
+  const response = await tokenRefreshClient.post<ApiResponse<SocialLoginData>>(
     '/auth/token/refresh',
     request,
   );

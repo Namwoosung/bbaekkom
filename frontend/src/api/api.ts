@@ -36,7 +36,7 @@ export const api = axios.create({
   },
 });
 
-const tokenRefreshClient = axios.create({
+export const tokenRefreshClient = axios.create({
   baseURL: BASE_URL,
   headers: {
     'Content-Type': 'application/json',

@@ -1,7 +1,7 @@
 import { api, type ApiResponse } from '../api';
 
 export interface ProfileInfo {
-  profileId: number;
+  profileId: string;
   name: string;
   birthDate: string; // yyyy-MM-dd
   gender: 'MALE' | 'FEMALE' | null;
@@ -12,7 +12,7 @@ export interface ProfileInfo {
 }
 
 export async function getProfile(
-  profileId: number,
+  profileId: string,
   accessToken?: string,
 ): Promise<ProfileInfo> {
   const response = await api.get<ApiResponse<ProfileInfo>>(

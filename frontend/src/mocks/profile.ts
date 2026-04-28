@@ -1,6 +1,6 @@
 import type { ProfileInfo } from '../api/profile/getProfile';
 
-export const DEFAULT_PROFILE_ID = 1;
+export const DEFAULT_PROFILE_ID = '1';
 
 export const MOCK_PROFILE: ProfileInfo = {
   profileId: DEFAULT_PROFILE_ID,

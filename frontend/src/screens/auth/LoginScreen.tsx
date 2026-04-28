@@ -29,8 +29,8 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
 
   const prefetchData = () => {
     queryClient.prefetchQuery({
-      queryKey: ['profile', 1],
-      queryFn: () => getProfile(1),
+      queryKey: ['profile', '1'],
+      queryFn: () => getProfile('1'),
     });
   };
 

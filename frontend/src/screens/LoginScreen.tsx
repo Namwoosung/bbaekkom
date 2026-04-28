@@ -1,9 +1,18 @@
+import { useState } from 'react';
 import { View, Text, Image, Pressable } from 'react-native';
+import {
+  GoogleSignin,
+  isErrorWithCode,
+  statusCodes,
+} from '@react-native-google-signin/google-signin';
 import type { ScreenName } from '../types/navigation';
 import KakaoLogo from '../assets/icons/auth/kakao.svg';
 import GoogleLogo from '../assets/icons/auth/google.svg';
 import { queryClient } from '../app/queryClient';
 import { getProfile } from '../api/profile/getProfile';
+import { socialLogin } from '../api/auth/socialLogin';
+import { saveRefreshToken } from '../services/authTokenStorage';
+import { useAuthStore } from '../store/useAuthStore';
 
 type LoginScreenProps = {
   onLogin: () => void;
@@ -11,7 +20,10 @@ type LoginScreenProps = {
 };
 
 export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
-  // Prefetch profile data when login is successful
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [googleLoginError, setGoogleLoginError] = useState('');
+  const setAccessToken = useAuthStore(state => state.setAccessToken);
+
   const prefetchData = () => {
     queryClient.prefetchQuery({
       queryKey: ['profile', 1],
@@ -25,81 +37,140 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
     onLogin();
   };
 
-  // TODO: 실제 Google SDK 연동
-  const handleGoogleLogin = () => {
-    prefetchData();
-    onLogin();
+  const handleGoogleLogin = async () => {
+    if (isGoogleLoading) return;
+
+    setGoogleLoginError('');
+    setIsGoogleLoading(true);
+
+    try {
+      await GoogleSignin.hasPlayServices({
+        showPlayServicesUpdateDialog: true,
+      });
+
+      const signInResponse = await GoogleSignin.signIn();
+      if (signInResponse.type === 'cancelled') {
+        return;
+      }
+
+      const googleIdToken = signInResponse.data.idToken;
+      if (!googleIdToken) {
+        throw new Error('Google ID token was not returned.');
+      }
+
+      const loginData = await socialLogin({
+        provider: 'GOOGLE',
+        providerToken: googleIdToken,
+      });
+
+      setAccessToken(loginData.accessToken);
+      await saveRefreshToken(loginData.refreshToken);
+
+      if (loginData.isNewUser) {
+        // TODO: 신규 유저 알림 설정 모달 표시
+      }
+
+      prefetchData();
+      onLogin();
+    } catch (error) {
+      if (isErrorWithCode(error)) {
+        if (error.code === statusCodes.SIGN_IN_CANCELLED) {
+          return;
+        }
+
+        if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+          setGoogleLoginError(
+            'Google Play 서비스를 사용할 수 없어요. 업데이트 후 다시 시도해주세요.',
+          );
+          return;
+        }
+
+        if (error.code === statusCodes.IN_PROGRESS) {
+          return;
+        }
+      }
+
+      setGoogleLoginError(
+        '구글 로그인에 실패했어요. 잠시 후 다시 시도해주세요.',
+      );
+    } finally {
+      setIsGoogleLoading(false);
+    }
   };
 
   return (
-    <View className="flex-1 bg-[#FFFDF8] relative overflow-hidden">
-      {/* Background Decorative Elements */}
-      <View className="absolute -top-16 -left-16 w-64 h-64 rounded-full bg-[#FFF0E0] opacity-60" />
-      <View className="absolute top-1/4 -right-20 w-48 h-48 rounded-full bg-[#E5F4FF] opacity-60" />
-      <View className="absolute bottom-1/4 -left-12 w-40 h-40 rounded-full bg-[#F3E8FF] opacity-60" />
-      
-
+    <View className="relative flex-1 overflow-hidden bg-[#FFFDF8]">
+      <View className="absolute -left-16 -top-16 h-64 w-64 rounded-full bg-[#FFF0E0] opacity-60" />
+      <View className="absolute -right-20 top-1/4 h-48 w-48 rounded-full bg-[#E5F4FF] opacity-60" />
+      <View className="absolute -left-12 bottom-1/4 h-40 w-40 rounded-full bg-[#F3E8FF] opacity-60" />
 
       <View className="flex-1 px-6 pt-12">
-        {/* Brand Section */}
-        <View className="items-center mb-6 mt-6">
+        <View className="mb-6 mt-6 items-center">
           <Image
             source={require('../assets/images/brand/appLogo.png')}
-            className="w-56 h-56 mb-4"
+            className="mb-4 h-56 w-56"
             resizeMode="contain"
           />
-          <Text className="text-[18px] text-zinc-700 font-bold text-center leading-relaxed">
+          <Text className="text-center font-bold text-lg leading-relaxed text-zinc-700">
             우리 아이만의 사물 친구를 만나보세요
           </Text>
         </View>
 
-        {/* Feature Highlights Section */}
-        <View className="flex-1 items-center px-2 justify-start mt-4">
+        <View className="mt-4 flex-1 items-center justify-start px-2">
           <View className="w-full gap-y-3">
-            <FeatureItem icon="🧸" text="사물을 귀여운 친구로 만들어요" />
-            <FeatureItem icon="💬" text="아이와 대화하며 성장을 기록해요" />
-            <FeatureItem icon="📊" text="부모님은 리포트로 확인해요" />
+            <FeatureItem icon="✨" text="사물을 따뜻한 친구로 만들어요" />
+            <FeatureItem icon="🌱" text="아이와 대화하며 성장을 기록해요" />
+            <FeatureItem icon="📒" text="부모님은 리포트로 확인해요" />
           </View>
         </View>
 
-        {/* Login Area */}
-        <View className="w-full px-2 mb-8 gap-3">
-            <Pressable
-              onPress={handleKakaoLogin}
-              style={({ pressed }) => ({
-                opacity: pressed ? 0.8 : 1,
-                transform: [{ scale: pressed ? 0.98 : 1 }],
-              })}
-              className="flex-row items-center justify-center rounded-[20px] bg-[#FEE500] py-[16px] shadow-sm elevation-1"
-            >
-              <View className="absolute left-6">
-                <KakaoLogo width={20} height={20} />
-              </View>
-              <Text className="text-[#000000] text-[15px] font-extrabold opacity-85">
-                카카오로 시작하기
-              </Text>
-            </Pressable>
+        <View className="mb-8 w-full gap-3 px-2">
+          <Pressable
+            onPress={handleKakaoLogin}
+            style={({ pressed }) => ({
+              opacity: pressed ? 0.8 : 1,
+              transform: [{ scale: pressed ? 0.98 : 1 }],
+            })}
+            className="flex-row items-center justify-center rounded-[20px] bg-[#FEE500] py-[16px] shadow-sm elevation-1"
+          >
+            <View className="absolute left-6">
+              <KakaoLogo width={20} height={20} />
+            </View>
+            <Text className="text-[15px] font-extrabold text-black opacity-85">
+              카카오로 시작하기
+            </Text>
+          </Pressable>
 
-            <Pressable
-              onPress={handleGoogleLogin}
-              style={({ pressed }) => ({
-                opacity: pressed ? 0.8 : 1,
-                transform: [{ scale: pressed ? 0.98 : 1 }],
-              })}
-              className="flex-row items-center justify-center rounded-[20px] bg-white py-[16px] border border-zinc-200 shadow-sm elevation-1"
-            >
-              <View className="absolute left-6">
-                <GoogleLogo width={20} height={20} />
-              </View>
-              <Text className="text-black text-[15px] font-extrabold opacity-85">
-                구글로 시작하기
-              </Text>
-            </Pressable>
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isGoogleLoading }}
+            disabled={isGoogleLoading}
+            onPress={handleGoogleLogin}
+            style={({ pressed }) => ({
+              opacity: pressed ? 0.8 : 1,
+              transform: [{ scale: pressed ? 0.98 : 1 }],
+            })}
+            className={`flex-row items-center justify-center rounded-[20px] border border-zinc-200 bg-white py-[16px] shadow-sm elevation-1 ${
+              isGoogleLoading ? 'opacity-70' : 'opacity-100'
+            }`}
+          >
+            <View className="absolute left-6">
+              <GoogleLogo width={20} height={20} />
+            </View>
+            <Text className="text-[15px] font-extrabold text-black opacity-85">
+              {isGoogleLoading ? '구글 로그인 중...' : '구글로 시작하기'}
+            </Text>
+          </Pressable>
 
-        {/* Dev Section */}
+          {googleLoginError ? (
+            <Text className="px-2 text-center text-sm font-bold text-error">
+              {googleLoginError}
+            </Text>
+          ) : null}
+        </View>
+
         {__DEV__ && (
-          <View className="flex-row justify-center pb-6 gap-6">
+          <View className="flex-row justify-center gap-6 pb-6">
             <Pressable onPress={() => navigate('ProfileSelect')}>
               <Text className="text-[11px] text-zinc-400">dev: profile</Text>
             </Pressable>
@@ -119,10 +190,10 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
 function FeatureItem({ icon, text }: { icon: string; text: string }) {
   return (
     <View className="flex-row items-center px-4 py-2">
-      <View className="w-8 h-8 rounded-full bg-white items-center justify-center mr-3 shadow-sm elevation-1">
-        <Text className="text-[14px]">{icon}</Text>
+      <View className="mr-3 h-8 w-8 items-center justify-center rounded-full bg-white shadow-sm elevation-1">
+        <Text className="text-sm">{icon}</Text>
       </View>
-      <Text className="text-[14px] text-zinc-600 font-semibold">{text}</Text>
+      <Text className="text-sm font-semibold text-zinc-600">{text}</Text>
     </View>
   );
 }

@@ -2,11 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Pressable, Text, View } from 'react-native';
 import Svg, {
   Circle,
-  Defs,
-  Ellipse,
-  LinearGradient,
   Path,
-  Stop,
 } from 'react-native-svg';
 import { startConversation } from '../api/conversation/startConversation';
 import { useConversationStore } from '../store/useConversationStore';
@@ -211,89 +207,6 @@ function NewFriendCard({ onPress }: { onPress: () => void }) {
         </View>
       )}
     </Pressable>
-  );
-}
-
-function CupCharacter() {
-  return (
-    <Svg width={286} height={290} viewBox="0 0 286 290" fill="none">
-      <Defs>
-        <LinearGradient id="cupBody" x1="47" y1="33" x2="219" y2="254">
-          <Stop offset="0" stopColor="#98BDE4" stopOpacity="0.9" />
-          <Stop offset="0.52" stopColor="#6FA8DB" stopOpacity="0.72" />
-          <Stop offset="1" stopColor="#447EC1" stopOpacity="0.78" />
-        </LinearGradient>
-        <LinearGradient id="water" x1="58" y1="66" x2="222" y2="157">
-          <Stop offset="0" stopColor="#558AD3" stopOpacity="0.7" />
-          <Stop offset="1" stopColor="#2F65B7" stopOpacity="0.48" />
-        </LinearGradient>
-      </Defs>
-
-      <Path
-        d="M65 210C31 219 21 250 35 265C50 281 84 255 88 221"
-        stroke="#3E78C8"
-        strokeWidth={17}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M221 157C251 140 254 110 266 116C279 124 258 172 232 187"
-        stroke="#3E78C8"
-        strokeWidth={17}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M258 116L270 105M258 116L268 128M258 116L250 104"
-        stroke="#3E78C8"
-        strokeWidth={8}
-        strokeLinecap="round"
-      />
-
-      <Path
-        d="M54 45H228L209 255C207 273 75 273 73 255L54 45Z"
-        fill="url(#cupBody)"
-        stroke="#6B88AA"
-        strokeOpacity="0.55"
-        strokeWidth={3}
-      />
-      <Ellipse cx={141} cy={45} rx={88} ry={16} fill="#A8C4E5" />
-      <Ellipse
-        cx={141}
-        cy={45}
-        rx={88}
-        ry={16}
-        stroke="#58789D"
-        strokeOpacity="0.6"
-        strokeWidth={3}
-      />
-      <Path
-        d="M61 75C87 91 199 90 220 75L211 141C181 155 91 154 70 141L61 75Z"
-        fill="url(#water)"
-      />
-      <Ellipse
-        cx={141}
-        cy={75}
-        rx={78}
-        ry={13}
-        fill="#4D84CA"
-        fillOpacity="0.45"
-      />
-
-      <Circle cx={117} cy={154} r={11} fill="#282A2D" />
-      <Circle cx={159} cy={154} r={11} fill="#282A2D" />
-      <Circle cx={138} cy={171} r={5} fill="#282A2D" />
-      <Path
-        d="M101 180C107 230 169 229 180 181C160 172 124 172 101 180Z"
-        fill="#451B17"
-      />
-      <Path d="M113 181L124 182L119 205Z" fill="white" />
-      <Path d="M163 181L174 181L169 205Z" fill="white" />
-      <Path
-        d="M124 218C136 228 155 228 166 218"
-        stroke="#F8A3B7"
-        strokeWidth={7}
-        strokeLinecap="round"
-      />
-    </Svg>
   );
 }
 

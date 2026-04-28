@@ -1,13 +1,7 @@
-<<<<<<< HEAD
-import { StatusBar, Text, useColorScheme, View } from 'react-native';
+import { StatusBar, Alert, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useEffect, useState } from 'react';
-=======
-import { Alert, StatusBar, useColorScheme, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { useState } from 'react';
 import { launchImageLibrary } from 'react-native-image-picker';
->>>>>>> develop
 import QueryProvider from './src/app/providers/QueryProvider';
 import BottomBar from './src/components/BottomBar';
 import CollectionScreen from './src/screens/CollectionScreen';
@@ -21,19 +15,17 @@ import LoginScreen from './src/screens/LoginScreen';
 import ProfileSelectScreen from './src/screens/ProfileSelectScreen';
 import ProfileOnboardingScreen from './src/screens/ProfileOnboardingScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
-<<<<<<< HEAD
 import { refreshAccessToken } from './src/api/auth/refreshAccessToken';
-import { initializeGoogleSignIn } from './src/lib/googleSignIn';
+import { initializeGoogleSignIn } from './src/lib/google';
+import { initializeKakao } from './src/lib/kakao';
 import {
   clearRefreshToken,
   getRefreshToken,
   saveRefreshToken,
 } from './src/services/authTokenStorage';
 import { useAuthStore } from './src/store/useAuthStore';
-=======
 import { useImageUploadModalStore } from './src/store/useImageUploadModalStore';
 import { useObjectPhotoStore } from './src/store/useObjectPhotoStore';
->>>>>>> develop
 import type { ScreenName } from './src/types/navigation';
 
 function App() {
@@ -41,6 +33,7 @@ function App() {
 
   useEffect(() => {
     initializeGoogleSignIn();
+    initializeKakao();
   }, []);
 
   return (
@@ -59,7 +52,6 @@ function AppContent() {
   const [activeScreen, setActiveScreen] = useState<ScreenName>(
     isAuthenticated ? 'ProfileSelect' : 'Login',
   );
-<<<<<<< HEAD
   const setAccessToken = useAuthStore(state => state.setAccessToken);
   const clearAccessToken = useAuthStore(state => state.clearAccessToken);
 
@@ -86,7 +78,6 @@ function AppContent() {
 
     bootstrapAuth();
   }, [clearAccessToken, setAccessToken]);
-=======
   const closeImageUploadModal = useImageUploadModalStore(
     (state) => state.close,
   );
@@ -96,7 +87,6 @@ function AppContent() {
   const setSelectedImage = useObjectPhotoStore(
     (state) => state.setSelectedImage,
   );
->>>>>>> develop
 
   const handleLogin = () => {
     setIsAuthenticated(true);

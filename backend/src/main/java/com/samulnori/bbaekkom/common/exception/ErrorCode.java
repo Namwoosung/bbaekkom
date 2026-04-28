@@ -55,6 +55,8 @@ public enum ErrorCode {
     // ========================
     /** 존재하지 않는 회원 */
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 회원입니다."),
+    /** 잘못된 PIN 번호 */
+    INVALID_PIN(HttpStatus.UNAUTHORIZED, "잘못된 PIN 번호입니다."),
 
     // ========================
     // 프로필 (Profile)

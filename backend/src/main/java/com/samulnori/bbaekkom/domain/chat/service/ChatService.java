@@ -13,6 +13,7 @@ import com.samulnori.bbaekkom.domain.chat.dto.response.ChatEndResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatMessageListResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatMessageResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatRecentTimerResponse;
+import com.samulnori.bbaekkom.domain.chat.dto.response.ChatReportDetailResponse;
 import com.samulnori.bbaekkom.domain.chat.entity.ChatMessage;
 import com.samulnori.bbaekkom.domain.chat.entity.ChatSession;
 import com.samulnori.bbaekkom.domain.chat.repository.ChatMessageRepository;
@@ -150,6 +151,23 @@ public class ChatService {
                 .hasNext(hasNext)
                 .nextCursor(nextCursor)
                 .build();
+    }
+
+    public ChatReportDetailResponse getChatReportDetail(
+            Long userId,
+            Long profileId,
+            String encodedSessionId) {
+
+        ownershipValidator.validateProfileOwner(profileId, userId);
+        ChatSession chatSession = findOwnedChatSession(userId, encodedSessionId);
+        if (!chatSession.getCharacter().getProfile().getId().equals(profileId)) {
+            throw new BbaekkomException(ErrorCode.FORBIDDEN);
+        }
+        if (chatSession.getIsActive()) {
+            throw new BbaekkomException(ErrorCode.CHAT_SESSION_REPORT_NOT_READY);
+        }
+
+        return ChatReportDetailResponse.from(profileId, encodedSessionId, chatSession);
     }
 
     public void receiveVoiceMessage(

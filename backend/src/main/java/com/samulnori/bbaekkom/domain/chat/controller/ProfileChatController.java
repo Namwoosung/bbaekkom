@@ -3,6 +3,7 @@ package com.samulnori.bbaekkom.domain.chat.controller;
 import com.samulnori.bbaekkom.common.dto.ApiResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatMessageListResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatRecentTimerResponse;
+import com.samulnori.bbaekkom.domain.chat.dto.response.ChatReportDetailResponse;
 import com.samulnori.bbaekkom.domain.chat.service.ChatService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -67,6 +68,25 @@ public class ProfileChatController {
                 .body(ApiResponse.success(
                         HttpStatus.OK.value(),
                         "대화 메시지 조회 성공",
+                        response));
+    }
+
+    @GetMapping("/{chat_session_id}/report")
+    public ResponseEntity<ApiResponse<ChatReportDetailResponse>> getChatReportDetail(
+            @AuthenticationPrincipal Long currentUserId,
+            @PathVariable("profile_id") @Positive Long profileId,
+            @PathVariable("chat_session_id") String chatSessionId) {
+
+        ChatReportDetailResponse response = chatService.getChatReportDetail(
+                currentUserId,
+                profileId,
+                chatSessionId);
+
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "대화 리포트 상세 조회 성공",
                         response));
     }
 }

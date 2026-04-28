@@ -216,7 +216,7 @@ function MascotSpeechBubble({ step, name }: { step: number; name: string }) {
   return (
     <View className="mt-2 flex-row items-end gap-3">
       <Image
-        source={require('../assets/images/brand/app-logo.png')}
+        source={require('../assets/images/brand/appLogo.png')}
         className="h-28 w-28"
         resizeMode="contain"
       />

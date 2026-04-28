@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image, Pressable, ScrollView, Text, View, Modal } from 'react-native';
 import { useState } from 'react';
-import Face1Icon from '../assets/icons/profile/face-1.svg';
-import Face2Icon from '../assets/icons/profile/face-2.svg';
-import Face3Icon from '../assets/icons/profile/face-3.svg';
-import PlusButtonIcon from '../assets/icons/profile/add-profile.svg';
+import Face1Icon from '../assets/icons/profile/face1.svg';
+import Face2Icon from '../assets/icons/profile/face2.svg';
+import Face3Icon from '../assets/icons/profile/face3.svg';
+import PlusButtonIcon from '../assets/icons/profile/addProfile.svg';
 import profileClient from '../api/profileClient';
 import type { ProfileSummary } from '../types/profile';
 import type { ScreenName } from '../types/navigation';
@@ -55,7 +55,7 @@ export default function ProfileSelectScreen({ navigate }: ProfileSelectScreenPro
         </Text>
 
         <Image
-          source={require('../assets/images/brand/app-logo.png')}
+          source={require('../assets/images/brand/appLogo.png')}
           className="mt-3 h-56 w-56"
           resizeMode="contain"
         />

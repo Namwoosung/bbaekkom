@@ -44,7 +44,7 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
         {/* Brand Section */}
         <View className="items-center mb-6 mt-6">
           <Image
-            source={require('../assets/images/brand/app-logo.png')}
+            source={require('../assets/images/brand/appLogo.png')}
             className="w-56 h-56 mb-4"
             resizeMode="contain"
           />

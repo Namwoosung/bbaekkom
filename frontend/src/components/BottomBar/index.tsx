@@ -1,11 +1,11 @@
 import { Pressable, View } from 'react-native';
-import CollectionActiveIcon from '../../assets/icons/navigation/collection-active.svg';
+import CollectionActiveIcon from '../../assets/icons/navigation/collectionActive.svg';
 import CollectionIcon from '../../assets/icons/navigation/collection.svg';
-import HomeActiveIcon from '../../assets/icons/navigation/home-active.svg';
+import HomeActiveIcon from '../../assets/icons/navigation/homeActive.svg';
 import HomeIcon from '../../assets/icons/navigation/home.svg';
-import ProfileActiveIcon from '../../assets/icons/navigation/profile-active.svg';
+import ProfileActiveIcon from '../../assets/icons/navigation/profileActive.svg';
 import ProfileIcon from '../../assets/icons/navigation/profile.svg';
-import ReportActiveIcon from '../../assets/icons/navigation/report-active.svg';
+import ReportActiveIcon from '../../assets/icons/navigation/reportActive.svg';
 import ReportIcon from '../../assets/icons/navigation/report.svg';
 import type { ScreenName, TabItem } from '../../types/navigation';
 

@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 @RestController
 @RequiredArgsConstructor
@@ -32,11 +33,10 @@ public class CharacterController {
      */
     @GetMapping("/recent")
     public ResponseEntity<ApiResponse<CharacterDetailResponse>> getRecentCharacter(
+            @AuthenticationPrincipal Long currentUserId,
             @PathVariable("profile_id") Long profileId) {
 
-        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID 검증 로직 추가 필요
-
-        CharacterDetailResponse response = characterService.getRecentCharacter(profileId);
+        CharacterDetailResponse response = characterService.getRecentCharacter(currentUserId, profileId);
 
         return ResponseEntity
                 .status(HttpStatus.OK)
@@ -56,16 +56,15 @@ public class CharacterController {
      */
     @GetMapping("")
     public ResponseEntity<ApiResponse<PageResponse<CharacterSummaryResponse>>> getCharacterList(
+            @AuthenticationPrincipal Long currentUserId,
             @PathVariable("profile_id") Long profileId,
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
             @RequestParam(name = "size", defaultValue = "30") @Min(1) int size) {
 
-        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID 검증 로직 추가 필요
-
         // 정렬 기준 고정: last_chat_at 내림차순
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "lastChatAt"));
 
-        PageResponse<CharacterSummaryResponse> response = characterService.getCharacterList(profileId, pageable);
+        PageResponse<CharacterSummaryResponse> response = characterService.getCharacterList(currentUserId, profileId, pageable);
 
         return ResponseEntity
                 .status(HttpStatus.OK)
@@ -84,12 +83,11 @@ public class CharacterController {
      */
     @GetMapping("/{character_id}")
     public ResponseEntity<ApiResponse<CharacterDetailResponse>> getCharacterDetail(
+            @AuthenticationPrincipal Long currentUserId,
             @PathVariable("profile_id") Long profileId,
             @PathVariable("character_id") Long characterId) {
 
-        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID 검증 로직 추가 필요
-
-        CharacterDetailResponse response = characterService.getCharacterDetail(profileId, characterId);
+        CharacterDetailResponse response = characterService.getCharacterDetail(currentUserId, profileId, characterId);
 
         return ResponseEntity
                 .status(HttpStatus.OK)
@@ -108,12 +106,11 @@ public class CharacterController {
      */
     @DeleteMapping("/{character_id}")
     public ResponseEntity<ApiResponse<Void>> deleteCharacter(
+            @AuthenticationPrincipal Long currentUserId,
             @PathVariable("profile_id") Long profileId,
             @PathVariable("character_id") Long characterId) {
 
-        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID 검증 로직 추가 필요
-
-        characterService.deleteCharacter(profileId, characterId);
+        characterService.deleteCharacter(currentUserId, profileId, characterId);
 
         return ResponseEntity
                 .status(HttpStatus.OK)

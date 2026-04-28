@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -33,6 +34,6 @@ public interface ChatSessionRepository extends JpaRepository<ChatSession, Long> 
            "AND cs.startedAt >= :startDate AND cs.startedAt < :endDate")
     List<ChatSession> findByProfileIdAndDateRange(
             @Param("profileId") Long profileId,
-            @Param("startDate") java.time.LocalDateTime startDate,
-            @Param("endDate") java.time.LocalDateTime endDate);
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate);
 }

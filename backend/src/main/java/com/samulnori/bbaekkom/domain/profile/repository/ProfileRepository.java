@@ -1,6 +1,7 @@
 package com.samulnori.bbaekkom.domain.profile.repository;
 
 import com.samulnori.bbaekkom.domain.profile.entity.Profile;
+import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -18,4 +19,14 @@ public interface ProfileRepository extends JpaRepository<Profile, Long> {
      */
     @Query("SELECT p FROM Profile p JOIN FETCH p.user u WHERE p.id = :id")
     Optional<Profile> findByIdWithUser(@Param("id") Long id);
+
+    /**
+     * 특정 유저가 보유한 모든 프로필을 조회합니다.
+     */
+    List<Profile> findAllByUserId(Long userId);
+
+    /**
+     * 특정 유저가 생성한 프로필의 총 개수를 반환합니다.
+     */
+    long countByUserId(Long userId);
 }

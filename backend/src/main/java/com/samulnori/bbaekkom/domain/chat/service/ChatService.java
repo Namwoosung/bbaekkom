@@ -16,6 +16,7 @@ import com.samulnori.bbaekkom.domain.chat.dto.response.ChatRecentTimerResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatReportDetailResponse;
 import com.samulnori.bbaekkom.domain.chat.entity.ChatMessage;
 import com.samulnori.bbaekkom.domain.chat.entity.ChatSession;
+import com.samulnori.bbaekkom.domain.chat.event.ChatSessionEndedEvent;
 import com.samulnori.bbaekkom.domain.chat.repository.ChatMessageRepository;
 import com.samulnori.bbaekkom.domain.chat.repository.ChatSessionRepository;
 import java.io.IOException;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,6 +70,7 @@ public class ChatService {
     private final ChatAiMessageDispatcher chatAiMessageDispatcher;
     private final SqidsUtils sqidsUtils;
     private final OwnershipValidator ownershipValidator;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * 대화 세션을 생성합니다.
@@ -205,6 +208,7 @@ public class ChatService {
 
         chatSession.end();
         chatSseService.completeSession(chatSession.getId());
+        eventPublisher.publishEvent(new ChatSessionEndedEvent(chatSession.getId()));
 
         return ChatEndResponse.builder()
                 .chatSessionId(encodedSessionId)

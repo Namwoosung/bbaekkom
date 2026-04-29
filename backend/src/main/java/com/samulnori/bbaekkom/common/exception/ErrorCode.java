@@ -103,6 +103,8 @@ public enum ErrorCode {
     AI_SERVER_RESPONSE_ERROR(HttpStatus.BAD_GATEWAY, "AI 서버 응답 처리 중 오류가 발생했습니다."),
     /** AI 채팅 메시지 처리 실패 */
     AI_CHAT_MESSAGE_PROCESSING_FAILED(HttpStatus.BAD_GATEWAY, "AI 채팅 메시지 처리 중 오류가 발생했습니다."),
+    /** AI 대화 요약 처리 실패 */
+    AI_CHAT_SUMMARY_PROCESSING_FAILED(HttpStatus.BAD_GATEWAY, "AI 대화 요약 처리 중 오류가 발생했습니다."),
     /** SSE 연결 실패 */
     SSE_CONNECTION_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "SSE 연결에 실패했습니다."),
     /** SSE 데이터 전송 실패 */

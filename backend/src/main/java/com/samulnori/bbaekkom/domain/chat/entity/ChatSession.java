@@ -81,4 +81,8 @@ public class ChatSession {
         this.endedAt = now;
         this.actualDurationSeconds = (int) Math.max(0, Duration.between(startedAt, now).getSeconds());
     }
+
+    public void updateConversationSummary(String conversationSummary) {
+        this.conversationSummary = conversationSummary;
+    }
 }

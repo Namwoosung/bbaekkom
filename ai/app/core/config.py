@@ -1,4 +1,5 @@
 from pathlib import Path
+
 from pydantic_settings import BaseSettings
 
 
@@ -11,6 +12,7 @@ class Settings(BaseSettings):
     gms_key: str = ""
     gms_base_url: str = "https://gms.ssafy.io/gmsapi/api.openai.com/v1"
     gms_model: str = "gpt-5-mini"
+    gms_gemini_base_url: str = "https://gms.ssafy.io/gmsapi/generativelanguage.googleapis.com/v1beta/models"
     qwen3_asr_model: str = "Qwen/Qwen3-ASR-1.7B"
     qwen3_asr_require_cuda: bool = False
     qwen3_asr_language: str = "Korean"

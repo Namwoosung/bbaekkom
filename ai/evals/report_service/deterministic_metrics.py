@@ -1,35 +1,26 @@
-from typing import Any, Dict, List
+import sys
+from pathlib import Path
+from typing import Any, Dict
+
+from pydantic import ValidationError
+
+AI_ROOT = Path(__file__).resolve().parents[2]
+if str(AI_ROOT) not in sys.path:
+    sys.path.insert(0, str(AI_ROOT))
+
+from app.domains.report_service.schemas import ReportResponse
 
 
 def check_required_fields(response: Dict[str, Any]) -> Dict[str, Any]:
     """
     report_service API 응답에 필수 필드가 모두 있는지 확인한다.
     """
-    errors: List[str] = []
-
-    parenting = response.get("parenting_recommendation", {})
-    metrics = response.get("metrics", {})
-
-    required_paths = [
-        ("profile_id", response),
-        ("parenting_recommendation", response),
-        ("metrics", response),
-        ("parenting_guides", parenting),
-        ("parenting_recommendation_summary", parenting),
-        ("latency_ms", metrics),
-        ("prompt_tokens", metrics),
-        ("completion_tokens", metrics),
-        ("model", metrics),
-    ]
-
-    for field_name, parent in required_paths:
-        if field_name not in parent:
-            errors.append(field_name)
-
-    return {
-        "passed": len(errors) == 0,
-        "errors": errors,
-    }
+    try:
+        ReportResponse.model_validate(response)
+        return {"passed": True, "errors": []}
+    except ValidationError as e:
+        errors = [".".join(str(loc) for loc in err["loc"]) for err in e.errors()]
+        return {"passed": False, "errors": errors}
 
 
 def check_guide_content_length(response: Dict[str, Any]) -> Dict[str, Any]:

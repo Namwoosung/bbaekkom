@@ -1,0 +1,28 @@
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+  # JPA & Hibernate 운영 환경 설정
+  jpa:
+    hibernate:
+      # validate를 통해 DB 스키마와 엔티티가 일치하는지만 검증
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+        highlight_sql: false
+
+  # Flyway 설정
+  flyway:
+    locations: classpath:db/migration
+
+# 로깅 레벨
+logging:
+  level:
+    root: INFO
+    org.springframework.web: INFO
+    org.hibernate.SQL: ERROR
+    org.hibernate.type.descriptor.sql.BasicBinder: ERROR
+    com.samulnori.bbaekkom: INFO

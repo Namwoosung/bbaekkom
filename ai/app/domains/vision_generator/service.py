@@ -37,6 +37,7 @@ GEMINI_PROVIDER = "gemini"
 GEMINI_IMAGE_MODEL = "gemini-2.5-flash-image"
 GPT_IMAGE_PROVIDER = "gpt-image-1-mini"
 GPT_IMAGE_SIZE = "1024x1024"
+DEFAULT_IMAGE_PROVIDER = GPT_IMAGE_PROVIDER
 
 
 @dataclass(frozen=True)
@@ -55,23 +56,12 @@ class UploadedImage:
 
 async def generate_character(
     file: UploadFile | None,
-    prompt: str | None = None,
-    provider: str = GPT_IMAGE_PROVIDER,
 ) -> CharacterGenerationResponse:
-    resolved_provider = _normalize_provider(provider)
     uploaded_image = await _read_required_upload_image(file)
-
-    if resolved_provider == GEMINI_PROVIDER:
-        generated_image, final_prompt = await generate_character_image(
-            image_bytes=uploaded_image.content,
-            mime_type=uploaded_image.mime_type,
-            prompt=prompt,
-        )
-    else:
-        generated_image, final_prompt = await generate_gpt_character_image(
-            image=uploaded_image,
-            prompt=prompt,
-        )
+    generated_image, final_prompt = await _generate_image_by_provider(
+        provider=DEFAULT_IMAGE_PROVIDER,
+        image=uploaded_image,
+    )
 
     return CharacterGenerationResponse(
         status=200,
@@ -85,35 +75,28 @@ async def generate_character(
 
 async def generate_gpt_character_image(
     image: UploadedImage,
-    prompt: str | None = None,
 ) -> tuple[GeneratedCharacterImage, str]:
     if not settings.gms_key:
         raise ValidationException(message="GMS_KEY가 설정되어 있지 않습니다.")
 
-    final_prompt = _build_gpt_image_prompt(prompt)
+    final_prompt = _build_prompt()
     response_json = await asyncio.to_thread(
         _post_to_gpt_image_edit,
         image,
         final_prompt,
     )
     image = _extract_gpt_generated_image(response_json)
-    saved_image = _save_generated_image(image)
-    image.saved = True
-    image.file_path = saved_image.file_path
-    image.file_name = saved_image.file_name
-    image.file_size_bytes = saved_image.file_size_bytes
-    return image, final_prompt
+    return _attach_saved_image_metadata(image), final_prompt
 
 
 async def generate_character_image(
     image_bytes: bytes,
     mime_type: str,
-    prompt: str | None = None,
 ) -> tuple[GeneratedCharacterImage, str]:
     if not settings.gms_key:
         raise ValidationException(message="GMS_KEY가 설정되어 있지 않습니다.")
 
-    final_prompt = _build_prompt(prompt)
+    final_prompt = _build_prompt()
     payload = _build_gemini_payload(
         image_bytes=image_bytes,
         mime_type=mime_type,
@@ -122,39 +105,44 @@ async def generate_character_image(
 
     response_json = await asyncio.to_thread(_post_to_gms, payload)
     image = _extract_generated_image(response_json)
-    saved_image = _save_generated_image(image)
-    image.saved = True
-    image.file_path = saved_image.file_path
-    image.file_name = saved_image.file_name
-    image.file_size_bytes = saved_image.file_size_bytes
-    return image, final_prompt
+    return _attach_saved_image_metadata(image), final_prompt
 
 
-def _build_prompt(prompt: str | None) -> str:
-    if not prompt or not prompt.strip():
-        return DEFAULT_CHARACTER_PROMPT
+async def _generate_image_by_provider(
+    provider: str,
+    image: UploadedImage,
+) -> tuple[GeneratedCharacterImage, str]:
+    if provider == GPT_IMAGE_PROVIDER:
+        return await generate_gpt_character_image(image=image)
 
-    return f"{DEFAULT_CHARACTER_PROMPT}\n\nAdditional user request: {prompt.strip()}"
-
-
-def _build_gpt_image_prompt(prompt: str | None) -> str:
-    return _build_prompt(prompt)
-
-
-def _normalize_provider(provider: str) -> str:
-    normalized = provider.strip().lower()
-    if normalized in {GEMINI_PROVIDER, "gemini-2.5-flash-image"}:
-        return GEMINI_PROVIDER
-    if normalized in {GPT_IMAGE_PROVIDER, "gpt_image_1_mini", "gpt-image-mini"}:
-        return GPT_IMAGE_PROVIDER
+    if provider == GEMINI_PROVIDER:
+        return await generate_character_image(
+            image_bytes=image.content,
+            mime_type=image.mime_type,
+        )
 
     raise ValidationException(
         message="지원하지 않는 이미지 생성 provider입니다.",
         data={
             "provider": provider,
-            "supported_providers": [GEMINI_PROVIDER, GPT_IMAGE_PROVIDER],
+            "supported_providers": [GPT_IMAGE_PROVIDER, GEMINI_PROVIDER],
         },
     )
+
+
+def _build_prompt() -> str:
+    return DEFAULT_CHARACTER_PROMPT
+
+
+def _attach_saved_image_metadata(
+    image: GeneratedCharacterImage,
+) -> GeneratedCharacterImage:
+    saved_image = _save_generated_image(image)
+    image.saved = True
+    image.file_path = saved_image.file_path
+    image.file_name = saved_image.file_name
+    image.file_size_bytes = saved_image.file_size_bytes
+    return image
 
 
 async def _read_required_upload_image(file: UploadFile | None) -> UploadedImage:

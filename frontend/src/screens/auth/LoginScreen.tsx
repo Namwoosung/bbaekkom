@@ -65,6 +65,12 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
       return;
     }
 
+    if (!loginData.hasPin) {
+      setPinErrorMessage('');
+      setNewUserStep('pin');
+      return;
+    }
+
     finishLogin();
   };
 

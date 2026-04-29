@@ -1,8 +1,10 @@
-import { Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type {
   EmotionScore,
   ParentingGuide,
+  ParentingGuideStep,
   WeeklyReportDetail,
 } from '../../types/report';
 import WordCloud from './WordCloud';
@@ -19,7 +21,14 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
   const parentingSummary = getSummaryText(
     report.parentingRecommendation.parentingRecommendationSummary,
   );
-  const parentingGuides = getParentingGuides(report);
+  const parentingGuides = Array.isArray(
+    report.parentingRecommendation.parentingGuides,
+  )
+    ? report.parentingRecommendation.parentingGuides
+    : [];
+  const emotionScores = Array.isArray(report.emotionState.emotionScores)
+    ? report.emotionState.emotionScores
+    : [];
 
   return (
     <View className="gap-5">
@@ -67,7 +76,9 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
           자주 사용하는 단어
         </Text>
         <View className="mt-4 min-h-48">
-          <WordCloud words={report.keywords.topWords} />
+          <WordCloud
+            words={Array.isArray(report.keywords.topWords) ? report.keywords.topWords : []}
+          />
         </View>
         <Text className="mt-2 text-center font-bold text-sm text-black/50">
           이번 주 총 {report.keywords.totalWordSpoken}개의 단어를 사용했어요
@@ -80,9 +91,9 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
           모든 발화를 분석한 감정 점수예요
         </Text>
         <View className="mt-4 flex-row items-center">
-          <EmotionDonut scores={report.emotionState.emotionScores} />
+          <EmotionDonut scores={emotionScores} />
           <View className="ml-5 flex-1 gap-3">
-            {report.emotionState.emotionScores.map((emotion, index) => (
+            {emotionScores.map((emotion, index) => (
               <View key={emotion.emotionName}>
                 <View className="mb-1 flex-row items-center justify-between">
                   <View className="flex-row items-center">
@@ -127,23 +138,33 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
       </View>
 
       <View className="rounded-3xl bg-white px-5 py-5 shadow-sm">
-        <Text className="font-extrabold text-lg text-black">육아 가이드</Text>
-        <Text className="mt-3 font-bold text-base leading-6 text-black">
-          {parentingSummary}
-        </Text>
-        <View className="mt-4 gap-3">
-          {parentingGuides.map((guide, index) => (
-            <View
-              key={`${guide.category}-${guide.content}-${index}`}
-              className="rounded-2xl bg-background-base p-4"
-            >
-              <Text className="font-extrabold text-sm text-secondary">
-                {getGuideLabel(guide.category)}
-              </Text>
-              <Text className="mt-2 font-regular text-base leading-6 text-black/70">
-                {guide.content}
+        <View className="mb-4">
+          <Text className="font-extrabold text-lg text-black">육아 가이드</Text>
+          <Text className="mt-1 font-bold text-sm text-black/50">
+            우리 아이를 위한 맞춤 가이드예요
+          </Text>
+        </View>
+
+        {parentingSummary ? (
+          <View className="mb-6 rounded-2xl bg-background-base px-4 py-4">
+            <View className="mb-2 flex-row items-center gap-1.5">
+              <View className="h-1.5 w-1.5 rounded-full bg-primary" />
+              <Text className="font-extrabold text-xs text-black/40">
+                가이드 요약
               </Text>
             </View>
+            <Text className="font-regular text-base leading-6 text-black/70">
+              {parentingSummary}
+            </Text>
+          </View>
+        ) : null}
+
+        <View className="gap-4">
+          {parentingGuides.map((guide, index) => (
+            <ParentingGuideCard
+              key={`${guide.category}-${index}`}
+              guide={guide}
+            />
           ))}
         </View>
       </View>
@@ -151,7 +172,95 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
   );
 }
 
+function ParentingGuideCard({ guide }: { guide: ParentingGuide }) {
+  const content = normalizeGuideContent(guide.content);
+  const [expandedStep, setExpandedStep] = useState<number | null>(null);
+
+  const isEducation = guide.category === 'EDUCATION';
+  const badgeBg = isEducation ? 'bg-button-pink' : 'bg-button-blue';
+
+  const toggleStep = (stepNumber: number) => {
+    setExpandedStep((prev) => (prev === stepNumber ? null : stepNumber));
+  };
+
+  return (
+    <View className="rounded-3xl bg-background-base p-5">
+      <View className="mb-5 flex-row items-center gap-2">
+        <View className={`h-5 w-1.5 rounded-full ${badgeBg}`} />
+        <Text className="font-extrabold text-[17px] text-black">
+          {getGuideLabel(guide.category)} 솔루션
+        </Text>
+      </View>
+
+      {content.observation ? (
+        <View className="mb-5 rounded-2xl bg-white px-4 py-3.5 shadow-sm">
+          <View className="mb-2 flex-row items-center">
+            <View className="mr-1.5 h-1.5 w-1.5 rounded-full bg-primary" />
+            <Text className="font-extrabold text-xs text-black/40">
+              관찰된 모습
+            </Text>
+          </View>
+          <Text className="font-bold text-sm leading-6 text-black/80">
+            {content.observation}
+          </Text>
+        </View>
+      ) : null}
+
+      {content.guides.length > 0 ? (
+        <View className="gap-3 px-1">
+          {content.guides.map((step) => {
+            const isExpanded = expandedStep === step.step;
+            return (
+              <View
+                key={`${guide.category}-${step.step}-${step.title}`}
+                className="overflow-hidden rounded-2xl bg-white shadow-sm"
+              >
+                <Pressable
+                  onPress={() => toggleStep(step.step)}
+                  className="flex-row items-center px-4 py-4"
+                >
+                  <View className="mr-3 h-6 w-6 items-center justify-center rounded-full bg-primary">
+                    <Text className="font-extrabold text-xs text-black">
+                      {step.step}
+                    </Text>
+                  </View>
+                  <View className="flex-1 flex-row flex-wrap items-center gap-x-2 gap-y-1">
+                    <Text className="font-extrabold text-[15px] text-black">
+                      {step.title}
+                    </Text>
+                    {step.timing ? (
+                      <View className="rounded-md bg-black/5 px-1.5 py-0.5">
+                        <Text className="font-extrabold text-[10px] text-black/50">
+                          {step.timing}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <View className="ml-2">
+                    <Text className="font-bold text-[10px] text-black/30">
+                      {isExpanded ? '▲' : '▼'}
+                    </Text>
+                  </View>
+                </Pressable>
+
+                {isExpanded ? (
+                  <View className="border-t border-black/5 bg-background-base/20 px-4 pb-4 pt-3">
+                    <Text className="font-regular text-sm leading-6 text-black/70">
+                      {step.description}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function EmotionDonut({ scores }: { scores: EmotionScore[] }) {
+  const validScores = scores.filter((score) => Number.isFinite(score.score));
   const radius = 40;
   const strokeWidth = 18;
   const circumference = 2 * Math.PI * radius;
@@ -168,7 +277,7 @@ function EmotionDonut({ scores }: { scores: EmotionScore[] }) {
         fill="none"
       />
       <G rotation="-90" origin="56, 56">
-        {scores.map((score, index) => {
+        {validScores.map((score, index) => {
           const dashLength = circumference * score.score;
           const dashOffset = -offset;
           offset += dashLength;
@@ -207,7 +316,8 @@ function EmotionDonut({ scores }: { scores: EmotionScore[] }) {
 }
 
 function EmotionBar({ color, score }: { color: string; score: number }) {
-  const width = Math.max(8, Math.round(score * 140));
+  const normalizedScore = Number.isFinite(score) ? score : 0;
+  const width = Math.max(8, Math.round(normalizedScore * 140));
 
   return (
     <Svg width="100%" height={8} viewBox="0 0 140 8">
@@ -325,8 +435,9 @@ function getGuideLabel(category: string) {
 }
 
 function formatDuration(seconds: number) {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
+  const totalSeconds = Number.isFinite(Number(seconds)) ? Number(seconds) : 0;
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
   if (hours > 0) return `${hours}시간 ${minutes}분`;
   return `${Math.max(1, minutes)}분`;
 }
@@ -337,72 +448,9 @@ function getSummaryText(value: unknown) {
   }
 
   if (isSummaryObject(value)) {
-    return value.observation ?? value.guides?.map(getGuideContent).join('\n') ?? '';
-  }
-
-  return '';
-}
-
-function getParentingGuides(report: WeeklyReportDetail): ParentingGuide[] {
-  const rawGuides = report.parentingRecommendation.parentingGuides;
-
-  if (Array.isArray(rawGuides) && rawGuides.length > 0) {
-    return rawGuides.map(normalizeGuide);
-  }
-
-  const rawSummary = report.parentingRecommendation.parentingRecommendationSummary;
-
-  if (isSummaryObject(rawSummary) && Array.isArray(rawSummary.guides)) {
-    return rawSummary.guides.map((guide, index) =>
-      normalizeGuide({
-        category: index === 0 ? 'COMMUNICATION' : 'EDUCATION',
-        content: getGuideContent(guide),
-      }),
+    return (
+      value.observation ?? value.guides?.map(getGuideDescription).join('\n') ?? ''
     );
-  }
-
-  return [];
-}
-
-function normalizeGuide(guide: unknown): ParentingGuide {
-  if (typeof guide === 'string') {
-    return {
-      category: 'GUIDE',
-      content: guide,
-    };
-  }
-
-  if (guide && typeof guide === 'object') {
-    const guideRecord = guide as Record<string, unknown>;
-
-    return {
-      category:
-        typeof guideRecord.category === 'string' ? guideRecord.category : 'GUIDE',
-      content: getGuideContent(guide),
-    };
-  }
-
-  return {
-    category: 'GUIDE',
-    content: '',
-  };
-}
-
-function getGuideContent(guide: unknown) {
-  if (typeof guide === 'string') {
-    return guide;
-  }
-
-  if (guide && typeof guide === 'object') {
-    const guideRecord = guide as Record<string, unknown>;
-
-    if (typeof guideRecord.content === 'string') {
-      return guideRecord.content;
-    }
-
-    if (typeof guideRecord.guide === 'string') {
-      return guideRecord.guide;
-    }
   }
 
   return '';
@@ -412,6 +460,59 @@ function isSummaryObject(
   value: unknown,
 ): value is { observation?: string; guides?: unknown[] } {
   return Boolean(value && typeof value === 'object');
+}
+
+function normalizeGuideContent(content: ParentingGuide['content'] | null | undefined) {
+  if (typeof content === 'string') {
+    return {
+      observation: content,
+      guides: [],
+    };
+  }
+
+  if (!content || typeof content !== 'object') {
+    return {
+      observation: '',
+      guides: [],
+    };
+  }
+
+  return {
+    observation: typeof content.observation === 'string' ? content.observation : '',
+    guides: Array.isArray(content.guides)
+      ? content.guides.map(normalizeGuideStep)
+      : [],
+  };
+}
+
+function normalizeGuideStep(step: ParentingGuideStep | Record<string, unknown>): ParentingGuideStep {
+  return {
+    step: Number.isFinite(Number(step.step)) ? Number(step.step) : 0,
+    title: typeof step.title === 'string' ? step.title : '',
+    timing: typeof step.timing === 'string' ? step.timing : '',
+    description:
+      typeof step.description === 'string' ? step.description : '',
+  };
+}
+
+function getGuideDescription(guide: unknown) {
+  if (typeof guide === 'string') {
+    return guide;
+  }
+
+  if (guide && typeof guide === 'object') {
+    const guideRecord = guide as Record<string, unknown>;
+
+    if (typeof guideRecord.description === 'string') {
+      return guideRecord.description;
+    }
+
+    if (typeof guideRecord.content === 'string') {
+      return guideRecord.content;
+    }
+  }
+
+  return '';
 }
 
 export default WeeklyReportSection;

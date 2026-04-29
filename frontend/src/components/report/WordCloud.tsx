@@ -48,6 +48,10 @@ const WORD_COLORS = [
 function WordCloud({ words }: WordCloudProps) {
   const layout = useMemo(() => createWordLayout(words), [words]);
 
+  if (layout.length === 0) {
+    return null;
+  }
+
   return (
     <Svg
       width="100%"
@@ -73,7 +77,19 @@ function WordCloud({ words }: WordCloudProps) {
 }
 
 function createWordLayout(words: ReportKeyword[]) {
-  const normalizedWords = words.slice(0, 10);
+  const normalizedWords = words
+    .filter(
+      (word) =>
+        typeof word.keyword === 'string' &&
+        word.keyword.length > 0 &&
+        Number.isFinite(word.frequency),
+    )
+    .slice(0, 10);
+
+  if (normalizedWords.length === 0) {
+    return [];
+  }
+
   const frequencies = normalizedWords.map((word) => word.frequency);
   const minFrequency = Math.min(...frequencies);
   const maxFrequency = Math.max(...frequencies);

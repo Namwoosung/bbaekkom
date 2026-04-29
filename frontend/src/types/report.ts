@@ -44,9 +44,21 @@ export type ReportKeyword = {
   frequency: number;
 };
 
+export type ParentingGuideStep = {
+  step: number;
+  title: string;
+  timing: string;
+  description: string;
+};
+
+export type ParentingGuideContent = {
+  observation: string;
+  guides: ParentingGuideStep[];
+};
+
 export type ParentingGuide = {
   category: 'COMMUNICATION' | 'EDUCATION' | string;
-  content: string;
+  content: string | ParentingGuideContent;
 };
 
 export type EmotionScore = {

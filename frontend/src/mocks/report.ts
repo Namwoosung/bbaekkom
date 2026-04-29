@@ -90,13 +90,49 @@ export const MOCK_WEEKLY_REPORT: WeeklyReportDetail = {
     parentingGuides: [
       {
         category: 'COMMUNICATION',
-        content:
-          '감정을 말한 뒤 아이가 직접 행동을 고르게 하면 규칙 수용이 더 자연스럽습니다.',
+        content: {
+          observation:
+            '하윤은 자연에 대한 호기심과 상상놀이 표현이 풍부하고, 감각 조절 활동을 잘 받아들였어요.',
+          guides: [
+            {
+              step: 1,
+              title: '미니 과학 활동',
+              timing: '10~15분',
+              description:
+                '투명 유리병과 얼음으로 작은 구름 만들기를 보여주며 왜 그런지 짧게 이야기해 주세요.',
+            },
+            {
+              step: 2,
+              title: '감각·호흡 놀이',
+              timing: '5분',
+              description:
+                '토리나 쿠션을 배에 올리고 숨을 깊게 들이마셨다가 구름처럼 천천히 불어 보게 해 주세요.',
+            },
+          ],
+        },
       },
       {
         category: 'EDUCATION',
-        content:
-          '던지지 않기, 안아주기, 제자리에 두기처럼 물건 사용 규칙을 세 단계로 반복해 주세요.',
+        content: {
+          observation:
+            '하윤은 순서를 세거나 역할을 나누는 놀이에서 규칙을 이해하려는 모습을 보였어요.',
+          guides: [
+            {
+              step: 1,
+              title: '역할놀이로 책임감 기르기',
+              timing: '10분',
+              description:
+                '인형에게 이불을 덮어주고 순서를 세어 보며 미세운동과 규칙 이해를 함께 연습해 주세요.',
+            },
+            {
+              step: 2,
+              title: '수·순서 연습',
+              timing: '수시',
+              description:
+                '기다릴 때 숫자를 세고 먼저-다음 표현을 반복하며 성공하면 바로 칭찬해 주세요.',
+            },
+          ],
+        },
       },
     ],
     parentingRecommendationSummary:

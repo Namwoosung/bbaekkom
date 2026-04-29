@@ -98,13 +98,13 @@ function ReportScreen({
   return (
     <View className="flex-1 bg-background-base">
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
-        <View className="px-6 pb-8 pt-5">
-          <View className="mb-5">
+        <View className="px-6 pb-8 pt-12">
+          <View className="mb-8">
             <Text className="font-extrabold text-3xl text-black">
               자녀 리포트
             </Text>
-            <Text className="mt-2 font-bold text-base leading-6 text-black/50">
-              달력에서 날짜를 고르면 주간 리포트와 대화 리포트를 볼 수 있어요.
+            <Text className="mt-3 font-regular text-base leading-6 text-black/70">
+              달력에서 날짜를 고르면{'\n'}주간 리포트와 대화 리포트를 볼 수 있어요.
             </Text>
           </View>
 

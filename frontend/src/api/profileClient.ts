@@ -7,14 +7,16 @@ import type {
 
 type ProfileClient = {
   getProfiles: () => Promise<ProfileSummary[]>;
-  selectProfile: (profileId: string) => Promise<SelectProfileResult>;
-  createProfile: (payload: CreateProfilePayload) => Promise<CreateProfileResult>;
-  deleteProfile: (profileId: string) => Promise<void>;
+  selectProfile: (profileId: number) => Promise<SelectProfileResult>;
+  createProfile: (
+    payload: CreateProfilePayload,
+  ) => Promise<CreateProfileResult>;
+  deleteProfile: (profileId: number) => Promise<void>;
 };
 
 const MOCK_PROFILES: ProfileSummary[] = [
   {
-    profileId: '52',
+    profileId: 52,
     name: '김민준',
     birthDate: '2022-03-15',
     gender: 'MALE',
@@ -22,7 +24,7 @@ const MOCK_PROFILES: ProfileSummary[] = [
     lastSelectedAt: '2026-04-25T18:30:00',
   },
   {
-    profileId: '53',
+    profileId: 53,
     name: '김서연',
     birthDate: '2020-07-22',
     gender: 'FEMALE',
@@ -38,7 +40,7 @@ const profileClient: ProfileClient = {
     // Authorization: Bearer {accessToken}
     return Promise.resolve([...MOCK_PROFILES]);
   },
-  async selectProfile(profileId: string) {
+  async selectProfile(profileId: number) {
     // TODO: 인증/인가 로직이 연결되면 accessToken 주입 후 호출
     // POST /api/v1/profiles/{profileId}/select
     // Authorization: Bearer {accessToken}
@@ -53,9 +55,11 @@ const profileClient: ProfileClient = {
     // Authorization: Bearer {accessToken}
     // Content-Type: application/json
     const createdAt = new Date().toISOString();
-    const nextId = String(
-      MOCK_PROFILES.reduce((maxId, profile) => Math.max(maxId, Number(profile.profileId)), 0) + 1,
-    );
+    const nextId =
+      MOCK_PROFILES.reduce(
+        (maxId, profile) => Math.max(maxId, profile.profileId),
+        0,
+      ) + 1;
 
     const newProfile: ProfileSummary = {
       profileId: nextId,
@@ -77,11 +81,11 @@ const profileClient: ProfileClient = {
       createdAt,
     });
   },
-  async deleteProfile(profileId: string) {
+  async deleteProfile(profileId: number) {
     // TODO: API 명세 구현 완료 시 실제 API 호출로 교체
     // DELETE /api/v1/profiles/{profileId}
     // Authorization: Bearer {accessToken}
-    const index = MOCK_PROFILES.findIndex(p => p.profileId === profileId);
+    const index = MOCK_PROFILES.findIndex((p) => p.profileId === profileId);
     if (index > -1) {
       MOCK_PROFILES.splice(index, 1);
     }

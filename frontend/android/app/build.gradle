@@ -59,6 +59,34 @@ react {
  */
 def enableProguardInReleaseBuilds = false
 
+def readEnvValue = { key ->
+    def value = System.getenv(key)
+    if (value != null && !value.trim().isEmpty()) {
+        return value.trim()
+    }
+
+    def envFile = file("$rootDir/../.env")
+    if (!envFile.exists()) {
+        return ""
+    }
+
+    def match = envFile.readLines().find { line ->
+        def trimmed = line.trim()
+        trimmed && !trimmed.startsWith("#") && trimmed.startsWith("${key}=")
+    }
+
+    if (match == null) {
+        return ""
+    }
+
+    return match.substring(match.indexOf("=") + 1).trim().replaceAll(/^['"]|['"]$/, "")
+}
+
+def kakaoNativeAppKey = readEnvValue("KAKAO_NATIVE_APP_KEY")
+if (kakaoNativeAppKey.isEmpty()) {
+    throw new GradleException("KAKAO_NATIVE_APP_KEY is required. Set it in frontend/.env or as an environment variable.")
+}
+
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
  *
@@ -84,6 +112,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        resValue "string", "kakao_native_app_key", kakaoNativeAppKey
+        resValue "string", "kakao_auth_scheme", "kakao${kakaoNativeAppKey}"
     }
     signingConfigs {
         debug {

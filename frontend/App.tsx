@@ -7,8 +7,11 @@ import {
   type ImagePickerResponse,
 } from 'react-native-image-picker';
 import { refreshAccessToken } from './src/api/auth/refreshAccessToken';
+import { getUserInfo } from './src/api/profile/getUserInfo';
+import { updatePin } from './src/api/profile/updatePin';
 import QueryProvider from './src/app/providers/QueryProvider';
 import BottomBar from './src/components/BottomBar';
+import NewUserPinSetupModal from './src/components/auth/NewUserPinSetupModal';
 import ImageUploadModal from './src/components/ImageUploadModal';
 import { initializeGoogleSignIn } from './src/lib/google';
 import { initializeKakao } from './src/lib/kakao';
@@ -58,6 +61,9 @@ function App() {
 function AppContent() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isBootstrappingAuth, setIsBootstrappingAuth] = useState(true);
+  const [needsPinSetup, setNeedsPinSetup] = useState(false);
+  const [isPinSaving, setIsPinSaving] = useState(false);
+  const [pinErrorMessage, setPinErrorMessage] = useState('');
   const [activeScreen, setActiveScreen] = useState<ScreenName>(
     isAuthenticated ? 'ProfileSelect' : 'Login',
   );
@@ -95,8 +101,16 @@ function AppContent() {
         const refreshed = await refreshAccessToken({ refreshToken });
         setAccessToken(refreshed.accessToken);
         await saveRefreshToken(refreshed.refreshToken);
+
+        const userInfo = await getUserInfo();
+
         setIsAuthenticated(true);
         setActiveScreen('ProfileSelect');
+
+        if (!userInfo.hasPin) {
+          setPinErrorMessage('');
+          setNeedsPinSetup(true);
+        }
       } catch {
         clearAccessToken();
         await clearRefreshToken();
@@ -111,6 +125,25 @@ function AppContent() {
   const handleLogin = () => {
     setIsAuthenticated(true);
     setActiveScreen('ProfileSelect');
+  };
+
+  const handleSubmitPin = async (pin: string) => {
+    if (isPinSaving) {
+      return;
+    }
+
+    setPinErrorMessage('');
+    setIsPinSaving(true);
+
+    try {
+      await updatePin(pin);
+      setNeedsPinSetup(false);
+      setActiveScreen('ProfileSelect');
+    } catch {
+      setPinErrorMessage('PIN을 저장하지 못했어요. 잠시 후 다시 시도해주세요.');
+    } finally {
+      setIsPinSaving(false);
+    }
   };
 
   const handleTabPress = (screen: ScreenName) => {
@@ -237,6 +270,12 @@ function AppContent() {
           onCameraPress={handleCameraPress}
           onClose={closeImageUploadModal}
           onUploadPress={handleImageUploadPress}
+        />
+        <NewUserPinSetupModal
+          errorMessage={pinErrorMessage}
+          isSaving={isPinSaving}
+          onSubmit={handleSubmitPin}
+          visible={needsPinSetup}
         />
       </View>
     </SafeAreaView>

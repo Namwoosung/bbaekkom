@@ -1,5 +1,6 @@
-import { api, type ApiResponse } from '../api';
+import { type ApiResponse } from '../api';
 import type { SocialLoginData } from './socialLogin';
+import { tokenRefreshClient } from './tokenRefreshClient';
 
 export interface RefreshAccessTokenRequest {
   refreshToken: string;
@@ -8,15 +9,9 @@ export interface RefreshAccessTokenRequest {
 export async function refreshAccessToken(
   request: RefreshAccessTokenRequest,
 ): Promise<SocialLoginData> {
-  const response = await api.post<ApiResponse<SocialLoginData>>(
+  const response = await tokenRefreshClient.post<ApiResponse<SocialLoginData>>(
     '/auth/token/refresh',
     request,
   );
-  const json = response.data;
-
-  if (json.status !== 200) {
-    throw new Error(json.message || 'Failed to refresh token');
-  }
-
-  return json.data;
+  return response.data.data;
 }

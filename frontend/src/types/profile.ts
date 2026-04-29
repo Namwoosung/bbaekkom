@@ -1,7 +1,7 @@
 export type ProfileGender = 'MALE' | 'FEMALE' | null;
 
 export type ProfileSummary = {
-  profileId: string;
+  profileId: number;
   name: string;
   birthDate: string;
   gender: ProfileGender;
@@ -10,7 +10,7 @@ export type ProfileSummary = {
 };
 
 export type SelectProfileResult = {
-  profileId: string;
+  profileId: number;
   lastSelectedAt: string;
 };
 
@@ -22,7 +22,7 @@ export type CreateProfilePayload = {
 };
 
 export type CreateProfileResult = {
-  profileId: string;
+  profileId: number;
   name: string;
   birthDate: string;
   gender: 'MALE' | 'FEMALE' | null;

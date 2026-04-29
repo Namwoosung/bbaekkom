@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import WordCloud from '../../../components/report/WordCloud';
-import type { EmotionScore, WeeklyReportDetail } from '../../../types/report';
+import type { EmotionScore, ParentingGuide, WeeklyReportDetail } from '../../../types/report';
 
 const EMOTION_COLORS = ['#FFD21E', '#66D4FF', '#FF859F', '#A9E241'];
 const EMOTION_COLOR_CLASSES = [
@@ -12,6 +12,11 @@ const EMOTION_COLOR_CLASSES = [
 ];
 
 function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
+  const parentingSummary = getSummaryText(
+    report.parentingRecommendation.parentingRecommendationSummary,
+  );
+  const parentingGuides = getParentingGuides(report);
+
   return (
     <View className="gap-5">
       <View className="items-center px-2">
@@ -102,7 +107,7 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
         </View>
         <View className="mt-8 rounded-2xl bg-background-base px-4 py-4">
           <Text className="font-regular text-base leading-6 text-black/70">
-            {report.emotionState.emotionSummary}
+            {getSummaryText(report.emotionState.emotionSummary)}
           </Text>
         </View>
       </View>
@@ -113,19 +118,19 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
         </Text>
         <DevelopmentBars report={report} />
         <Text className="mt-4 font-regular text-base leading-6 text-black/70">
-          {report.developmentStatus.developmentSummary}
+          {getSummaryText(report.developmentStatus.developmentSummary)}
         </Text>
       </View>
 
       <View className="rounded-3xl bg-white px-5 py-5 shadow-sm">
         <Text className="font-extrabold text-lg text-black">육아 가이드</Text>
         <Text className="mt-3 font-bold text-base leading-6 text-black">
-          {report.parentingRecommendation.parentingRecommendationSummary}
+          {parentingSummary}
         </Text>
         <View className="mt-4 gap-3">
-          {report.parentingRecommendation.parentingGuides.map((guide) => (
+          {parentingGuides.map((guide, index) => (
             <View
-              key={`${guide.category}-${guide.content}`}
+              key={`${guide.category}-${guide.content}-${index}`}
               className="rounded-2xl bg-background-base p-4"
             >
               <Text className="font-extrabold text-sm text-secondary">
@@ -320,6 +325,89 @@ function formatDuration(seconds: number) {
   const minutes = Math.floor((seconds % 3600) / 60);
   if (hours > 0) return `${hours}시간 ${minutes}분`;
   return `${Math.max(1, minutes)}분`;
+}
+
+function getSummaryText(value: unknown) {
+  if (typeof value === 'string') {
+    return value;
+  }
+
+  if (isSummaryObject(value)) {
+    return value.observation ?? value.guides?.map(getGuideContent).join('\n') ?? '';
+  }
+
+  return '';
+}
+
+function getParentingGuides(report: WeeklyReportDetail): ParentingGuide[] {
+  const rawGuides = report.parentingRecommendation.parentingGuides;
+
+  if (Array.isArray(rawGuides) && rawGuides.length > 0) {
+    return rawGuides.map(normalizeGuide);
+  }
+
+  const rawSummary = report.parentingRecommendation.parentingRecommendationSummary;
+
+  if (isSummaryObject(rawSummary) && Array.isArray(rawSummary.guides)) {
+    return rawSummary.guides.map((guide, index) =>
+      normalizeGuide({
+        category: index === 0 ? 'COMMUNICATION' : 'EDUCATION',
+        content: getGuideContent(guide),
+      }),
+    );
+  }
+
+  return [];
+}
+
+function normalizeGuide(guide: unknown): ParentingGuide {
+  if (typeof guide === 'string') {
+    return {
+      category: 'GUIDE',
+      content: guide,
+    };
+  }
+
+  if (guide && typeof guide === 'object') {
+    const guideRecord = guide as Record<string, unknown>;
+
+    return {
+      category:
+        typeof guideRecord.category === 'string' ? guideRecord.category : 'GUIDE',
+      content: getGuideContent(guide),
+    };
+  }
+
+  return {
+    category: 'GUIDE',
+    content: '',
+  };
+}
+
+function getGuideContent(guide: unknown) {
+  if (typeof guide === 'string') {
+    return guide;
+  }
+
+  if (guide && typeof guide === 'object') {
+    const guideRecord = guide as Record<string, unknown>;
+
+    if (typeof guideRecord.content === 'string') {
+      return guideRecord.content;
+    }
+
+    if (typeof guideRecord.guide === 'string') {
+      return guideRecord.guide;
+    }
+  }
+
+  return '';
+}
+
+function isSummaryObject(
+  value: unknown,
+): value is { observation?: string; guides?: unknown[] } {
+  return Boolean(value && typeof value === 'object');
 }
 
 export default WeeklyReportSection;

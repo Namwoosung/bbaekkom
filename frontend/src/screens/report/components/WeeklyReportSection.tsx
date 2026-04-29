@@ -60,12 +60,15 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
           <WordCloud words={report.keywords.topWords} />
         </View>
         <Text className="mt-2 text-center font-bold text-sm text-black/50">
-          이번 주 총 {report.keywords.totalWordSpoken}개의 말을 사용했어요
+          이번 주 총 {report.keywords.totalWordSpoken}개의 단어를 사용했어요
         </Text>
       </View>
 
       <View className="rounded-3xl bg-white px-5 py-5 shadow-sm">
-        <Text className="font-extrabold text-lg text-black">감정 흐름</Text>
+        <Text className="font-extrabold text-lg text-black">감정 분포</Text>
+        <Text className="mt-1 font-bold text-sm text-black/50">
+          모든 발화를 분석한 감정 점수예요
+        </Text>
         <View className="mt-4 flex-row items-center">
           <EmotionDonut scores={report.emotionState.emotionScores} />
           <View className="ml-5 flex-1 gap-3">
@@ -74,18 +77,17 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
                 <View className="mb-1 flex-row items-center justify-between">
                   <View className="flex-row items-center">
                     <View
-                      className={`mr-2 h-3 w-3 rounded-full ${
-                        EMOTION_COLOR_CLASSES[
-                          index % EMOTION_COLOR_CLASSES.length
+                      className={`mr-2 h-3 w-3 rounded-full ${EMOTION_COLOR_CLASSES[
+                        index % EMOTION_COLOR_CLASSES.length
                         ]
-                      }`}
+                        }`}
                     />
                     <Text className="font-bold text-sm text-black">
                       {emotion.emotionName}
                     </Text>
                   </View>
                   <Text className="font-bold text-sm text-black/50">
-                    {Math.round(emotion.score * 100)}%
+                    {formatEmotionPercent(emotion.score)}
                   </Text>
                 </View>
                 <EmotionBar
@@ -96,9 +98,11 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
             ))}
           </View>
         </View>
-        <Text className="mt-4 font-regular text-base leading-6 text-black/70">
-          {report.emotionState.emotionSummary}
-        </Text>
+        <View className="mt-8 rounded-2xl bg-background-base px-4 py-4">
+          <Text className="font-regular text-base leading-6 text-black/70">
+            {report.emotionState.emotionSummary}
+          </Text>
+        </View>
       </View>
 
       <View className="rounded-3xl bg-white px-5 py-5 shadow-sm">
@@ -174,26 +178,13 @@ function EmotionDonut({ scores }: { scores: EmotionScore[] }) {
           );
         })}
       </G>
-      <SvgText
-        x="56"
-        y="53"
-        fill="#111111"
-        fontSize="14"
-        fontWeight="700"
-        textAnchor="middle"
-      >
-        감정
-      </SvgText>
-      <SvgText
-        x="56"
-        y="70"
-        fill="#777777"
-        fontSize="11"
-        fontWeight="700"
-        textAnchor="middle"
-      >
-        분포
-      </SvgText>
+      <G x={36} y={36}>
+        <Circle cx="13" cy="16" r="2.5" fill="#555555" />
+        <Circle cx="27" cy="16" r="2.5" fill="#555555" />
+        <Circle cx="9" cy="21" r="3.5" fill="#FF859F" opacity="0.3" />
+        <Circle cx="31" cy="21" r="3.5" fill="#FF859F" opacity="0.3" />
+        <Path d="M14 23 Q20 29 26 23" stroke="#555555" strokeWidth="2.5" strokeLinecap="round" fill="none" />
+      </G>
     </Svg>
   );
 }
@@ -298,6 +289,10 @@ function formatPeriod(start: string, end: string) {
 
 function formatBarValue(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+function formatEmotionPercent(score: number) {
+  return `${Math.round(score * 100)}%`;
 }
 
 function getGuideLabel(category: string) {

@@ -1,9 +1,7 @@
-import { api } from '../api';
+import { api, type ApiResponse } from '../api';
 
-export async function withdrawAccount(): Promise<void> {
-  try {
-    await api.delete('/users/me');
-  } catch {
-    throw new Error('회원 탈퇴에 실패했습니다.');
-  }
+export async function withdrawAccount(): Promise<null> {
+  const response = await api.delete<ApiResponse<null>>('/users/me');
+
+  return response.data.data;
 }

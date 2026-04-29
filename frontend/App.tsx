@@ -20,7 +20,12 @@ import ObjectPhotoConfirmScreen from './src/screens/object-photo/ObjectPhotoConf
 import ProfileOnboardingScreen from './src/screens/profile/ProfileOnboardingScreen';
 import ProfileScreen from './src/screens/profile/ProfileScreen';
 import ProfileSelectScreen from './src/screens/profile/ProfileSelectScreen';
-import ReportScreen from './src/screens/report/ReportScreen';
+import ReportScreen, {
+  type ReportVisibleMonth,
+} from './src/screens/report/ReportScreen';
+import ChatDetailScreen from './src/screens/report/ChatDetailScreen';
+import ChatReportDetailScreen from './src/screens/report/ChatReportDetailScreen';
+import WeeklyReportDetailScreen from './src/screens/report/WeeklyReportDetailScreen';
 import SettingsScreen from './src/screens/settings/SettingsScreen';
 import {
   clearRefreshToken,
@@ -56,6 +61,17 @@ function AppContent() {
   const [activeScreen, setActiveScreen] = useState<ScreenName>(
     isAuthenticated ? 'ProfileSelect' : 'Login',
   );
+  const [reportSelectedDate, setReportSelectedDate] = useState(() =>
+    toDateKey(new Date()),
+  );
+  const [reportVisibleMonth, setReportVisibleMonth] =
+    useState<ReportVisibleMonth>(() => getVisibleMonth(new Date()));
+  const [selectedWeeklyReportId, setSelectedWeeklyReportId] = useState<
+    number | null
+  >(null);
+  const [selectedChatSessionId, setSelectedChatSessionId] = useState<
+    string | null
+  >(null);
   const setAccessToken = useAuthStore((state) => state.setAccessToken);
   const clearAccessToken = useAuthStore((state) => state.clearAccessToken);
   const closeImageUploadModal = useImageUploadModalStore(
@@ -97,13 +113,28 @@ function AppContent() {
     setActiveScreen('ProfileSelect');
   };
 
+  const handleTabPress = (screen: ScreenName) => {
+    if (screen === 'Report') {
+      const today = new Date();
+      setReportSelectedDate(toDateKey(today));
+      setReportVisibleMonth(getVisibleMonth(today));
+      setSelectedWeeklyReportId(null);
+      setSelectedChatSessionId(null);
+    }
+
+    setActiveScreen(screen);
+  };
+
   const showBottomBar =
     activeScreen !== 'Login' &&
     activeScreen !== 'ProfileSelect' &&
     activeScreen !== 'Settings' &&
     activeScreen !== 'Conversation' &&
     activeScreen !== 'ProfileOnboarding' &&
-    activeScreen !== 'ObjectPhotoConfirm';
+    activeScreen !== 'ObjectPhotoConfirm' &&
+    activeScreen !== 'WeeklyReportDetail' &&
+    activeScreen !== 'ChatReportDetail' &&
+    activeScreen !== 'ChatDetail';
 
   const handleImagePickerResponse = (result: ImagePickerResponse) => {
     if (result.didCancel) {
@@ -113,7 +144,7 @@ function AppContent() {
     if (result.errorCode) {
       Alert.alert(
         '이미지 선택 실패',
-        result.errorMessage ?? '이미지를 선택하지 못했습니다.',
+        result.errorMessage ?? '이미지를 선택하지 못했어요.',
       );
       return;
     }
@@ -121,7 +152,7 @@ function AppContent() {
     const image = result.assets?.[0];
 
     if (!image?.uri) {
-      Alert.alert('이미지 선택 실패', '선택한 이미지 정보를 찾지 못했습니다.');
+      Alert.alert('이미지 선택 실패', '선택한 이미지 정보를 찾지 못했어요.');
       return;
     }
 
@@ -177,10 +208,29 @@ function AppContent() {
             screen={activeScreen}
             navigate={setActiveScreen}
             onLogin={handleLogin}
+            reportSelectedDate={reportSelectedDate}
+            reportVisibleMonth={reportVisibleMonth}
+            selectedChatSessionId={selectedChatSessionId}
+            selectedWeeklyReportId={selectedWeeklyReportId}
+            onChatReportPress={(chatSessionId) => {
+              setSelectedChatSessionId(chatSessionId);
+              setActiveScreen('ChatReportDetail');
+            }}
+            onChatDetailPress={(chatSessionId) => {
+              setSelectedChatSessionId(chatSessionId);
+              setActiveScreen('ChatDetail');
+            }}
+            onChangeReportSelectedDate={setReportSelectedDate}
+            onChangeReportVisibleMonth={setReportVisibleMonth}
+            onReportBack={() => setActiveScreen('Report')}
+            onWeeklyReportPress={(reportId) => {
+              setSelectedWeeklyReportId(reportId);
+              setActiveScreen('WeeklyReportDetail');
+            }}
           />
         </View>
         {showBottomBar && (
-          <BottomBar activeScreen={activeScreen} onTabPress={setActiveScreen} />
+          <BottomBar activeScreen={activeScreen} onTabPress={handleTabPress} />
         )}
         <ImageUploadModal
           visible={isImageUploadModalOpen}
@@ -197,10 +247,30 @@ function CurrentScreen({
   screen,
   navigate,
   onLogin,
+  onChatReportPress,
+  onChatDetailPress,
+  onChangeReportSelectedDate,
+  onChangeReportVisibleMonth,
+  onReportBack,
+  onWeeklyReportPress,
+  reportSelectedDate,
+  reportVisibleMonth,
+  selectedChatSessionId,
+  selectedWeeklyReportId,
 }: {
   screen: ScreenName;
   navigate: (screen: ScreenName) => void;
   onLogin: () => void;
+  onChatReportPress: (chatSessionId: string) => void;
+  onChatDetailPress: (chatSessionId: string) => void;
+  onChangeReportSelectedDate: (date: string) => void;
+  onChangeReportVisibleMonth: (visibleMonth: ReportVisibleMonth) => void;
+  onReportBack: () => void;
+  onWeeklyReportPress: (reportId: number) => void;
+  reportSelectedDate: string;
+  reportVisibleMonth: ReportVisibleMonth;
+  selectedChatSessionId: string | null;
+  selectedWeeklyReportId: number | null;
 }) {
   switch (screen) {
     case 'Login':
@@ -212,7 +282,38 @@ function CurrentScreen({
     case 'Collection':
       return <CollectionScreen />;
     case 'Report':
-      return <ReportScreen />;
+      return (
+        <ReportScreen
+          selectedDate={reportSelectedDate}
+          visibleMonth={reportVisibleMonth}
+          onChangeSelectedDate={onChangeReportSelectedDate}
+          onChangeVisibleMonth={onChangeReportVisibleMonth}
+          onChatReportPress={onChatReportPress}
+          onWeeklyReportPress={onWeeklyReportPress}
+        />
+      );
+    case 'WeeklyReportDetail':
+      return (
+        <WeeklyReportDetailScreen
+          reportId={selectedWeeklyReportId}
+          onBack={onReportBack}
+        />
+      );
+    case 'ChatReportDetail':
+      return (
+        <ChatReportDetailScreen
+          chatSessionId={selectedChatSessionId}
+          onBack={onReportBack}
+          onChatDetailPress={onChatDetailPress}
+        />
+      );
+    case 'ChatDetail':
+      return (
+        <ChatDetailScreen
+          chatSessionId={selectedChatSessionId}
+          onBack={() => navigate('ChatReportDetail')}
+        />
+      );
     case 'Profile':
       return <ProfileScreen navigate={navigate} />;
     case 'Settings':
@@ -225,6 +326,21 @@ function CurrentScreen({
     default:
       return <HomeScreen navigate={navigate} />;
   }
+}
+
+function getVisibleMonth(date: Date): ReportVisibleMonth {
+  return {
+    year: date.getFullYear(),
+    month: date.getMonth() + 1,
+  };
+}
+
+function toDateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
 }
 
 export default App;

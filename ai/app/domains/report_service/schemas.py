@@ -51,7 +51,7 @@ class ParentingRecommendation(BaseModel):
     parenting_recommendation_summary: str
 
 
-class ReportMetrics(BaseModel):
+class ReportMetrics(BaseModel): # 평가용(최종 때 필삭)
     latency_ms: int
     prompt_tokens: int
     completion_tokens: int

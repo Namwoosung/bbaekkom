@@ -1,7 +1,11 @@
 import { Text, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
-import WordCloud from '../../../components/report/WordCloud';
-import type { EmotionScore, ParentingGuide, WeeklyReportDetail } from '../../../types/report';
+import type {
+  EmotionScore,
+  ParentingGuide,
+  WeeklyReportDetail,
+} from '../../types/report';
+import WordCloud from './WordCloud';
 
 const EMOTION_COLORS = ['#FFD21E', '#66D4FF', '#FF859F', '#A9E241'];
 const EMOTION_COLOR_CLASSES = [

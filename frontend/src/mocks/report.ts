@@ -3,7 +3,7 @@ import type {
   DailyReports,
   ReportCalendar,
   WeeklyReportDetail,
-} from '../../../types/report';
+} from '../types/report';
 
 export const MOCK_REPORT_CALENDAR: ReportCalendar = {
   year: 2026,

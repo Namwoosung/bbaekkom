@@ -141,7 +141,7 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
         visible={isWithdrawModalVisible}
         isDeleting={withdrawMutation.isPending}
         onClose={() => setIsWithdrawModalVisible(false)}
-        onConfirm={() => withdrawMutation.mutateAsync()}
+        onConfirm={() => withdrawMutation.mutateAsync().then(() => undefined)}
       />
     </View>
   );

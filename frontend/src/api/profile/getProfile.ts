@@ -11,19 +11,10 @@ export interface ProfileInfo {
   updatedAt: string;
 }
 
-export async function getProfile(
-  profileId: number,
-  accessToken?: string,
-): Promise<ProfileInfo> {
+export async function getProfile(profileId: number): Promise<ProfileInfo> {
   const response = await api.get<ApiResponse<ProfileInfo>>(
     `/profiles/${profileId}`,
-    { accessToken },
   );
-  const json = response.data;
 
-  if (json.status !== 200) {
-    throw new Error(json.message || 'Failed to fetch profile info');
-  }
-
-  return json.data;
+  return response.data.data;
 }

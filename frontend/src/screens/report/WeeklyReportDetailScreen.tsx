@@ -1,10 +1,10 @@
 import { ScrollView, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import DetailHeader from '../../components/common/DetailHeader';
+import WeeklyReportSection from '../../components/report/WeeklyReportSection';
 import { getWeeklyReport } from '../../api/report/getWeeklyReport';
+import { MOCK_WEEKLY_REPORT } from '../../mocks/report';
 import { DEFAULT_PROFILE_ID } from '../../mocks/profile';
-import WeeklyReportSection from './components/WeeklyReportSection';
-import { MOCK_WEEKLY_REPORT } from './mocks/report';
 
 type WeeklyReportDetailScreenProps = {
   reportId: number | null;

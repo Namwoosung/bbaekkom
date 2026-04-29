@@ -2,10 +2,10 @@ import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import Svg, { Path } from 'react-native-svg';
 import DetailHeader from '../../components/common/DetailHeader';
+import CupAvatar from '../../components/report/CupAvatar';
 import { getChatReport } from '../../api/report/getChatReport';
+import { MOCK_CHAT_REPORT } from '../../mocks/report';
 import { DEFAULT_PROFILE_ID } from '../../mocks/profile';
-import CupAvatar from './components/CupAvatar';
-import { MOCK_CHAT_REPORT } from './mocks/report';
 
 type ChatReportDetailScreenProps = {
   chatSessionId: string | null;

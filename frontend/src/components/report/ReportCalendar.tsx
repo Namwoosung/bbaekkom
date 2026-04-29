@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
-import type { ReportCalendarDay } from '../../../types/report';
+import type { ReportCalendarDay } from '../../types/report';
 
 type CalendarProps = {
   year: number;

@@ -3,7 +3,7 @@ import type {
   DailyReportItem,
   DailyReports,
   DailyWeeklyReportSummary,
-} from '../../../types/report';
+} from '../../types/report';
 import CupAvatar from './CupAvatar';
 
 type ReportListSectionProps = {

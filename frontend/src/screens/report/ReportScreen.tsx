@@ -3,14 +3,14 @@ import { ScrollView, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { getDailyReports } from '../../api/report/getDailyReports';
 import { getReportCalendar } from '../../api/report/getReportCalendar';
-import { DEFAULT_PROFILE_ID } from '../../mocks/profile';
-import ReportCalendar from './components/ReportCalendar';
-import ReportListSection from './components/ReportListSection';
+import ReportCalendar from '../../components/report/ReportCalendar';
+import ReportListSection from '../../components/report/ReportListSection';
 import {
   MOCK_DAILY_REPORTS,
   MOCK_REPORT_CALENDAR,
   MOCK_WEEKLY_REPORT,
-} from './mocks/report';
+} from '../../mocks/report';
+import { DEFAULT_PROFILE_ID } from '../../mocks/profile';
 import type {
   DailyReports,
   ReportCalendar as ReportCalendarType,

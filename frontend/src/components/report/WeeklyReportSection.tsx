@@ -129,12 +129,17 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
 
       <View className="rounded-3xl bg-white px-5 py-5 shadow-sm">
         <Text className="font-extrabold text-lg text-black">
-          아이 발달 정도
+          아이 발달 분석
+        </Text>
+        <Text className="mt-1 font-bold text-sm text-black/50">
+          전문적인 언어 발달 지표를 기준으로 측정했어요
         </Text>
         <DevelopmentBars report={report} />
-        <Text className="mt-4 font-regular text-base leading-6 text-black/70">
+        <View className="mt-6 rounded-2xl bg-background-base px-4 py-4">
+          <Text className="font-regular text-base leading-6 text-black/70">
           {getSummaryText(report.developmentStatus.developmentSummary)}
-        </Text>
+          </Text>
+        </View>
       </View>
 
       <View className="rounded-3xl bg-white px-5 py-5 shadow-sm">
@@ -322,90 +327,74 @@ function EmotionBar({ color, score }: { color: string; score: number }) {
   return (
     <Svg width="100%" height={8} viewBox="0 0 140 8">
       <Rect width="140" height="8" rx="4" fill="#EAEAEB" />
-      <Rect width={width} height="8" rx="4" fill={color} />
+      <Rect width={width} height={8} rx="4" fill={color} />
     </Svg>
   );
 }
 
 function DevelopmentBars({ report }: { report: WeeklyReportDetail }) {
-  const bars = [
+  const { mluScore, sentenceCompletenessPct, contextUnderstandingScore } =
+    report.developmentStatus;
+
+  const formatMlu = (val: number) => (val >= 10 ? '10+' : val.toFixed(1));
+  const formatPct = (val: number) => val.toFixed(1) + '%';
+  const formatScore = (val: number) => val.toFixed(1) + ' / 5.0';
+
+  const metrics = [
     {
-      label: '표현',
-      value: report.developmentStatus.mluScore,
-      max: 6,
-      color: '#FFD21E',
+      id: 'mlu',
+      title: '표현력 지수 (MLU)',
+      desc: '한 번 말할 때 평균적으로 사용하는 단어(형태소)의 개수를 측정한 지표예요.',
+      valueStr: formatMlu(mluScore) + ' 단어',
+      percent: Math.min(100, (mluScore / 10) * 100),
+      barColor: 'bg-button-yellow',
     },
     {
-      label: '문장',
-      value: report.developmentStatus.sentenceCompletenessPct,
-      max: 100,
-      color: '#66D4FF',
+      id: 'completeness',
+      title: '문장 완성도',
+      desc: '대화 중 문법적으로 완전한 형태의 문장을 구사한 비율이에요.',
+      valueStr: formatPct(sentenceCompletenessPct),
+      percent: Math.min(100, sentenceCompletenessPct),
+      barColor: 'bg-button-blue',
     },
     {
-      label: '이해',
-      value: report.developmentStatus.contextUnderstandingScore,
-      max: 5,
-      color: '#A9E241',
-    },
-    {
-      label: '단계',
-      value: report.developmentLevelSnapshot,
-      max: 5,
-      color: '#FF859F',
+      id: 'context',
+      title: '맥락 이해도',
+      desc: '상대방의 질문이나 대화의 맥락을 정확하게 파악하고 반응한 점수예요.',
+      valueStr: formatScore(contextUnderstandingScore),
+      percent: Math.min(100, (contextUnderstandingScore / 5) * 100),
+      barColor: 'bg-button-green',
     },
   ];
 
   return (
-    <View className="mt-4">
-      <Svg width="100%" height={170} viewBox="0 0 320 170">
-        {[0, 1, 2].map((index) => (
-          <Path
-            key={index}
-            d={`M20 ${32 + index * 45}H300`}
-            stroke="#EAEAEB"
-            strokeDasharray="4 6"
-            strokeWidth="1"
-          />
-        ))}
-        {bars.map((bar, index) => {
-          const barHeight = Math.max(14, (bar.value / bar.max) * 108);
-          const x = 42 + index * 72;
-          const y = 128 - barHeight;
-
-          return (
-            <G key={bar.label}>
-              <Rect
-                x={x}
-                y={y}
-                width="34"
-                height={barHeight}
-                rx="17"
-                fill={bar.color}
-              />
-              <SvgText
-                x={x + 17}
-                y="153"
-                fill="#111111"
-                fontSize="13"
-                fontWeight="700"
-                textAnchor="middle"
-              >
-                {bar.label}
-              </SvgText>
-              <SvgText
-                x={x + 17}
-                y={Math.max(18, y - 8)}
-                fill="#555555"
-                fontSize="11"
-                fontWeight="700"
-                textAnchor="middle"
-              >
-                {formatBarValue(bar.value)}
-              </SvgText>
-            </G>
-          );
-        })}
-      </Svg>
+    <View className="mt-6 gap-6">
+      {metrics.map((m) => (
+        <View key={m.id}>
+          <View className="mb-2.5 flex-row items-end justify-between">
+            <View className="flex-1 pr-4">
+              <View className="mb-1 flex-row items-center gap-1.5">
+                <View className={`h-2 w-2 rounded-full ${m.barColor}`} />
+                <Text className="font-extrabold text-[15px] text-black">
+                  {m.title}
+                </Text>
+              </View>
+              <Text className="font-regular text-xs leading-5 text-black/50">
+                {m.desc}
+              </Text>
+            </View>
+            <Text className="font-extrabold text-lg text-black">
+              {m.valueStr}
+            </Text>
+          </View>
+          <View className="h-3.5 w-full overflow-hidden rounded-full bg-background-gray">
+            <View
+              className={`h-full rounded-full ${m.barColor}`}
+              style={{ width: `${m.percent}%` }}
+            />
+          </View>
+        </View>
+      ))}
     </View>
   );
 }

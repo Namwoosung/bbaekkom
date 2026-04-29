@@ -38,7 +38,7 @@ export const MOCK_DAILY_REPORTS: DailyReports = {
     {
       chatSessionId: 2,
       characterId: 1,
-      characterName: '컵쨍이',
+      characterName: '토리',
       characterImageUrl: '',
       startedAt: '2026-04-23T17:51:34',
       endedAt: '2026-04-23T17:59:34',
@@ -74,11 +74,16 @@ export const MOCK_WEEKLY_REPORT: WeeklyReportDetail = {
   keywords: {
     totalWordSpoken: 520,
     topWords: [
-      { reportKeywordId: 7, keyword: '토끼', frequency: 6 },
-      { reportKeywordId: 8, keyword: '구름', frequency: 5 },
-      { reportKeywordId: 9, keyword: '비', frequency: 3 },
-      { reportKeywordId: 10, keyword: '엄마', frequency: 7 },
-      { reportKeywordId: 11, keyword: '좋아', frequency: 4 },
+      { reportKeywordId: 7, keyword: '엄마', frequency: 10 },
+      { reportKeywordId: 8, keyword: '놀이', frequency: 8 },
+      { reportKeywordId: 9, keyword: '아빠', frequency: 7 },
+      { reportKeywordId: 10, keyword: '맘마', frequency: 6 },
+      { reportKeywordId: 11, keyword: '빠빠', frequency: 5 },
+      { reportKeywordId: 12, keyword: '신나', frequency: 4 },
+      { reportKeywordId: 13, keyword: '안녕', frequency: 3 },
+      { reportKeywordId: 14, keyword: '좋아', frequency: 3 },
+      { reportKeywordId: 15, keyword: '싫어', frequency: 2 },
+      { reportKeywordId: 16, keyword: '구름', frequency: 2 },
     ],
   },
   parentingRecommendation: {

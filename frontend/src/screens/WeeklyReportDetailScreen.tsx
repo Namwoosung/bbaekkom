@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import DetailHeader from '../components/common/DetailHeader';
 import { useQuery } from '@tanstack/react-query';
 import { getWeeklyReport } from '../api/report/getWeeklyReport';
@@ -24,7 +24,10 @@ function WeeklyReportDetailScreen({
         reportId: targetReportId,
       }),
   });
-  const report = weeklyQuery.data ?? MOCK_WEEKLY_REPORT;
+  const report = {
+    ...(weeklyQuery.data ?? MOCK_WEEKLY_REPORT),
+    keywords: MOCK_WEEKLY_REPORT.keywords,
+  };
 
   return (
     <View className="flex-1 bg-background-base">

@@ -1,11 +1,7 @@
-import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
-import type {
-  EmotionScore,
-  ReportKeyword,
-  WeeklyReportDetail,
-} from '../../../types/report';
+import WordCloud from '../../../components/report/WordCloud';
+import type { EmotionScore, WeeklyReportDetail } from '../../../types/report';
 
 const EMOTION_COLORS = ['#FFD21E', '#66D4FF', '#FF859F', '#A9E241'];
 const EMOTION_COLOR_CLASSES = [
@@ -14,16 +10,6 @@ const EMOTION_COLOR_CLASSES = [
   'bg-button-pink',
   'bg-profile-green',
 ];
-const WORD_CLOUD_COLORS = [
-  '#74C0FC',
-  '#F06595',
-  '#94D82D',
-  '#FF922B',
-  '#5C7C8A',
-  '#FFD43B',
-  '#E07A5F',
-];
-
 function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
   return (
     <View className="gap-5">
@@ -37,19 +23,31 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
         <View className="flex-row flex-wrap">
           <View className="w-1/2 items-center border-b border-r border-black/5 pb-5 pt-2">
             <Text className="font-bold text-sm text-black/40">대화 횟수</Text>
-            <Text className="mt-1 font-extrabold text-xl text-black">{report.totalChatSessions}회</Text>
+            <Text className="mt-1 font-extrabold text-xl text-black">
+              {report.totalChatSessions}회
+            </Text>
           </View>
           <View className="w-1/2 items-center border-b border-black/5 pb-5 pt-2">
             <Text className="font-bold text-sm text-black/40">대화 시간</Text>
-            <Text className="mt-1 font-extrabold text-xl text-black">{formatDuration(report.totalChatDurationSeconds)}</Text>
+            <Text className="mt-1 font-extrabold text-xl text-black">
+              {formatDuration(report.totalChatDurationSeconds)}
+            </Text>
           </View>
-          <View className="w-1/2 items-center border-r border-black/5 pt-5 pb-2">
-            <Text className="font-bold text-sm text-black/40">우리 아이 생후</Text>
-            <Text className="mt-1 font-extrabold text-xl text-black">{Math.floor(report.daysAfterBirth / 30.4375)}개월</Text>
+          <View className="w-1/2 items-center border-r border-black/5 pb-2 pt-5">
+            <Text className="font-bold text-sm text-black/40">
+              우리 아이 생후
+            </Text>
+            <Text className="mt-1 font-extrabold text-xl text-black">
+              {Math.floor(report.daysAfterBirth / 30.4375)}개월
+            </Text>
           </View>
-          <View className="w-1/2 items-center pt-5 pb-2">
-            <Text className="font-bold text-sm text-black/40">당시 발달 단계</Text>
-            <Text className="mt-1 font-extrabold text-xl text-black">{report.developmentLevelSnapshot}단계</Text>
+          <View className="w-1/2 items-center pb-2 pt-5">
+            <Text className="font-bold text-sm text-black/40">
+              당시 발달 단계
+            </Text>
+            <Text className="mt-1 font-extrabold text-xl text-black">
+              {report.developmentLevelSnapshot}단계
+            </Text>
           </View>
         </View>
       </View>
@@ -59,10 +57,7 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
           자주 사용하는 단어
         </Text>
         <View className="mt-4 min-h-48">
-          <CustomWordCloud
-            words={report.keywords.topWords}
-            maxFrequency={getMaxFrequency(report.keywords.topWords)}
-          />
+          <WordCloud words={report.keywords.topWords} />
         </View>
         <Text className="mt-2 text-center font-bold text-sm text-black/50">
           이번 주 총 {report.keywords.totalWordSpoken}개의 말을 사용했어요
@@ -79,9 +74,11 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
                 <View className="mb-1 flex-row items-center justify-between">
                   <View className="flex-row items-center">
                     <View
-                      className={`mr-2 h-3 w-3 rounded-full ${EMOTION_COLOR_CLASSES[
-                        index % EMOTION_COLOR_CLASSES.length
-                      ]}`}
+                      className={`mr-2 h-3 w-3 rounded-full ${
+                        EMOTION_COLOR_CLASSES[
+                          index % EMOTION_COLOR_CLASSES.length
+                        ]
+                      }`}
                     />
                     <Text className="font-bold text-sm text-black">
                       {emotion.emotionName}
@@ -135,107 +132,6 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
           ))}
         </View>
       </View>
-    </View>
-  );
-}
-
-type PlacedWord = {
-  keyword: string;
-  fontSize: number;
-  color: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-};
-
-function generateWordCloud(words: ReportKeyword[], maxFreq: number): PlacedWord[] {
-  const placed: PlacedWord[] = [];
-  const sortedWords = [...words].sort((a, b) => b.frequency - a.frequency);
-
-  for (let i = 0; i < sortedWords.length; i++) {
-    const word = sortedWords[i];
-    const ratio = maxFreq > 0 ? word.frequency / maxFreq : 1;
-    const fontSize = 18 + ratio * 32; 
-    const color = WORD_CLOUD_COLORS[i % WORD_CLOUD_COLORS.length];
-    
-    // Approximate bounding box
-    const width = word.keyword.length * fontSize * 1.0; 
-    const height = fontSize * 1.3;
-    
-    let x = 0;
-    let y = 0;
-    let angle = 0;
-    let radius = 0;
-    let isIntersecting = true;
-    
-    // Spiral placement
-    while (isIntersecting) {
-      x = radius * Math.cos(angle);
-      y = radius * Math.sin(angle);
-      
-      const padX = 6;
-      const padY = 4;
-      const left = x - width / 2 - padX;
-      const right = x + width / 2 + padX;
-      const top = y - height / 2 - padY;
-      const bottom = y + height / 2 + padY;
-      
-      isIntersecting = placed.some((p) => {
-        const pLeft = p.x - p.width / 2;
-        const pRight = p.x + p.width / 2;
-        const pTop = p.y - p.height / 2;
-        const pBottom = p.y + p.height / 2;
-        return !(right < pLeft || left > pRight || bottom < pTop || top > pBottom);
-      });
-      
-      if (isIntersecting) {
-        angle += 0.5;
-        radius += 1.5;
-      }
-    }
-    
-    placed.push({ keyword: word.keyword, fontSize, color, x, y, width, height });
-  }
-  
-  return placed;
-}
-
-function CustomWordCloud({
-  words,
-  maxFrequency,
-}: {
-  words: ReportKeyword[];
-  maxFrequency: number;
-}) {
-  const placedWords = useMemo(
-    () => generateWordCloud(words, maxFrequency),
-    [words, maxFrequency]
-  );
-
-  return (
-    <View className="h-48 w-full items-center justify-center overflow-hidden">
-      {placedWords.map((pw, i) => (
-        <Text
-          key={pw.keyword + i}
-          className="absolute text-center font-extrabold"
-          style={{
-            fontSize: Math.round(pw.fontSize),
-            color: pw.color,
-            width: pw.width,
-            height: pw.height,
-            lineHeight: Math.round(pw.height),
-            left: '50%',
-            top: '50%',
-            transform: [
-              { translateX: pw.x - pw.width / 2 },
-              { translateY: pw.y - pw.height / 2 },
-            ],
-          }}
-        >
-          {pw.keyword}
-        </Text>
-      ))}
     </View>
   );
 }
@@ -394,10 +290,6 @@ function DevelopmentBars({ report }: { report: WeeklyReportDetail }) {
       </Svg>
     </View>
   );
-}
-
-function getMaxFrequency(words: ReportKeyword[]) {
-  return Math.max(...words.map((word) => word.frequency), 1);
 }
 
 function formatPeriod(start: string, end: string) {

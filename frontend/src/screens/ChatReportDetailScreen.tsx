@@ -1,5 +1,7 @@
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import DetailHeader from '../components/common/DetailHeader';
 import { useQuery } from '@tanstack/react-query';
+import Svg, { Path } from 'react-native-svg';
 import { getChatReport } from '../api/report/getChatReport';
 import { DEFAULT_PROFILE_ID } from './mypage/mocks/profile';
 import CupAvatar from './report/components/CupAvatar';
@@ -9,6 +11,24 @@ type ChatReportDetailScreenProps = {
   chatSessionId: string | null;
   onBack: () => void;
 };
+
+function PieChartIcon() {
+  return (
+    <Svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="black" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
+      <Path d="M22 12A10 10 0 0 0 12 2v10z" />
+    </Svg>
+  );
+}
+
+function HeadphonesIcon() {
+  return (
+    <Svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="black" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+      <Path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+    </Svg>
+  );
+}
 
 function ChatReportDetailScreen({
   chatSessionId,
@@ -30,75 +50,65 @@ function ChatReportDetailScreen({
 
   return (
     <View className="flex-1 bg-background-yellow">
-      <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
-        <View className="px-6 pb-8 pt-5">
-          <View className="flex-row items-center">
-            <Pressable
-              accessibilityLabel="뒤로 가기"
-              accessibilityRole="button"
-              className="h-10 w-10 items-center justify-center rounded-full bg-black"
-              onPress={onBack}
-            >
-              <Text className="font-extrabold text-xl text-white">‹</Text>
-            </Pressable>
-            <Text className="ml-3 font-extrabold text-2xl text-black">
-              대화 리포트
-            </Text>
-          </View>
-
-          <View className="mt-8 items-center">
-            {report.character.characterImageUrl ? (
-              <Image
-                className="h-44 w-44 rounded-full bg-white"
-                source={{ uri: report.character.characterImageUrl }}
-              />
-            ) : (
-              <CupAvatar size={176} />
-            )}
+      <DetailHeader title="대화 리포트" onBack={onBack} theme="transparent" />
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="flex-grow"
+        showsVerticalScrollIndicator={false}
+      >
+        <View className="px-6 pt-2">
+          <View className="mt-4 items-center">
+            <View className="rounded-full bg-white p-2">
+              {report.character.characterImageUrl ? (
+                <Image
+                  className="h-44 w-44 rounded-full"
+                  source={{ uri: report.character.characterImageUrl }}
+                />
+              ) : (
+                <CupAvatar size={176} />
+              )}
+            </View>
             <Text className="mt-4 font-extrabold text-2xl text-black">
               {report.character.characterName}
             </Text>
-            <Text className="mt-1 font-bold text-base text-black">
-              대화 시간{' '}
-              {formatSeconds(report.chatSession.actualDurationSeconds)}
+            <Text className="mt-1 font-medium text-base text-black/80">
+              대화 시간 {formatSeconds(report.chatSession.actualDurationSeconds)}
+            </Text>
+          </View>
+        </View>
+
+        <View className="mt-8 flex-1 rounded-t-[32px] bg-white px-6 py-8 shadow-sm">
+          <View className="flex-row items-center justify-between">
+            <View className="flex-row items-center">
+              <View className="h-9 w-9 items-center justify-center rounded-full bg-background-gray">
+                <PieChartIcon />
+              </View>
+              <Text className="ml-3 font-extrabold text-xl text-black">
+                대화 요약
+              </Text>
+            </View>
+            <Text className="font-extrabold text-2xl text-black/30">›</Text>
+          </View>
+
+          <View className="mt-5 min-h-[160px] rounded-2xl border border-black/10 bg-white px-4 py-5">
+            <Text className="font-regular text-base leading-7 text-black/70">
+              {report.summary.conversationSummary}
             </Text>
           </View>
 
-          <View className="mt-8 rounded-t-[32px] bg-white px-5 py-6">
-            <View className="flex-row items-center justify-between">
-              <View className="flex-row items-center">
-                <View className="h-9 w-9 items-center justify-center rounded-full bg-background-gray">
-                  <Text className="font-extrabold text-base text-black">
-                    요
-                  </Text>
-                </View>
-                <Text className="ml-3 font-extrabold text-xl text-black">
-                  대화 요약
-                </Text>
-              </View>
-              <Text className="font-extrabold text-2xl text-black/30">›</Text>
-            </View>
-            <View className="mt-5 rounded-2xl border border-black/10 bg-white px-4 py-5">
-              <Text className="font-regular text-base leading-7 text-black/70">
-                {report.summary.conversationSummary}
-              </Text>
-            </View>
-
-            <View className="mt-7 flex-row items-center">
+          <View className="mt-8 flex-row items-center justify-between">
+            <View className="flex-row items-center">
               <View className="h-9 w-9 items-center justify-center rounded-full bg-background-gray">
-                <Text className="font-extrabold text-base text-black">시</Text>
+                <HeadphonesIcon />
               </View>
               <Text className="ml-3 font-extrabold text-xl text-black">
                 대화 상세 내역
               </Text>
             </View>
-            <View className="mt-4 rounded-2xl bg-background-base px-4 py-4">
-              <Text className="font-bold text-sm leading-6 text-black/50">
-                시작 {formatDateTime(report.chatSession.startedAt)}
-                {'\n'}종료 {formatDateTime(report.chatSession.endedAt)}
-              </Text>
-            </View>
+            <Text className="font-extrabold text-2xl text-black/30">›</Text>
           </View>
+          
+          <View className="mt-5 pb-8" />
         </View>
       </ScrollView>
     </View>

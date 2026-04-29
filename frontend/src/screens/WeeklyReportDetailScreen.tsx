@@ -1,4 +1,5 @@
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import DetailHeader from '../components/common/DetailHeader';
 import { useQuery } from '@tanstack/react-query';
 import { getWeeklyReport } from '../api/report/getWeeklyReport';
 import { DEFAULT_PROFILE_ID } from './mypage/mocks/profile';
@@ -27,16 +28,13 @@ function WeeklyReportDetailScreen({
 
   return (
     <View className="flex-1 bg-background-base">
-      <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
-        <View className="px-6 pb-8 pt-5">
-          <Pressable
-            accessibilityLabel="뒤로 가기"
-            accessibilityRole="button"
-            className="mb-4 h-11 w-11 items-center justify-center rounded-full bg-white"
-            onPress={onBack}
-          >
-            <Text className="font-extrabold text-2xl text-black">‹</Text>
-          </Pressable>
+      <DetailHeader title="주간 리포트" onBack={onBack} />
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="flex-grow"
+        showsVerticalScrollIndicator={false}
+      >
+        <View className="px-6 pb-8 pt-6">
           <WeeklyReportSection report={report} />
         </View>
       </ScrollView>

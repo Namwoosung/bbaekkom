@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import DetailHeader from '../components/common/DetailHeader';
 import { useMutation } from '@tanstack/react-query';
 import { Alert, Pressable, Text, View } from 'react-native';
 import Animated, {
@@ -88,23 +89,7 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
 
   return (
     <View className="flex-1 bg-background-base">
-      <View className="border-b border-black/5 bg-white px-6 py-4">
-        <View className="flex-row items-center justify-between">
-          <Pressable
-            accessibilityLabel="마이페이지로 돌아가기"
-            accessibilityRole="button"
-            className="h-12 w-12 items-start justify-center"
-            hitSlop={12}
-            onPress={() => navigate('Profile')}
-          >
-            <Text className="font-light text-4xl leading-10 text-black/40">
-              ‹
-            </Text>
-          </Pressable>
-          <Text className="font-extrabold text-2xl text-black">설정</Text>
-          <View className="h-12 w-12" />
-        </View>
-      </View>
+      <DetailHeader title="설정" onBack={() => navigate('Profile')} />
 
       <Animated.ScrollView
         className="flex-1 pt-6"

@@ -42,6 +42,10 @@ bin/
 .env.test.local
 .env.production.local
 *.dump
+secrets/
+*-service-account*.json
+*service-account*.json
+bbaekom-service-account.json
 
 # =========================
 # Frontend (React / Node.js)

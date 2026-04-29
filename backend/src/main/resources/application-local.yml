@@ -3,6 +3,9 @@ spring:
     activate:
       on-profile: local
 
+  flyway:
+    locations: classpath:db/migration,classpath:db/testdata
+
   # JPA & Hibernate 설정
   jpa:
     hibernate:

@@ -5,7 +5,11 @@ module.exports = {
       'dotenv-import',
       {
         allowUndefined: true,
-        allowlist: ['API_BASE_URL'],
+        allowlist: [
+          'API_BASE_URL',
+          'GOOGLE_WEB_CLIENT_ID',
+          'KAKAO_NATIVE_APP_KEY',
+        ],
         moduleName: '@env',
         path: '.env',
       },

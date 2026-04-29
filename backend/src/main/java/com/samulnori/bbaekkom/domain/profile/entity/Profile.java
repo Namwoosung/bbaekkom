@@ -41,10 +41,10 @@ public class Profile {
     private LocalDate birthDate;
 
     @Enumerated(EnumType.STRING)
-    @Column(length = 20)
+    @Column(nullable = false, length = 20)
     private Gender gender;
 
-    @Column(name = "development_level", columnDefinition = "tinyint unsigned")
+    @Column(name = "development_level", nullable = false, columnDefinition = "tinyint unsigned")
     private Integer developmentLevel;
 
     @Column(name = "last_selected_at")
@@ -56,5 +56,48 @@ public class Profile {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    public static Profile create(User user, String name, LocalDate birthDate, Gender gender, Integer developmentLevel) {
+        Profile profile = new Profile();
+        profile.user = user;
+        profile.name = name;
+        profile.birthDate = birthDate;
+        profile.gender = gender;
+        profile.developmentLevel = developmentLevel;
+        LocalDateTime now = LocalDateTime.now();
+        profile.createdAt = now;
+        profile.updatedAt = now;
+        profile.lastSelectedAt = null; // 생성 시에는 선택되지 않은 상태로 둡니다.
+        return profile;
+    }
 
+    public boolean update(String name, LocalDate birthDate, Gender gender, Integer developmentLevel) {
+        boolean isUpdated = false;
+        
+        if (name != null && !name.equals(this.name)) {
+            this.name = name;
+            isUpdated = true;
+        }
+        if (birthDate != null && !birthDate.equals(this.birthDate)) {
+            this.birthDate = birthDate;
+            isUpdated = true;
+        }
+        if (gender != null && !gender.equals(this.gender)) {
+            this.gender = gender;
+            isUpdated = true;
+        }
+        if (developmentLevel != null && !developmentLevel.equals(this.developmentLevel)) {
+            this.developmentLevel = developmentLevel;
+            isUpdated = true;
+        }
+        
+        if (isUpdated) {
+            this.updatedAt = LocalDateTime.now();
+        }
+        
+        return isUpdated;
+    }
+
+    public void select() {
+        this.lastSelectedAt = LocalDateTime.now();
+    }
 }

@@ -2,7 +2,7 @@
 
 <!--- ex) 이슈번호 - JIRA 링크 -->
 
-[\[이슈번호\]](지라 링크)
+[S14P31B108-이슈번호](https://ssafy.atlassian.net/browse/S14P31B108-이슈번호)
 
 ## 📝 작업 내용
 

@@ -1,31 +1,49 @@
-import { Alert, StatusBar, useColorScheme, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, StatusBar, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { useState } from 'react';
-import { launchImageLibrary } from 'react-native-image-picker';
+import {
+  launchCamera,
+  launchImageLibrary,
+  type ImagePickerResponse,
+} from 'react-native-image-picker';
+import { refreshAccessToken } from './src/api/auth/refreshAccessToken';
 import QueryProvider from './src/app/providers/QueryProvider';
 import BottomBar from './src/components/BottomBar';
-import CollectionScreen from './src/screens/CollectionScreen';
-import ConversationScreen from './src/screens/ConversationScreen';
-import HomeScreen from './src/screens/HomeScreen';
-import ImageUploadModal from './src/screens/home/components/ImageUploadModal';
-import ObjectPhotoConfirmScreen from './src/screens/ObjectPhotoConfirmScreen';
-import ProfileScreen from './src/screens/ProfileScreen';
+import ImageUploadModal from './src/components/ImageUploadModal';
+import { initializeGoogleSignIn } from './src/lib/google';
+import { initializeKakao } from './src/lib/kakao';
+import LoginScreen from './src/screens/auth/LoginScreen';
+import CollectionScreen from './src/screens/collection/CollectionScreen';
+import ConversationScreen from './src/screens/conversation/ConversationScreen';
+import HomeScreen from './src/screens/home/HomeScreen';
+import ObjectPhotoConfirmScreen from './src/screens/object-photo/ObjectPhotoConfirmScreen';
+import ProfileOnboardingScreen from './src/screens/profile/ProfileOnboardingScreen';
+import ProfileScreen from './src/screens/profile/ProfileScreen';
+import ProfileSelectScreen from './src/screens/profile/ProfileSelectScreen';
 import ReportScreen, {
   type ReportVisibleMonth,
-} from './src/screens/ReportScreen';
-import ChatReportDetailScreen from './src/screens/ChatReportDetailScreen';
-import ChatDetailScreen from './src/screens/ChatDetailScreen';
-import LoginScreen from './src/screens/LoginScreen';
-import ProfileSelectScreen from './src/screens/ProfileSelectScreen';
-import ProfileOnboardingScreen from './src/screens/ProfileOnboardingScreen';
-import SettingsScreen from './src/screens/SettingsScreen';
-import WeeklyReportDetailScreen from './src/screens/WeeklyReportDetailScreen';
+} from './src/screens/report/ReportScreen';
+import ChatDetailScreen from './src/screens/report/ChatDetailScreen';
+import ChatReportDetailScreen from './src/screens/report/ChatReportDetailScreen';
+import WeeklyReportDetailScreen from './src/screens/report/WeeklyReportDetailScreen';
+import SettingsScreen from './src/screens/settings/SettingsScreen';
+import {
+  clearRefreshToken,
+  getRefreshToken,
+  saveRefreshToken,
+} from './src/services/authTokenStorage';
+import { useAuthStore } from './src/store/useAuthStore';
 import { useImageUploadModalStore } from './src/store/useImageUploadModalStore';
 import { useObjectPhotoStore } from './src/store/useObjectPhotoStore';
 import type { ScreenName } from './src/types/navigation';
 
 function App() {
   const isDarkMode = useColorScheme() === 'dark';
+
+  useEffect(() => {
+    initializeGoogleSignIn();
+    initializeKakao();
+  }, []);
 
   return (
     <SafeAreaProvider>
@@ -39,6 +57,7 @@ function App() {
 
 function AppContent() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isBootstrappingAuth, setIsBootstrappingAuth] = useState(true);
   const [activeScreen, setActiveScreen] = useState<ScreenName>(
     isAuthenticated ? 'ProfileSelect' : 'Login',
   );
@@ -53,6 +72,8 @@ function AppContent() {
   const [selectedChatSessionId, setSelectedChatSessionId] = useState<
     string | null
   >(null);
+  const setAccessToken = useAuthStore((state) => state.setAccessToken);
+  const clearAccessToken = useAuthStore((state) => state.clearAccessToken);
   const closeImageUploadModal = useImageUploadModalStore(
     (state) => state.close,
   );
@@ -62,6 +83,30 @@ function AppContent() {
   const setSelectedImage = useObjectPhotoStore(
     (state) => state.setSelectedImage,
   );
+
+  useEffect(() => {
+    const bootstrapAuth = async () => {
+      try {
+        const refreshToken = await getRefreshToken();
+        if (!refreshToken) {
+          return;
+        }
+
+        const refreshed = await refreshAccessToken({ refreshToken });
+        setAccessToken(refreshed.accessToken);
+        await saveRefreshToken(refreshed.refreshToken);
+        setIsAuthenticated(true);
+        setActiveScreen('ProfileSelect');
+      } catch {
+        clearAccessToken();
+        await clearRefreshToken();
+      } finally {
+        setIsBootstrappingAuth(false);
+      }
+    };
+
+    bootstrapAuth();
+  }, [clearAccessToken, setAccessToken]);
 
   const handleLogin = () => {
     setIsAuthenticated(true);
@@ -91,6 +136,41 @@ function AppContent() {
     activeScreen !== 'ChatReportDetail' &&
     activeScreen !== 'ChatDetail';
 
+  const handleImagePickerResponse = (result: ImagePickerResponse) => {
+    if (result.didCancel) {
+      return;
+    }
+
+    if (result.errorCode) {
+      Alert.alert(
+        '이미지 선택 실패',
+        result.errorMessage ?? '이미지를 선택하지 못했어요.',
+      );
+      return;
+    }
+
+    const image = result.assets?.[0];
+
+    if (!image?.uri) {
+      Alert.alert('이미지 선택 실패', '선택한 이미지 정보를 찾지 못했어요.');
+      return;
+    }
+
+    setSelectedImage(image);
+    setActiveScreen('ObjectPhotoConfirm');
+  };
+
+  const handleCameraPress = async () => {
+    closeImageUploadModal();
+
+    const result = await launchCamera({
+      mediaType: 'photo',
+      saveToPhotos: false,
+    });
+
+    handleImagePickerResponse(result);
+  };
+
   const handleImageUploadPress = async () => {
     closeImageUploadModal();
 
@@ -99,28 +179,23 @@ function AppContent() {
       selectionLimit: 1,
     });
 
-    if (result.didCancel) {
-      return;
-    }
-
-    if (result.errorCode) {
-      Alert.alert(
-        '이미지 선택 실패',
-        result.errorMessage ?? '이미지를 선택하지 못했습니다.',
-      );
-      return;
-    }
-
-    const image = result.assets?.[0];
-
-    if (!image?.uri) {
-      Alert.alert('이미지 선택 실패', '선택한 이미지 정보를 찾지 못했습니다.');
-      return;
-    }
-
-    setSelectedImage(image);
-    setActiveScreen('ObjectPhotoConfirm');
+    handleImagePickerResponse(result);
   };
+
+  if (isBootstrappingAuth) {
+    return (
+      <SafeAreaView
+        className="flex-1 bg-background-base"
+        edges={['top', 'bottom']}
+      >
+        <View className="flex-1 items-center justify-center px-6">
+          <Text className="text-center font-bold text-base text-zinc-600">
+            로그인 정보를 확인하고 있어요...
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView
@@ -159,6 +234,7 @@ function AppContent() {
         )}
         <ImageUploadModal
           visible={isImageUploadModalOpen}
+          onCameraPress={handleCameraPress}
           onClose={closeImageUploadModal}
           onUploadPress={handleImageUploadPress}
         />

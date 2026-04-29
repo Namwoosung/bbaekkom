@@ -10,10 +10,12 @@ type DetailHeaderProps = {
 function DetailHeader({ title, onBack, theme = 'white' }: DetailHeaderProps) {
   const insets = useSafeAreaInsets();
   const isWhite = theme === 'white';
-  
+
   return (
-    <View 
-      className={`px-6 pb-4 ${isWhite ? 'bg-white border-b border-black/5' : ''}`}
+    <View
+      className={`px-6 pb-4 ${
+        isWhite ? 'border-b border-black/5 bg-white' : ''
+      }`}
       style={{ paddingTop: Math.max(insets.top, 20) }}
     >
       <View className="flex-row items-center justify-between">
@@ -24,7 +26,9 @@ function DetailHeader({ title, onBack, theme = 'white' }: DetailHeaderProps) {
           hitSlop={12}
           onPress={onBack}
         >
-          <Text className="font-light text-4xl leading-10 text-black/40">‹</Text>
+          <Text className="font-light text-4xl leading-10 text-black/40">
+            ‹
+          </Text>
         </Pressable>
         <Text className="font-extrabold text-2xl text-black">{title}</Text>
         <View className="h-12 w-12" />

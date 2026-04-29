@@ -10,6 +10,7 @@ const EMOTION_COLOR_CLASSES = [
   'bg-button-pink',
   'bg-profile-green',
 ];
+
 function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
   return (
     <View className="gap-5">
@@ -77,10 +78,11 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
                 <View className="mb-1 flex-row items-center justify-between">
                   <View className="flex-row items-center">
                     <View
-                      className={`mr-2 h-3 w-3 rounded-full ${EMOTION_COLOR_CLASSES[
-                        index % EMOTION_COLOR_CLASSES.length
+                      className={`mr-2 h-3 w-3 rounded-full ${
+                        EMOTION_COLOR_CLASSES[
+                          index % EMOTION_COLOR_CLASSES.length
                         ]
-                        }`}
+                      }`}
                     />
                     <Text className="font-bold text-sm text-black">
                       {emotion.emotionName}
@@ -183,7 +185,13 @@ function EmotionDonut({ scores }: { scores: EmotionScore[] }) {
         <Circle cx="27" cy="16" r="2.5" fill="#555555" />
         <Circle cx="9" cy="21" r="3.5" fill="#FF859F" opacity="0.3" />
         <Circle cx="31" cy="21" r="3.5" fill="#FF859F" opacity="0.3" />
-        <Path d="M14 23 Q20 29 26 23" stroke="#555555" strokeWidth="2.5" strokeLinecap="round" fill="none" />
+        <Path
+          d="M14 23 Q20 29 26 23"
+          stroke="#555555"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          fill="none"
+        />
       </G>
     </Svg>
   );

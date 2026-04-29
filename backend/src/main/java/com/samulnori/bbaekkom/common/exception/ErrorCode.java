@@ -19,6 +19,8 @@ public enum ErrorCode {
     INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다."),
     /** 잘못된 요청 값 (유효성 검사 실패 등) */
     INVALID_INPUT_VALUE(HttpStatus.BAD_REQUEST, "잘못된 요청 값입니다."),
+    /** 변경된 내용이 없음 */
+    NO_CHANGES_DETECTED(HttpStatus.BAD_REQUEST, "수정할 내용이 없습니다."),
     /** 요청한 리소스를 찾을 수 없음 */
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 리소스를 찾을 수 없습니다."),
     /** 지원하지 않는 HTTP 메서드 */
@@ -65,6 +67,8 @@ public enum ErrorCode {
     // ========================
     /** 존재하지 않는 프로필 */
     PROFILE_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 프로필입니다."),
+    /** 프로필 개수 초과 */
+    PROFILE_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "프로필은 최대 4개까지 생성할 수 있습니다."),
 
     // ========================
     // 캐릭터 (Character)
@@ -83,6 +87,8 @@ public enum ErrorCode {
     CHAT_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 채팅 세션입니다."),
     /** 이미 종료된 채팅 세션 */
     CHAT_SESSION_ALREADY_ENDED(HttpStatus.BAD_REQUEST, "이미 종료된 대화 세션입니다."),
+    /** 대화 리포트 조회 불가 상태 */
+    CHAT_SESSION_REPORT_NOT_READY(HttpStatus.BAD_REQUEST, "종료되지 않은 대화 세션은 리포트를 조회할 수 없습니다."),
     /** 음성 파일 누락 */
     CHAT_AUDIO_FILE_REQUIRED(HttpStatus.BAD_REQUEST, "음성 파일은 필수입니다."),
     /** 지원하지 않는 음성 파일 형식 */

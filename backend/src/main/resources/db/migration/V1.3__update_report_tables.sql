@@ -1,4 +1,3 @@
-use bbaekkom;
 SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS report_emotions;
@@ -38,7 +37,10 @@ CREATE TABLE reports (
     development_summary TEXT NOT NULL,
 
     INDEX idx_reports_profile (profile_id),
-    INDEX idx_reports_period (period_start_date, period_end_date)
+    INDEX idx_reports_period (period_start_date, period_end_date),
+
+    CONSTRAINT fk_reports_profile
+        FOREIGN KEY (profile_id) REFERENCES profiles(profile_id) ON DELETE CASCADE
 );
 
 -- ===============================

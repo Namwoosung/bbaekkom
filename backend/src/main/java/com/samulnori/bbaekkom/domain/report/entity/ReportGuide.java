@@ -15,6 +15,9 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import com.samulnori.bbaekkom.common.enums.Category;
+import com.samulnori.bbaekkom.domain.report.dto.ReportGuideContentDto;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Getter
@@ -35,8 +38,9 @@ public class ReportGuide {
     @Column(nullable = false)
     private Category category;
 
-    @Column(nullable = false, length = 2000)
-    private String content;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false, columnDefinition = "json")
+    private ReportGuideContentDto content;
 
 
 }

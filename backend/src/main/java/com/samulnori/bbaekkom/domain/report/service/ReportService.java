@@ -25,7 +25,7 @@ import com.samulnori.bbaekkom.domain.report.repository.ReportRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
-import java.time.temporal.IsoFields;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -161,15 +161,12 @@ public class ReportService {
         WeeklyReportDto weeklyReportDto = null;
         if (!reports.isEmpty()) {
             Report report = reports.get(0); // 하나의 날짜는 하나의 주간 리포트에 속한다고 가정
-            int reportYear = report.getPeriodStartDate().getYear();
-            int reportWeek = report.getPeriodStartDate().get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
-
             weeklyReportDto = WeeklyReportDto.builder()
                     .reportId(report.getId())
-                    .reportYear(reportYear)
-                    .reportWeek(reportWeek)
                     .periodStartDate(report.getPeriodStartDate())
                     .periodEndDate(report.getPeriodEndDate())
+                    .totalChatSessions(report.getTotalChatSessions())
+                    .totalChatDurationSeconds(report.getTotalChatDurationSeconds())
                     .createdAt(report.getCreatedAt())
                     .build();
         }

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import com.samulnori.bbaekkom.domain.report.dto.ReportGuideContentDto;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -55,7 +56,7 @@ public class WeeklyReportDetailResponse {
     @Builder
     public static class ParentingGuideDto {
         private final String category;
-        private final String content;
+        private final ReportGuideContentDto content;
     }
 
     @Getter

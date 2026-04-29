@@ -9,9 +9,9 @@ import lombok.Getter;
 @Builder
 public class WeeklyReportDto {
     private final Long reportId;
-    private final int reportYear;
-    private final int reportWeek;
     private final LocalDate periodStartDate;
     private final LocalDate periodEndDate;
+    private final Integer totalChatSessions;
+    private final Integer totalChatDurationSeconds;
     private final LocalDateTime createdAt;
 }

@@ -173,7 +173,10 @@ def build_context(case: Dict[str, Any], response: Dict[str, Any]) -> List[str]:
 
     guides = response.get("parenting_recommendation", {}).get("parenting_guides", [])
     guide_summary = " | ".join(
-        f"[{g['category']}] {g['content'][:80]}" for g in guides
+        f"[{g['category']}] {g['content'].get('observation', '')[:80]}"
+        if isinstance(g.get("content"), dict)
+        else f"[{g['category']}] {str(g.get('content', ''))[:80]}"
+        for g in guides
     )
 
     return [
@@ -192,8 +195,17 @@ def build_test_case(case: Dict[str, Any], response: Dict[str, Any]) -> LLMTestCa
         f"{req['name']} ({req['birth_date']}, 발달단계 {req['development_level']}) — "
         f"일주일 {len(req.get('chat_history', []))}개 세션"
     )
+    def _content_to_text(content: Any) -> str:
+        if isinstance(content, dict):
+            steps = "\n".join(
+                f"  {s.get('step')}. [{s.get('timing')}] {s.get('title')}: {s.get('description')}"
+                for s in content.get("guides", [])
+            )
+            return f"{content.get('observation', '')}\n{steps}"
+        return str(content)
+
     actual_output = "\n\n".join([
-        *(f"[{g['category']}] {g['content']}" for g in parenting.get("parenting_guides", [])),
+        *(f"[{g['category']}]\n{_content_to_text(g['content'])}" for g in parenting.get("parenting_guides", [])),
         f"[요약] {parenting.get('parenting_recommendation_summary', '')}",
     ])
 

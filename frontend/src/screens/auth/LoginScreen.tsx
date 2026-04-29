@@ -212,18 +212,20 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
       await completeLogin(loginData);
     } catch (error) {
       if (isErrorWithCode(error)) {
-        if (error.code === statusCodes.SIGN_IN_CANCELLED) {
+        const googleErrorCode = error.code;
+
+        if (googleErrorCode === statusCodes.SIGN_IN_CANCELLED) {
           return;
         }
 
-        if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        if (googleErrorCode === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
           setGoogleLoginError(
             'Google Play 서비스를 사용할 수 없어요. 업데이트 후 다시 시도해주세요.',
           );
           return;
         }
 
-        if (error.code === statusCodes.IN_PROGRESS) {
+        if (googleErrorCode === statusCodes.IN_PROGRESS) {
           return;
         }
       }

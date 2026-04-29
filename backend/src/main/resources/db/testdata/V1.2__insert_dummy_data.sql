@@ -4,8 +4,6 @@
 -- personalities, users -> profiles -> characters -> faces / hidden_prompts
 -- -> chat_sessions -> chat_messages -> reports -> report_keywords / report_guides
 
-USE `bbaekkom`;
-
 -- ---------------------------------------------------------------------------
 -- Personality master data
 -- 1. 까칠한 성격  2. 소심한 성격  3. 밝은 성격

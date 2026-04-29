@@ -53,6 +53,30 @@ class STTModelException(BaseAppException):
             data=data
         )
 
+class TTSValidationException(BaseAppException):
+    """
+    TTS 요청 데이터가 올바르지 않을 때 발생하는 예외입니다.
+    """
+    def __init__(self, message: str, data: Optional[dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            status_code=400,
+            error_code="TTS_VALIDATION_ERROR",
+            data=data
+        )
+
+class TTSProviderException(BaseAppException):
+    """
+    Gemini TTS 호출 또는 응답 처리 중 문제가 발생했을 때 발생하는 예외입니다.
+    """
+    def __init__(self, message: str, data: Optional[dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            status_code=502,
+            error_code="TTS_PROVIDER_ERROR",
+            data=data
+        )
+
 class ValidationException(BaseAppException):
     """
     비즈니스 로직 검증 에러

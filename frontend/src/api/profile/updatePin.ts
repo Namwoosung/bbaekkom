@@ -1,18 +1,10 @@
 import { api, type ApiResponse } from '../api';
 
-export async function updatePin(
-  pin: string,
-  accessToken?: string,
-): Promise<void> {
+export async function updatePin(pin: string): Promise<null> {
   const response = await api.patch<ApiResponse<null>>(
     '/users/me/pin',
     { pin },
-    { accessToken },
   );
 
-  const json = response.data;
-
-  if (json.status !== 200) {
-    throw new Error(json.message || 'PIN을 설정하지 못했습니다.');
-  }
+  return response.data.data;
 }

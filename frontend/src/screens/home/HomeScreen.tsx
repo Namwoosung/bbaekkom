@@ -1,9 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { Pressable, Text, View } from 'react-native';
-import Svg, {
-  Circle,
-  Path,
-} from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { startConversation } from '../../api/conversation/startConversation';
 import { useConversationStore } from '../../store/useConversationStore';
 import { useImageUploadModalStore } from '../../store/useImageUploadModalStore';

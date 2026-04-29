@@ -83,6 +83,7 @@ env/
 .coverage
 htmlcov/
 .deepeval/
+ai/app/domains/vision_generator/generated/*
 
 # =========================
 # AI Assistants

@@ -9,7 +9,7 @@ from openai import AsyncOpenAI
 from app.core.config import settings
 
 
-GMS_JUDGE_MODEL = "gpt-4.1-mini"
+GMS_JUDGE_MODEL = "gpt-5.2"
 
 
 class GMSJudgeModel(DeepEvalBaseLLM):
@@ -57,7 +57,7 @@ class GMSJudgeModel(DeepEvalBaseLLM):
             messages=[{"role": "user", "content": prompt}],
             max_completion_tokens=1000,
             logprobs=True,
-            top_logprobs=top_logprobs,
+            top_logprobs=min(top_logprobs, 5),  # gpt-5.x: max top_logprobs is 5
             response_format={"type": "json_object"},
         )
         return response, 0

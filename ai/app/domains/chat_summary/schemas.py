@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import Enum
-from typing import List
+from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -12,9 +12,9 @@ class SenderType(str, Enum):
 
 class ChatSummaryCharacter(BaseModel):
     character_name: str = Field(alias="characterName")
-    object_name: str = Field(alias="objectName")
+    object_name: Optional[str] = Field(default=None, alias="objectName")
     personality: str
-    speaking_style: str = Field(alias="speakingStyle")
+    speaking_style: Optional[str] = Field(default=None, alias="speakingStyle")
 
 
 class ChatSummaryMessage(BaseModel):

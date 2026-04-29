@@ -1,5 +1,6 @@
 package com.samulnori.bbaekkom.domain.auth.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -19,4 +20,9 @@ public class TokenResponse {
     private final boolean isNewUser;
     /** 사용자의 PIN 번호 설정 여부 */
     private final boolean hasPin;
+
+    @JsonProperty("isNewUser")
+    public boolean isNewUser() {
+        return isNewUser;
+    }
 }

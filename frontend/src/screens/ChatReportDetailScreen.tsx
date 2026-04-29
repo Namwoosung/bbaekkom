@@ -10,6 +10,7 @@ import { MOCK_CHAT_REPORT } from './report/mocks/report';
 type ChatReportDetailScreenProps = {
   chatSessionId: string | null;
   onBack: () => void;
+  onChatDetailPress: (chatSessionId: string) => void;
 };
 
 function PieChartIcon() {
@@ -33,6 +34,7 @@ function HeadphonesIcon() {
 function ChatReportDetailScreen({
   chatSessionId,
   onBack,
+  onChatDetailPress,
 }: ChatReportDetailScreenProps) {
   const targetChatSessionId = chatSessionId ?? MOCK_CHAT_REPORT.chatSessionId;
   const chatQuery = useQuery({
@@ -78,16 +80,13 @@ function ChatReportDetailScreen({
         </View>
 
         <View className="mt-8 flex-1 rounded-t-[32px] bg-white px-6 py-8 shadow-sm">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center">
-              <View className="h-9 w-9 items-center justify-center rounded-full bg-background-gray">
-                <PieChartIcon />
-              </View>
-              <Text className="ml-3 font-extrabold text-xl text-black">
-                대화 요약
-              </Text>
+          <View className="flex-row items-center">
+            <View className="h-9 w-9 items-center justify-center rounded-full bg-background-gray">
+              <PieChartIcon />
             </View>
-            <Text className="font-extrabold text-2xl text-black/30">›</Text>
+            <Text className="ml-3 font-extrabold text-xl text-black">
+              대화 요약
+            </Text>
           </View>
 
           <View className="mt-5 min-h-[160px] rounded-2xl border border-black/10 bg-white px-4 py-5">
@@ -96,7 +95,11 @@ function ChatReportDetailScreen({
             </Text>
           </View>
 
-          <View className="mt-8 flex-row items-center justify-between">
+          <Pressable
+            accessibilityRole="button"
+            className="mt-8 flex-row items-center justify-between"
+            onPress={() => onChatDetailPress(targetChatSessionId)}
+          >
             <View className="flex-row items-center">
               <View className="h-9 w-9 items-center justify-center rounded-full bg-background-gray">
                 <HeadphonesIcon />
@@ -106,7 +109,7 @@ function ChatReportDetailScreen({
               </Text>
             </View>
             <Text className="font-extrabold text-2xl text-black/30">›</Text>
-          </View>
+          </Pressable>
           
           <View className="mt-5 pb-8" />
         </View>

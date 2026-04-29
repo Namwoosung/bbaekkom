@@ -10,7 +10,8 @@ export type ScreenName =
   | 'Conversation'
   | 'ObjectPhotoConfirm'
   | 'WeeklyReportDetail'
-  | 'ChatReportDetail';
+  | 'ChatReportDetail'
+  | 'ChatDetail';
 
 export type TabItem = {
   key: ScreenName;

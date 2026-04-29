@@ -14,6 +14,7 @@ import ReportScreen, {
   type ReportVisibleMonth,
 } from './src/screens/ReportScreen';
 import ChatReportDetailScreen from './src/screens/ChatReportDetailScreen';
+import ChatDetailScreen from './src/screens/ChatDetailScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import ProfileSelectScreen from './src/screens/ProfileSelectScreen';
 import ProfileOnboardingScreen from './src/screens/ProfileOnboardingScreen';
@@ -87,7 +88,8 @@ function AppContent() {
     activeScreen !== 'ProfileOnboarding' &&
     activeScreen !== 'ObjectPhotoConfirm' &&
     activeScreen !== 'WeeklyReportDetail' &&
-    activeScreen !== 'ChatReportDetail';
+    activeScreen !== 'ChatReportDetail' &&
+    activeScreen !== 'ChatDetail';
 
   const handleImageUploadPress = async () => {
     closeImageUploadModal();
@@ -139,6 +141,10 @@ function AppContent() {
               setSelectedChatSessionId(chatSessionId);
               setActiveScreen('ChatReportDetail');
             }}
+            onChatDetailPress={(chatSessionId) => {
+              setSelectedChatSessionId(chatSessionId);
+              setActiveScreen('ChatDetail');
+            }}
             onChangeReportSelectedDate={setReportSelectedDate}
             onChangeReportVisibleMonth={setReportVisibleMonth}
             onReportBack={() => setActiveScreen('Report')}
@@ -166,6 +172,7 @@ function CurrentScreen({
   navigate,
   onLogin,
   onChatReportPress,
+  onChatDetailPress,
   onChangeReportSelectedDate,
   onChangeReportVisibleMonth,
   onReportBack,
@@ -179,6 +186,7 @@ function CurrentScreen({
   navigate: (screen: ScreenName) => void;
   onLogin: () => void;
   onChatReportPress: (chatSessionId: string) => void;
+  onChatDetailPress: (chatSessionId: string) => void;
   onChangeReportSelectedDate: (date: string) => void;
   onChangeReportVisibleMonth: (visibleMonth: ReportVisibleMonth) => void;
   onReportBack: () => void;
@@ -220,6 +228,14 @@ function CurrentScreen({
         <ChatReportDetailScreen
           chatSessionId={selectedChatSessionId}
           onBack={onReportBack}
+          onChatDetailPress={onChatDetailPress}
+        />
+      );
+    case 'ChatDetail':
+      return (
+        <ChatDetailScreen
+          chatSessionId={selectedChatSessionId}
+          onBack={() => navigate('ChatReportDetail')}
         />
       );
     case 'Profile':

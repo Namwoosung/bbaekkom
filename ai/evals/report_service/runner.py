@@ -3,6 +3,7 @@ import json
 import sys
 import time
 from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -173,7 +174,10 @@ def build_context(case: Dict[str, Any], response: Dict[str, Any]) -> List[str]:
 
     guides = response.get("parenting_recommendation", {}).get("parenting_guides", [])
     guide_summary = " | ".join(
-        f"[{g['category']}] {g['content'][:80]}" for g in guides
+        f"[{g['category']}] {g['content'].get('observation', '')[:80]}"
+        if isinstance(g.get("content"), dict)
+        else f"[{g['category']}] {str(g.get('content', ''))[:80]}"
+        for g in guides
     )
 
     return [
@@ -192,8 +196,17 @@ def build_test_case(case: Dict[str, Any], response: Dict[str, Any]) -> LLMTestCa
         f"{req['name']} ({req['birth_date']}, 발달단계 {req['development_level']}) — "
         f"일주일 {len(req.get('chat_history', []))}개 세션"
     )
+    def _content_to_text(content: Any) -> str:
+        if isinstance(content, dict):
+            steps = "\n".join(
+                f"  {s.get('step')}. [{s.get('timing')}] {s.get('title')}: {s.get('description')}"
+                for s in content.get("guides", [])
+            )
+            return f"{content.get('observation', '')}\n{steps}"
+        return str(content)
+
     actual_output = "\n\n".join([
-        *(f"[{g['category']}] {g['content']}" for g in parenting.get("parenting_guides", [])),
+        *(f"[{g['category']}]\n{_content_to_text(g['content'])}" for g in parenting.get("parenting_guides", [])),
         f"[요약] {parenting.get('parenting_recommendation_summary', '')}",
     ])
 
@@ -226,13 +239,13 @@ def score_case(
     }
 
 
-def write_summary_csv(deepeval_results: List[Dict[str, Any]]) -> None:
+def write_summary_csv(deepeval_results: List[Dict[str, Any]], run_dir: Path) -> None:
     success_rows = [r for r in deepeval_results if r.get("deepeval")]
     if not success_rows:
         return
 
     metric_names = list(success_rows[0]["deepeval"]["metrics"].keys())
-    path = REPORTS_DIR / "summary.csv"
+    path = run_dir / "summary.csv"
 
     with path.open("w", encoding="utf-8", newline="") as f:
         writer = csv.writer(f)
@@ -245,7 +258,7 @@ def write_summary_csv(deepeval_results: List[Dict[str, Any]]) -> None:
             ])
 
 
-def write_summary_md(deepeval_results: List[Dict[str, Any]]) -> None:
+def write_summary_md(deepeval_results: List[Dict[str, Any]], run_dir: Path) -> None:
     success_rows = [r for r in deepeval_results if r.get("deepeval")]
     if not success_rows:
         return
@@ -279,7 +292,7 @@ def write_summary_md(deepeval_results: List[Dict[str, Any]]) -> None:
     for row in success_rows:
         lines.append(f"| {row['case_id']} | {row['deepeval']['final_score']:.4f} |")
 
-    (REPORTS_DIR / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (run_dir / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def run() -> None:
@@ -290,6 +303,8 @@ def run() -> None:
     validate_gms_key()
 
     cases = load_cases_from_db()
+    run_dir = REPORTS_DIR / datetime.now().strftime("%Y%m%d_%H%M%S")
+    run_dir.mkdir(parents=True)
 
     from app.main import app
 
@@ -352,16 +367,16 @@ def run() -> None:
 
             print(f"[FAIL] {case_id} - {e}")
 
-    with (REPORTS_DIR / "raw_results.json").open("w", encoding="utf-8") as f:
+    with (run_dir / "raw_results.json").open("w", encoding="utf-8") as f:
         json.dump(raw_results, f, ensure_ascii=False, indent=2, default=str)
 
-    with (REPORTS_DIR / "eval_results.json").open("w", encoding="utf-8") as f:
+    with (run_dir / "eval_results.json").open("w", encoding="utf-8") as f:
         json.dump(all_results, f, ensure_ascii=False, indent=2)
 
-    write_summary_csv(all_results)
-    write_summary_md(all_results)
+    write_summary_csv(all_results, run_dir)
+    write_summary_md(all_results, run_dir)
 
-    print(f"Saved raw_results.json and eval_results.json to: {REPORTS_DIR}")
+    print(f"Saved results to: {run_dir}")
 
 
 if __name__ == "__main__":

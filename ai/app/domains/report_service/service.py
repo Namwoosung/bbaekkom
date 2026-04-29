@@ -28,6 +28,9 @@ client = AsyncOpenAI(
 
 
 def _compute_age_description(birth_date: date, today: date) -> str:
+    '''
+    나이 계산
+    '''
     years = today.year - birth_date.year
     months = today.month - birth_date.month
     if today.day < birth_date.day:
@@ -39,6 +42,9 @@ def _compute_age_description(birth_date: date, today: date) -> str:
 
 
 def _build_chat_history_text(chat_history: List[ChatSession]) -> str:
+    '''
+    세션으로부터 대화 목록 불러와, 주간 대화 기록 생성
+    '''
     lines = []
     for i, session in enumerate(chat_history, start=1):
         start = session.start_at.strftime("%Y-%m-%d %H:%M")
@@ -55,7 +61,7 @@ def _build_chat_history_text(chat_history: List[ChatSession]) -> str:
 
 async def generate_parenting_report(request: ReportRequest) -> ReportResponse:
     """
-    주간 채팅 기록을 분석하여 부모용 육아 가이드를 생성합니다.
+    주간 대화 기록을 분석하여 부모용 육아 가이드를 생성합니다.
     """
     if not request.chat_history:
         raise ValidationException(

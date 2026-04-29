@@ -8,7 +8,9 @@ export type ScreenName =
   | 'ProfileOnboarding'
   | 'Settings'
   | 'Conversation'
-  | 'ObjectPhotoConfirm';
+  | 'ObjectPhotoConfirm'
+  | 'WeeklyReportDetail'
+  | 'ChatReportDetail';
 
 export type TabItem = {
   key: ScreenName;

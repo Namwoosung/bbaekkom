@@ -10,6 +10,12 @@ import {
 } from 'react-native';
 import Button from '../Button';
 
+const PIN_LENGTH = 4;
+const PIN_INDICATOR_ITEMS = Array.from(
+  { length: PIN_LENGTH },
+  (_, index) => index,
+);
+
 type NewUserPinSetupModalProps = {
   visible: boolean;
   isSaving: boolean;
@@ -36,17 +42,17 @@ function NewUserPinSetupModal({
       return 'PIN 번호를 입력해주세요.';
     }
 
-    if (pin.length !== 4) {
+    if (pin.length !== PIN_LENGTH) {
       return 'PIN은 숫자 4자리로 설정해주세요.';
     }
 
     return '';
   }, [isTouched, pin]);
 
-  const isValid = /^\d{4}$/.test(pin);
+  const isValid = pin.length === PIN_LENGTH;
 
   const handleChangePin = (value: string) => {
-    setPin(value.replace(/\D/g, '').slice(0, 4));
+    setPin(value.replace(/\D/g, '').slice(0, PIN_LENGTH));
   };
 
   const handleSubmit = async () => {
@@ -92,7 +98,7 @@ function NewUserPinSetupModal({
             onPress={() => inputRef.current?.focus()}
           >
             <View className="mb-4 flex-row gap-3">
-              {[0, 1, 2, 3].map((index) => (
+              {PIN_INDICATOR_ITEMS.map((index) => (
                 <View
                   key={index}
                   className={`h-4 w-4 rounded-full ${
@@ -108,7 +114,7 @@ function NewUserPinSetupModal({
               ref={inputRef}
               className="absolute h-1 w-1 opacity-0"
               keyboardType="number-pad"
-              maxLength={4}
+              maxLength={PIN_LENGTH}
               onBlur={() => setIsTouched(true)}
               onChangeText={handleChangePin}
               secureTextEntry

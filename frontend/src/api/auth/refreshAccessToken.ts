@@ -1,5 +1,6 @@
-import { tokenRefreshClient, type ApiResponse } from '../api';
+import { type ApiResponse } from '../api';
 import type { SocialLoginData } from './socialLogin';
+import { tokenRefreshClient } from './tokenRefreshClient';
 
 export interface RefreshAccessTokenRequest {
   refreshToken: string;

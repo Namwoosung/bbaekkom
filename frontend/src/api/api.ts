@@ -1,5 +1,6 @@
 import { API_BASE_URL } from '@env';
 import axios, { AxiosHeaders } from 'axios';
+import { tokenRefreshClient } from './auth/tokenRefreshClient';
 import {
   clearRefreshToken,
   getRefreshToken,
@@ -30,13 +31,6 @@ type TokenRefreshData = {
 };
 
 export const api = axios.create({
-  baseURL: BASE_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
-
-export const tokenRefreshClient = axios.create({
   baseURL: BASE_URL,
   headers: {
     'Content-Type': 'application/json',

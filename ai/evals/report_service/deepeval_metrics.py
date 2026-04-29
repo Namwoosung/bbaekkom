@@ -9,7 +9,7 @@ from openai import AsyncOpenAI
 from app.core.config import settings
 
 
-GMS_JUDGE_MODEL = "gpt-5.1"
+GMS_JUDGE_MODEL = "gpt-4.1-mini"
 
 
 class GMSJudgeModel(DeepEvalBaseLLM):

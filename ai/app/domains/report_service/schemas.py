@@ -41,21 +41,9 @@ class ReportRequest(BaseModel):
 
 # -- Response Schema --
 
-class GuideStep(BaseModel):
-    step: int
-    title: str
-    timing: str
-    description: str
-
-
-class GuideContent(BaseModel):
-    observation: str
-    guides: List[GuideStep]
-
-
 class ParentingGuide(BaseModel):
     category: Category
-    content: GuideContent
+    content: str
 
 
 class ParentingRecommendation(BaseModel):

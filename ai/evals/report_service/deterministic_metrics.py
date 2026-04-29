@@ -23,26 +23,15 @@ def check_required_fields(response: Dict[str, Any]) -> Dict[str, Any]:
         return {"passed": False, "errors": errors}
 
 
-def _guide_text_length(content: Any) -> int:
-    if isinstance(content, str):
-        return len(content)
-    if isinstance(content, dict):
-        total = len(content.get("observation", ""))
-        for step in content.get("guides", []):
-            total += len(step.get("description", ""))
-        return total
-    return 0
-
-
 def check_guide_content_length(response: Dict[str, Any]) -> Dict[str, Any]:
     """
-    각 가이드 content 텍스트 합산이 2000자를 초과하지 않는지 확인한다.
+    각 가이드 content가 2000자를 초과하지 않는지 확인한다.
     """
     guides = response.get("parenting_recommendation", {}).get("parenting_guides", [])
     violations = [
-        {"category": g.get("category"), "length": _guide_text_length(g.get("content"))}
+        {"category": g.get("category"), "length": len(g.get("content", ""))}
         for g in guides
-        if _guide_text_length(g.get("content")) > 2000
+        if len(g.get("content", "")) > 2000
     ]
 
     return {

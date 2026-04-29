@@ -21,6 +21,5 @@ export async function socialLogin(
     '/auth/login',
     request,
   );
-
   return response.data.data;
 }

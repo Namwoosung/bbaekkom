@@ -7,8 +7,6 @@ export async function saveRefreshToken(refreshToken: string) {
   await Keychain.setGenericPassword(REFRESH_TOKEN_KEY, refreshToken, {
     service: REFRESH_TOKEN_SERVICE,
   });
-
-  // TODO: accessToken storage policy will be handled after the auth flow is finalized.
 }
 
 export async function getRefreshToken() {

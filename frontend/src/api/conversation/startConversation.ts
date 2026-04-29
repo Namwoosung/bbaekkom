@@ -18,11 +18,5 @@ export async function startConversation(
     request,
     { accessToken },
   );
-  const json = response.data;
-
-  if (json.status !== 201) {
-    throw new Error(json.message || '대화 세션을 생성하지 못했습니다.');
-  }
-
-  return json.data;
+  return response.data.data;
 }

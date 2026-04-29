@@ -83,6 +83,8 @@ env/
 .coverage
 htmlcov/
 .deepeval/
+reports/
+cases/
 
 # =========================
 # AI Assistants

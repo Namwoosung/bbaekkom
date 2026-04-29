@@ -60,11 +60,13 @@ public class UserService {
      * 푸시 알람 설정을 토글(Toggle)합니다.
      *
      * @param userId 인증된 사용자 ID
+     * @return 갱신된 알람 설정 상태
      */
     @Transactional
-    public void togglePushNotification(Long userId) {
+    public NotificationSettingResponse togglePushNotification(Long userId) {
         User user = findUserOrThrow(userId);
         user.updatePushEnabled(!user.getIsPushEnabled());
+        return NotificationSettingResponse.from(user.getIsPushEnabled());
     }
 
     /**

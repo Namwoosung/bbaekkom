@@ -70,12 +70,13 @@ public class UserController {
      * 푸시 알람 설정 토글
      *
      * @param userId 인증된 사용자 ID
+     * @return 갱신된 알람 설정 상태
      */
     @PostMapping("/notifications/push/toggle")
-    public ResponseEntity<ApiResponse<Void>> togglePushNotification(
+    public ResponseEntity<ApiResponse<NotificationSettingResponse>> togglePushNotification(
             @AuthenticationPrincipal Long userId) {
-        userService.togglePushNotification(userId);
-        return ResponseEntity.ok(ApiResponse.success(200, "푸시 알람 설정 토글 성공"));
+        NotificationSettingResponse response = userService.togglePushNotification(userId);
+        return ResponseEntity.ok(ApiResponse.success(200, "푸시 알람 설정 토글 성공", response));
     }
 
     /**

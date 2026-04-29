@@ -71,8 +71,6 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/profiles/**").permitAll()
                         // 캐릭터(Character) API
                         .requestMatchers("/api/v1/characters/**").permitAll()
-                        // 채팅(Chat) API
-                        .requestMatchers("/api/v1/chats/**").authenticated()
                         // 보고서(Report) API
                         .requestMatchers("/api/v1/reports/**").permitAll()
                         // 위에 명시되지 않은 나머지 요청은 인증 필요

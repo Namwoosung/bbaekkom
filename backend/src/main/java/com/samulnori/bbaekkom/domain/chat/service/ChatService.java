@@ -153,7 +153,7 @@ public class ChatService {
         return ChatReportDetailResponse.from(profileId, encodedSessionId, chatSession);
     }
 
-    public void receiveVoiceMessage(
+    public void dispatchVoiceMessageToAi(
             Long userId,
             Long profileId,
             String encodedSessionId,
@@ -169,6 +169,7 @@ public class ChatService {
         ChatSession chatSession = findOwnedActiveSession(userId, profileId, encodedSessionId);
         ChatAiMessageRequest aiMessageRequest = createAiMessageRequest(audio);
 
+        // TODO. STT/AI 응답 메시지 저장 로직 추가 시 저장 범위에 맞는 @Transactional 경계를 명시한다.
         chatAiMessageDispatcher.dispatch(chatSession.getId(), aiMessageRequest, isInterrupted);
 
         log.info(

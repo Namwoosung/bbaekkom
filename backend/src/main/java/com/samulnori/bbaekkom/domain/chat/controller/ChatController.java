@@ -46,14 +46,14 @@ public class ChatController {
     }
 
     @PostMapping(value = "/{chat_session_id}/messages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<Void>> receiveVoiceMessage(
+    public ResponseEntity<ApiResponse<Void>> acceptVoiceMessage(
             @AuthenticationPrincipal Long currentUserId,
             @PathVariable("profile_id") @Positive Long profileId,
             @PathVariable("chat_session_id") String chatSessionId,
             @RequestParam("audio") MultipartFile audio,
             @RequestParam("isInterrupted") Boolean isInterrupted) {
 
-        chatService.receiveVoiceMessage(currentUserId, profileId, chatSessionId, audio, isInterrupted);
+        chatService.dispatchVoiceMessageToAi(currentUserId, profileId, chatSessionId, audio, isInterrupted);
 
         return ResponseEntity
                 .status(HttpStatus.ACCEPTED)

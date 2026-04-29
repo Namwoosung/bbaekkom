@@ -64,6 +64,21 @@ public class OwnershipValidator {
         return character;
     }
 
+    public Character validateCharacterOwnerInProfile(Long profileId, Long characterId, Long userId) {
+        Character character = characterRepository.findByIdWithProfile(characterId)
+                .orElseThrow(() -> new BbaekkomException(ErrorCode.CHARACTER_NOT_FOUND));
+
+        if (!character.getProfile().getId().equals(profileId)) {
+            throw new BbaekkomException(ErrorCode.FORBIDDEN);
+        }
+
+        if (!character.getProfile().getUser().getId().equals(userId)) {
+            throw new BbaekkomException(ErrorCode.FORBIDDEN);
+        }
+
+        return character;
+    }
+
     /**
      * 채팅 세션이 해당 사용자 소유인지 검증합니다.
      * 세션의 캐릭터 → profileId를 통해 프로필 소유권 검증에 위임합니다.
@@ -78,6 +93,21 @@ public class OwnershipValidator {
                 .orElseThrow(() -> new BbaekkomException(ErrorCode.CHAT_SESSION_NOT_FOUND));
 
         validateProfileOwner(chatSession.getCharacter().getProfile().getId(), userId);
+
+        return chatSession;
+    }
+
+    public ChatSession validateChatSessionOwnerInProfile(Long profileId, Long chatSessionId, Long userId) {
+        ChatSession chatSession = chatSessionRepository.findByIdWithProfile(chatSessionId)
+                .orElseThrow(() -> new BbaekkomException(ErrorCode.CHAT_SESSION_NOT_FOUND));
+
+        if (!chatSession.getCharacter().getProfile().getId().equals(profileId)) {
+            throw new BbaekkomException(ErrorCode.FORBIDDEN);
+        }
+
+        if (!chatSession.getCharacter().getProfile().getUser().getId().equals(userId)) {
+            throw new BbaekkomException(ErrorCode.FORBIDDEN);
+        }
 
         return chatSession;
     }

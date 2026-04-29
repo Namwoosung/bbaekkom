@@ -22,6 +22,8 @@ from app.domains.chat_summary.schemas import (
 logger = logging.getLogger(__name__)
 
 MAX_SUMMARY_CHUNK_CHARS = 6000
+DEFAULT_OBJECT_NAME = "알 수 없는 사물"
+DEFAULT_SPEAKING_STYLE = "부드럽고 짧게 말해요"
 
 client = AsyncOpenAI(
     api_key=settings.gms_key,
@@ -91,9 +93,9 @@ async def _summarize_messages(
 
     system_prompt = prompt_template.format(
         character_name=request.character.character_name,
-        object_name=request.character.object_name,
+        object_name=_resolve_optional_text(request.character.object_name, DEFAULT_OBJECT_NAME),
         personality=request.character.personality,
-        speaking_style=request.character.speaking_style,
+        speaking_style=_resolve_optional_text(request.character.speaking_style, DEFAULT_SPEAKING_STYLE),
     )
 
     response = await client.chat.completions.create(
@@ -195,6 +197,12 @@ def _format_message_line(message: ChatSummaryMessage) -> str:
     role = "아이" if message.sender_type == "USER" else "캐릭터"
     interrupted_note = " (아이가 이전 응답 중 새로 이어서 말한 발화)" if message.is_interrupted else ""
     return f"- [{message.created_at.isoformat()}] {role}{interrupted_note}: {message.content}"
+
+
+def _resolve_optional_text(value: str | None, default_value: str) -> str:
+    if value is None or value.strip() == "":
+        return default_value
+    return value
 
 
 def _parse_llm_json(content: str) -> Dict[str, Any]:

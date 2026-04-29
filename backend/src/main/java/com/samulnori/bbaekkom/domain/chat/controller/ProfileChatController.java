@@ -32,10 +32,8 @@ public class ProfileChatController {
 
     @GetMapping("/recent-timer")
     public ResponseEntity<ApiResponse<ChatRecentTimerResponse>> getRecentTimer(
+            @AuthenticationPrincipal Long currentUserId,
             @PathVariable("profile_id") @Positive Long profileId) {
-
-        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID로 교체 필요
-        Long currentUserId = 1L;
 
         ChatRecentTimerResponse response = chatService.getRecentTimer(currentUserId, profileId);
 

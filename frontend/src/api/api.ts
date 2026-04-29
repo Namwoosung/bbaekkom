@@ -45,7 +45,7 @@ export const tokenRefreshClient = axios.create({
 
 let refreshTokenRequest: Promise<TokenRefreshData> | null = null;
 
-api.interceptors.request.use(config => {
+api.interceptors.request.use((config) => {
   const accessToken = config.accessToken || useAuthStore.getState().accessToken;
 
   if (accessToken) {
@@ -60,13 +60,7 @@ async function requestTokenRefresh(refreshToken: string) {
     '/auth/token/refresh',
     { refreshToken },
   );
-  const json = response.data;
-
-  if (json.status !== 200) {
-    throw new Error(json.message || 'Failed to refresh token');
-  }
-
-  return json.data;
+  return response.data.data;
 }
 
 async function clearAuthState() {
@@ -75,8 +69,8 @@ async function clearAuthState() {
 }
 
 api.interceptors.response.use(
-  response => response,
-  async error => {
+  (response) => response,
+  async (error) => {
     if (!axios.isAxiosError(error) || !error.config) {
       return Promise.reject(error);
     }

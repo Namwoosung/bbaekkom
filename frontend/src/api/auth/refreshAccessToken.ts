@@ -12,11 +12,5 @@ export async function refreshAccessToken(
     '/auth/token/refresh',
     request,
   );
-  const json = response.data;
-
-  if (json.status !== 200) {
-    throw new Error(json.message || 'Failed to refresh token');
-  }
-
-  return json.data;
+  return response.data.data;
 }

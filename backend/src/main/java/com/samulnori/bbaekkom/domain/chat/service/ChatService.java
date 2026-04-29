@@ -5,7 +5,6 @@ import com.samulnori.bbaekkom.common.exception.ErrorCode;
 import com.samulnori.bbaekkom.common.util.OwnershipValidator;
 import com.samulnori.bbaekkom.common.util.SqidsUtils;
 import com.samulnori.bbaekkom.domain.character.entity.Character;
-import com.samulnori.bbaekkom.domain.character.repository.CharacterRepository;
 import com.samulnori.bbaekkom.domain.chat.client.dto.request.ChatAiMessageRequest;
 import com.samulnori.bbaekkom.domain.chat.dto.request.ChatCreateRequest;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatCreateResponse;
@@ -63,7 +62,6 @@ public class ChatService {
 
     private final ChatSessionRepository chatSessionRepository;
     private final ChatMessageRepository chatMessageRepository;
-    private final CharacterRepository characterRepository;
     private final ChatSseService chatSseService;
     private final ChatAiMessageDispatcher chatAiMessageDispatcher;
     private final SqidsUtils sqidsUtils;
@@ -80,22 +78,15 @@ public class ChatService {
      * @throws BbaekkomException 요청한 유저의 캐릭터가 아닐 경우 (FORBIDDEN)
      */
     @Transactional
-    public ChatCreateResponse createChatSession(Long userId, ChatCreateRequest request) {
-        // 1. 캐릭터 존재 여부 검증
-        Character character = characterRepository.findByIdWithProfile(request.getCharacterId())
-                .orElseThrow(() -> new BbaekkomException(ErrorCode.CHARACTER_NOT_FOUND));
+    public ChatCreateResponse createChatSession(Long userId, Long profileId, ChatCreateRequest request) {
+        Character character = ownershipValidator.validateCharacterOwnerInProfile(
+                profileId,
+                request.getCharacterId(),
+                userId);
 
-        // 2. 캐릭터 소유권 검증
-        Long characterOwnerId = character.getProfile().getUser().getId();
-        if (!characterOwnerId.equals(userId)) {
-            throw new BbaekkomException(ErrorCode.FORBIDDEN);
-        }
-
-        // 3. 대화 세션 엔티티 생성 및 저장
         ChatSession chatSession = ChatSession.create(character, request.getRequestedTimerMinutes());
         ChatSession savedSession = chatSessionRepository.save(chatSession);
 
-        // 4. 저장된 PK를 Sqids로 난독화하여 응답 반환
         String encodedId = sqidsUtils.encode(savedSession.getId());
 
         return ChatCreateResponse.builder()
@@ -124,11 +115,7 @@ public class ChatService {
             Long cursor,
             int size) {
 
-        ownershipValidator.validateProfileOwner(profileId, userId);
-        ChatSession chatSession = findOwnedChatSession(userId, encodedSessionId);
-        if (!chatSession.getCharacter().getProfile().getId().equals(profileId)) {
-            throw new BbaekkomException(ErrorCode.FORBIDDEN);
-        }
+        ChatSession chatSession = findOwnedChatSession(userId, profileId, encodedSessionId);
 
         List<ChatMessage> queriedMessages = chatMessageRepository.findMessagesBeforeCursor(
                 chatSession.getId(),
@@ -158,11 +145,7 @@ public class ChatService {
             Long profileId,
             String encodedSessionId) {
 
-        ownershipValidator.validateProfileOwner(profileId, userId);
-        ChatSession chatSession = findOwnedChatSession(userId, encodedSessionId);
-        if (!chatSession.getCharacter().getProfile().getId().equals(profileId)) {
-            throw new BbaekkomException(ErrorCode.FORBIDDEN);
-        }
+        ChatSession chatSession = findOwnedChatSession(userId, profileId, encodedSessionId);
         if (chatSession.getIsActive()) {
             throw new BbaekkomException(ErrorCode.CHAT_SESSION_REPORT_NOT_READY);
         }
@@ -172,6 +155,7 @@ public class ChatService {
 
     public void receiveVoiceMessage(
             Long userId,
+            Long profileId,
             String encodedSessionId,
             MultipartFile audio,
             Boolean isInterrupted) {
@@ -182,7 +166,7 @@ public class ChatService {
             throw new BbaekkomException(ErrorCode.INVALID_INPUT_VALUE);
         }
 
-        ChatSession chatSession = findOwnedActiveSession(userId, encodedSessionId);
+        ChatSession chatSession = findOwnedActiveSession(userId, profileId, encodedSessionId);
         ChatAiMessageRequest aiMessageRequest = createAiMessageRequest(audio);
 
         chatAiMessageDispatcher.dispatch(chatSession.getId(), aiMessageRequest, isInterrupted);
@@ -196,8 +180,8 @@ public class ChatService {
     }
 
     @Transactional
-    public ChatEndResponse endChatSession(Long userId, String encodedSessionId) {
-        ChatSession chatSession = findOwnedChatSession(userId, encodedSessionId);
+    public ChatEndResponse endChatSession(Long userId, Long profileId, String encodedSessionId) {
+        ChatSession chatSession = findOwnedChatSession(userId, profileId, encodedSessionId);
 
         if (!chatSession.getIsActive()) {
             throw new BbaekkomException(ErrorCode.CHAT_SESSION_ALREADY_ENDED);
@@ -213,29 +197,21 @@ public class ChatService {
                 .build();
     }
 
-    private ChatSession findOwnedActiveSession(Long userId, String encodedSessionId) {
-        ChatSession chatSession = findOwnedChatSession(userId, encodedSessionId);
+    private ChatSession findOwnedActiveSession(Long userId, Long profileId, String encodedSessionId) {
+        ChatSession chatSession = findOwnedChatSession(userId, profileId, encodedSessionId);
         if (!chatSession.getIsActive()) {
             throw new BbaekkomException(ErrorCode.CHAT_SESSION_ALREADY_ENDED);
         }
         return chatSession;
     }
 
-    private ChatSession findOwnedChatSession(Long userId, String encodedSessionId) {
+    private ChatSession findOwnedChatSession(Long userId, Long profileId, String encodedSessionId) {
         Long chatSessionId = sqidsUtils.decode(encodedSessionId);
         if (chatSessionId == null) {
             throw new BbaekkomException(ErrorCode.CHAT_SESSION_NOT_FOUND);
         }
 
-        ChatSession chatSession = chatSessionRepository.findByIdWithProfile(chatSessionId)
-                .orElseThrow(() -> new BbaekkomException(ErrorCode.CHAT_SESSION_NOT_FOUND));
-
-        Long ownerId = chatSession.getCharacter().getProfile().getUser().getId();
-        if (!ownerId.equals(userId)) {
-            throw new BbaekkomException(ErrorCode.FORBIDDEN);
-        }
-
-        return chatSession;
+        return ownershipValidator.validateChatSessionOwnerInProfile(profileId, chatSessionId, userId);
     }
 
     private ChatAiMessageRequest createAiMessageRequest(MultipartFile audio) {

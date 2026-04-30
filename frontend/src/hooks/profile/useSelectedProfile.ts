@@ -16,7 +16,7 @@ export function useSelectedProfile() {
 
   const profilesQuery = useQuery({
     queryKey: ['profiles'],
-    queryFn: getProfiles,
+    queryFn: () => getProfiles(),
     staleTime: 1000 * 60 * 5,
   });
 

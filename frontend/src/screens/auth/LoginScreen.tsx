@@ -41,15 +41,16 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
   const [pinErrorMessage, setPinErrorMessage] = useState('');
   const setAccessToken = useAuthStore((state) => state.setAccessToken);
 
-  const prefetchData = () => {
-    queryClient.prefetchQuery({
+  const prefetchData = (accessToken?: string) => {
+    queryClient.removeQueries({ queryKey: ['profiles'] });
+    return queryClient.fetchQuery({
       queryKey: ['profiles'],
-      queryFn: getProfiles,
+      queryFn: () => getProfiles(accessToken),
     });
   };
 
-  const finishLogin = () => {
-    prefetchData();
+  const finishLogin = async (accessToken?: string) => {
+    await prefetchData(accessToken);
     onLogin();
   };
 
@@ -71,7 +72,7 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
       return;
     }
 
-    finishLogin();
+    await finishLogin(loginData.accessToken);
   };
 
   const loadPushSetting = async () => {
@@ -140,7 +141,7 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
     try {
       await updatePin(pin);
       setNewUserStep('none');
-      finishLogin();
+      await finishLogin();
     } catch {
       setPinErrorMessage('PIN을 저장하지 못했어요. 잠시 후 다시 시도해주세요.');
     } finally {

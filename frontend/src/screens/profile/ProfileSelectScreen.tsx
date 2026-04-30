@@ -30,7 +30,7 @@ export default function ProfileSelectScreen({
 
   const { data: profiles = [], isLoading } = useQuery({
     queryKey: ['profiles'],
-    queryFn: getProfiles,
+    queryFn: () => getProfiles(),
   });
 
   const latestSelectedProfileId = useMemo(() => {

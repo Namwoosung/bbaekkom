@@ -16,6 +16,7 @@ import WithdrawModal from '../../components/mypage/WithdrawModal';
 import { useNotificationSettings } from '../../hooks/mypage/useNotificationSettings';
 import { useTogglePushNotification } from '../../hooks/mypage/useTogglePushNotification';
 import { useUpdatePin } from '../../hooks/mypage/useUpdatePin';
+import { useVerifyPin } from '../../hooks/mypage/useVerifyPin';
 import { useWithdrawAccount } from '../../hooks/mypage/useWithdrawAccount';
 import { usePinModalStore } from '../../store/usePinModalStore';
 import type { ScreenName } from '../../types/navigation';
@@ -50,6 +51,7 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
 
   const notificationSettingsQuery = useNotificationSettings();
   const togglePushNotificationMutation = useTogglePushNotification();
+  const verifyPinMutation = useVerifyPin();
   const pinMutation = useUpdatePin();
   const withdrawMutation = useWithdrawAccount();
 
@@ -89,13 +91,18 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
   };
 
   const openPinModal = () => {
+    verifyPinMutation.reset();
     pinMutation.reset();
     openPinModalStore();
   };
 
-  const handleSubmitPin = (currentPin: string, nextPin: string) =>
+  const handleVerifyPin = async (currentPin: string) => {
+    await verifyPinMutation.mutateAsync({ pin: currentPin });
+  };
+
+  const handleSubmitPin = (nextPin: string) =>
     pinMutation.mutateAsync(
-      { currentPin, nextPin },
+      { nextPin },
       {
         onSuccess: () => {
           setPinModalErrorMessage(null);
@@ -114,6 +121,20 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
       // The mutation callback displays the API error message.
     }
   };
+
+  useEffect(() => {
+    if (!verifyPinMutation.isError) {
+      return;
+    }
+
+    setPinModalErrorMessage(
+      getApiErrorMessage(verifyPinMutation.error, '현재 PIN이 일치하지 않아요.'),
+    );
+  }, [
+    setPinModalErrorMessage,
+    verifyPinMutation.error,
+    verifyPinMutation.isError,
+  ]);
 
   useEffect(() => {
     if (!pinMutation.isError) {
@@ -183,7 +204,9 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
       </Animated.ScrollView>
 
       <PinEditModal
+        isVerifying={verifyPinMutation.isPending}
         isSaving={pinMutation.isPending}
+        onVerify={handleVerifyPin}
         onSubmit={handleSubmitPin}
       />
 

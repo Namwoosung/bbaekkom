@@ -32,6 +32,13 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
   const profileDetailQuery = useProfileDetail(selectedProfileId);
   const logoutMutation = useLogout();
   const profile = profileDetailQuery.data ?? selectedProfile;
+  const profileColorTone = useMemo(() => {
+    const profileIndex = profiles.findIndex(
+      (item) => item.profileId === profile?.profileId,
+    );
+
+    return getCardTone(profileIndex >= 0 ? profileIndex : 0);
+  }, [profile?.profileId, profiles]);
 
   useEffect(() => {
     opacity.value = withTiming(1, { duration: 600 });
@@ -129,7 +136,7 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
           <View className="rounded-[40px] border border-black/5 bg-white p-8 shadow-sm">
             <View className="flex-row items-center justify-between">
               <View className="flex-row items-center">
-                <ProfileAvatar />
+                <ProfileAvatar colorTone={profileColorTone} />
                 <View className="ml-5">
                   <View className="flex-row items-center">
                     <Text className="font-extrabold text-3xl text-black">
@@ -154,7 +161,7 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
                 className="h-12 w-12 items-center justify-center rounded-full bg-background-base"
                 onPress={() => navigate('ProfileSelect')}
               >
-                <Text className="font-light text-2xl text-black/40">↕</Text>
+                <Text className="font-light text-2xl text-black/40">⇄</Text>
               </Pressable>
             </View>
           </View>
@@ -215,6 +222,16 @@ function getAgeInMonths(birthDate: string | null | undefined) {
   const dayOffset = today.getDate() < birthday.getDate() ? -1 : 0;
 
   return Math.max(0, years * 12 + months + dayOffset);
+}
+
+function getCardTone(index: number): 'blue' | 'yellow' | 'pink' | 'green' {
+  const tones: Array<'blue' | 'yellow' | 'pink' | 'green'> = [
+    'blue',
+    'yellow',
+    'pink',
+    'green',
+  ];
+  return tones[index % tones.length];
 }
 
 function getApiErrorMessage(error: unknown, fallback: string) {

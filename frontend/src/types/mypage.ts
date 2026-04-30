@@ -28,7 +28,6 @@ export type UpdatePinPayload = {
 };
 
 export type UpdatePinVariables = {
-  currentPin: string;
   nextPin: string;
 };
 

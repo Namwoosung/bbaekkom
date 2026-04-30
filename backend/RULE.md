@@ -40,6 +40,7 @@
 - **최상위 래핑(Wrapping):** 컨트롤러의 모든 응답 반환 값은 `com.samulnori.bbaekkom.common.response`에 있는 **`ApiResponse<T>`** 형식에 담아 내보냅니다.
 - **페이지네이션:** 모든 페이지네이션은 `PageResponse<T>` 형식에 담아 내보냅니다. 이 또한 최상위 래핑으로 한 번 더 감싸서 내보냅니다.
 - **DTO 불변 객체화:** DTO의 모든 필드는 `private final`로 선언하고 무분별한 Setter를 차단합니다. 생성자 대신 **`@Builder`** 패턴을 사용합니다. 기본 생성자(`@NoArgsConstructor`)는 가급적 사용을 피하거나, 필요 시 `AccessLevel.PROTECTED` 로 봉쇄합니다.
+- **명확한 식별자 명명:** Response DTO에서 단순하게 `id`라는 필드명을 사용하지 마세요. 프론트엔드/클라이언트의 혼동을 막기 위해 반드시 `profileId`, `characterId`, `reportId` 등 **어떤 엔티티의 식별자인지 명확하게 알 수 있도록 접두사를 붙여야 합니다.**
 
 ## 7. 🗂️ Enum (상수형 데이터) 규칙
 

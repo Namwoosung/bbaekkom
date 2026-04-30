@@ -38,7 +38,7 @@ function ReportScreen({
   const profileId = selectedProfileQuery.selectedProfileId;
 
   const calendarQuery = useReportCalendar({
-    profileId: profileId ?? 0,
+    profileId,
     year: visibleMonth.year,
     month: visibleMonth.month,
   });
@@ -60,7 +60,7 @@ function ReportScreen({
   }, [calendar, onChangeSelectedDate, selectedDate]);
 
   const dailyQuery = useDailyReports({
-    profileId: profileId ?? 0,
+    profileId,
     date: selectedDate,
   });
 

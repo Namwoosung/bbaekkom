@@ -18,10 +18,9 @@ function WeeklyReportDetailScreen({
 }: WeeklyReportDetailScreenProps) {
   const selectedProfileQuery = useSelectedProfile();
   const profileId = selectedProfileQuery.selectedProfileId;
-  const targetReportId = reportId ?? 0;
   const weeklyQuery = useWeeklyReport({
-    profileId: profileId ?? 0,
-    reportId: targetReportId,
+    profileId,
+    reportId,
   });
   const report = normalizeWeeklyReport(weeklyQuery.data);
 

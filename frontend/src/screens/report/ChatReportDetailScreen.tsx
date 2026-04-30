@@ -59,8 +59,8 @@ function ChatReportDetailScreen({
   const profileId = selectedProfileQuery.selectedProfileId;
   const targetChatSessionId = chatSessionId ?? '';
   const chatQuery = useChatReport({
-    profileId: profileId ?? 0,
-    chatSessionId: targetChatSessionId,
+    profileId,
+    chatSessionId,
   });
   const report = normalizeChatReport(chatQuery.data, targetChatSessionId);
 

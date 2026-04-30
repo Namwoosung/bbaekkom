@@ -10,6 +10,9 @@ export function useSelectedProfile() {
   const setSelectedProfileId = useSelectedProfileStore(
     (state) => state.setSelectedProfileId,
   );
+  const clearSelectedProfileId = useSelectedProfileStore(
+    (state) => state.clearSelectedProfileId,
+  );
 
   const profilesQuery = useQuery({
     queryKey: ['profiles'],
@@ -39,15 +42,35 @@ export function useSelectedProfile() {
     return lastSelectedProfile ?? profiles[0] ?? null;
   }, [profilesQuery.data, selectedProfileId]);
 
+  const resolvedProfileId = selectedProfile?.profileId ?? null;
+
   useEffect(() => {
-    if (!selectedProfileId && selectedProfile?.profileId) {
-      setSelectedProfileId(selectedProfile.profileId);
+    if (!profilesQuery.isSuccess) {
+      return;
     }
-  }, [selectedProfile, selectedProfileId, setSelectedProfileId]);
+
+    if (!resolvedProfileId) {
+      if (selectedProfileId) {
+        clearSelectedProfileId();
+      }
+      return;
+    }
+
+    if (selectedProfileId !== resolvedProfileId) {
+      setSelectedProfileId(resolvedProfileId);
+    }
+  }, [
+    clearSelectedProfileId,
+    profilesQuery.isSuccess,
+    resolvedProfileId,
+    selectedProfile,
+    selectedProfileId,
+    setSelectedProfileId,
+  ]);
 
   return {
     ...profilesQuery,
     selectedProfile,
-    selectedProfileId: selectedProfileId ?? selectedProfile?.profileId ?? null,
+    selectedProfileId: resolvedProfileId,
   };
 }

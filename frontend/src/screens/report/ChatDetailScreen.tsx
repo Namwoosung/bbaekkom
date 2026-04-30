@@ -16,7 +16,7 @@ function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
   const selectedProfileQuery = useSelectedProfile();
   const profileId = selectedProfileQuery.selectedProfileId;
   const messagesQuery = useChatMessages({
-    profileId: profileId ?? 0,
+    profileId,
     chatSessionId,
   });
 

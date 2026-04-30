@@ -21,6 +21,7 @@ from evals.report_service.deterministic_metrics import run_common_checks
 from evals.report_service.features.guide_generator.deepeval_metrics import build_geval_metrics, score_case
 from evals.report_service.features.guide_generator.deterministic_metrics import run_guide_generator_checks
 from evals.report_service.features.development_analyzer.deterministic_metrics import run_development_analyzer_checks
+from app.domains.report_service.modules.development_analyzer import calculate_mlu_m
 
 
 REPORTS_DIR = Path(__file__).resolve().parent / "reports"
@@ -160,6 +161,41 @@ def call_report_api(client: TestClient, request_body: Dict[str, Any]) -> Dict[st
         raise RuntimeError(response.text)
     return response.json()
 
+
+def compute_development_direct(request_body: Dict[str, Any]) -> tuple[Dict[str, Any], Dict[str, Any]]:
+    """
+    API를 거치지 않고 development_analyzer 모듈을 직접 호출한다.
+
+    Returns:
+        (eval_response, raw_response) 튜플.
+        eval_response: mlu_score만 포함 — eval 지표 계산에 사용.
+        raw_response: utterance_tokens 포함 — raw_results.json 저장용.
+    """
+    from app.domains.report_service.modules.development_analyzer import _kiwi
+
+    utterances = [
+        msg["content"]
+        for session in request_body.get("chat_history", [])
+        for msg in session.get("messages", [])
+        if msg.get("sender_type") == "USER"
+    ]
+
+    utterance_tokens = []
+    for utt in utterances:
+        if not utt or not utt.strip():
+            continue
+        tokens = _kiwi.tokenize(utt)
+        utterance_tokens.append({
+            "utterance": utt,
+            "tokens": [t.form for t in tokens],
+            "count": len(tokens),
+        })
+
+    mlu_score = calculate_mlu_m(utterances)
+
+    eval_response = {"development_status": {"mlu_score": mlu_score}}
+    raw_response = {"development_status": {"mlu_score": mlu_score, "utterance_tokens": utterance_tokens}}
+    return eval_response, raw_response
 
 
 def write_summary_csv(all_results: List[Dict[str, Any]], run_dir: Path) -> None:
@@ -343,29 +379,36 @@ def run(feature: Optional[str] = None) -> None:
         started_at = time.perf_counter()
 
         try:
-            response = call_report_api(client, request_body)
-            elapsed_ms = int((time.perf_counter() - started_at) * 1000)
-
-            common = run_common_checks(response, elapsed_ms)
             features_result: Dict[str, Any] = {}
 
             if run_guide:
+                response = call_report_api(client, request_body)
+                elapsed_ms = int((time.perf_counter() - started_at) * 1000)
+                common = run_common_checks(response, elapsed_ms)
+
                 guide_det = run_guide_generator_checks(response)
                 guide_deepeval = score_case(case, response, metrics)
                 features_result["guide_generator"] = {
                     "deterministic": guide_det,
                     "deepeval": guide_deepeval,
                 }
-
-            if run_dev:
+                if run_dev:
+                    features_result["development_analyzer"] = {
+                        "deterministic": run_development_analyzer_checks(response),
+                    }
+                raw_response = response
+            else:
+                eval_response, raw_response = compute_development_direct(request_body)
+                elapsed_ms = int((time.perf_counter() - started_at) * 1000)
+                common = run_common_checks(eval_response, elapsed_ms)
                 features_result["development_analyzer"] = {
-                    "deterministic": run_development_analyzer_checks(response),
+                    "deterministic": run_development_analyzer_checks(eval_response),
                 }
 
             raw_results.append({
                 "case_id": case_id,
                 "request": request_body,
-                "response": response,
+                "response": raw_response,
                 "measured_latency_ms": elapsed_ms,
                 "success": True,
             })

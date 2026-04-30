@@ -11,21 +11,25 @@ import lombok.Getter;
 @Builder
 public class ProfileResponse {
 
-    private final Long id;
+    private final Long profileId;
     private final String name;
     private final LocalDate birthDate;
     private final Gender gender;
     private final Integer developmentLevel;
     private final LocalDateTime lastSelectedAt;
+    private final LocalDateTime createdAt;
+    private final LocalDateTime updatedAt;
 
     public static ProfileResponse from(Profile profile) {
         return ProfileResponse.builder()
-                .id(profile.getId())
+                .profileId(profile.getId())
                 .name(profile.getName())
                 .birthDate(profile.getBirthDate())
                 .gender(profile.getGender())
                 .developmentLevel(profile.getDevelopmentLevel())
                 .lastSelectedAt(profile.getLastSelectedAt())
+                .createdAt(profile.getCreatedAt())
+                .updatedAt(profile.getUpdatedAt())
                 .build();
     }
 }

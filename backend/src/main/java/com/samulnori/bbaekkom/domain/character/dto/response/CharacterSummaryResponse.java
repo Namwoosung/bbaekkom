@@ -7,13 +7,13 @@ import lombok.Getter;
 @Getter
 @Builder
 public class CharacterSummaryResponse {
-    private final Long id;
+    private final Long characterId;
     private final String characterName;
     private final String characterImageUrl;
 
     public static CharacterSummaryResponse from(Character character) {
         return CharacterSummaryResponse.builder()
-                .id(character.getId())
+                .characterId(character.getId())
                 .characterName(character.getCharacterName())
                 .characterImageUrl(character.getCharacterImageUrl())
                 .build();

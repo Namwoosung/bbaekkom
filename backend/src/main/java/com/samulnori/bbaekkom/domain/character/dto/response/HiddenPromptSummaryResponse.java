@@ -10,14 +10,14 @@ import java.time.LocalDateTime;
 @Builder
 public class HiddenPromptSummaryResponse {
 
-    private final Long id;
+    private final Long hiddenPromptId;
     private final String prompt;
     private final LocalDateTime createdAt;
     private final LocalDateTime updatedAt;
 
     public static HiddenPromptSummaryResponse from(HiddenPrompt hiddenPrompt) {
         return HiddenPromptSummaryResponse.builder()
-                .id(hiddenPrompt.getId())
+                .hiddenPromptId(hiddenPrompt.getId())
                 .prompt(hiddenPrompt.getPrompt())
                 .createdAt(hiddenPrompt.getCreatedAt())
                 .updatedAt(hiddenPrompt.getUpdatedAt())

@@ -1,20 +1,364 @@
-import { Text, View } from 'react-native';
-import ScreenTemplate from '../../components/ScreenTemplate';
+import { useEffect, useMemo, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { createHiddenPrompt } from '../../api/character/createHiddenPrompt';
+import { deleteHiddenPrompt } from '../../api/character/deleteHiddenPrompt';
+import { getCharacter } from '../../api/character/getCharacter';
+import { getCharacters } from '../../api/character/getCharacters';
+import { getHiddenPrompts } from '../../api/character/getHiddenPrompts';
+import { updateHiddenPrompt } from '../../api/character/updateHiddenPrompt';
+import CharacterCard from '../../components/collection/CharacterCard';
+import CharacterDetailModal from '../../components/collection/CharacterDetailModal';
+import CharacterLoadingState from '../../components/collection/CharacterLoadingState';
+import CharacterStateCard from '../../components/collection/CharacterStateCard';
+import CollectionHero from '../../components/collection/CollectionHero';
+import EmptyCharacterState from '../../components/collection/EmptyCharacterState';
+import TimerModal from '../../components/collection/TimerModal';
+import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
+import type { HiddenPrompt } from '../../types/character';
+import {
+  findSelectedCharacter,
+  getCharacterMinutes,
+  getPastelCardClassName,
+  HERO_MESSAGE_TEMPLATES,
+  PASTEL_CARD_CLASS_NAMES,
+} from '../../utils/collection/characterDisplay';
+
+const DEFAULT_TIMER_MINUTES = 15;
+const HIDDEN_PROMPT_LIMIT = 10;
+const HIDDEN_PROMPT_MAX_LENGTH = 300;
 
 function CollectionScreen() {
+  const queryClient = useQueryClient();
+  const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(
+    null,
+  );
+  const [isDetailSettingsVisible, setIsDetailSettingsVisible] = useState(false);
+  const [isTimerModalVisible, setIsTimerModalVisible] = useState(false);
+  const [isPromptEditorVisible, setIsPromptEditorVisible] = useState(false);
+  const [editingPrompt, setEditingPrompt] = useState<HiddenPrompt | null>(null);
+  const [promptDraft, setPromptDraft] = useState('');
+  const [promptErrorMessage, setPromptErrorMessage] = useState('');
+  const [promptActionErrorMessage, setPromptActionErrorMessage] = useState('');
+  const [timerMinutes, setTimerMinutes] = useState(DEFAULT_TIMER_MINUTES);
+  const selectedProfileQuery = useSelectedProfile();
+  const selectedProfileId = selectedProfileQuery.selectedProfileId;
+
+  const charactersQuery = useQuery({
+    queryKey: ['characters', selectedProfileId],
+    queryFn: () => getCharacters({ profileId: selectedProfileId as number }),
+    enabled: selectedProfileId !== null,
+  });
+
+  const selectedCharacterQuery = useQuery({
+    queryKey: ['character', selectedProfileId, selectedCharacterId],
+    queryFn: () =>
+      getCharacter({
+        profileId: selectedProfileId as number,
+        characterId: selectedCharacterId as number,
+      }),
+    enabled: selectedProfileId !== null && selectedCharacterId !== null,
+  });
+
+  const hiddenPromptsQuery = useQuery({
+    queryKey: ['hiddenPrompts', selectedCharacterId],
+    queryFn: () =>
+      getHiddenPrompts({ characterId: selectedCharacterId as number }),
+    enabled: selectedCharacterId !== null,
+  });
+
+  const createHiddenPromptMutation = useMutation({
+    mutationFn: createHiddenPrompt,
+    onError: () => {
+      setPromptErrorMessage('비밀 규칙을 저장하지 못했어요.');
+    },
+    onSuccess: (_, variables) => {
+      closePromptEditor();
+      setPromptActionErrorMessage('');
+      queryClient.invalidateQueries({
+        queryKey: ['hiddenPrompts', variables.characterId],
+      });
+    },
+  });
+
+  const updateHiddenPromptMutation = useMutation({
+    mutationFn: updateHiddenPrompt,
+    onError: () => {
+      setPromptErrorMessage('비밀 규칙을 고치지 못했어요.');
+    },
+    onSuccess: (_, variables) => {
+      closePromptEditor();
+      setPromptActionErrorMessage('');
+      queryClient.invalidateQueries({
+        queryKey: ['hiddenPrompts', variables.characterId],
+      });
+    },
+  });
+
+  const deleteHiddenPromptMutation = useMutation({
+    mutationFn: deleteHiddenPrompt,
+    onError: () => {
+      setPromptActionErrorMessage('비밀 규칙을 지우지 못했어요.');
+    },
+    onSuccess: (_, variables) => {
+      setPromptActionErrorMessage('');
+      queryClient.invalidateQueries({
+        queryKey: ['hiddenPrompts', variables.characterId],
+      });
+    },
+  });
+
+  const characters = useMemo(() => {
+    return charactersQuery.data?.content ?? [];
+  }, [charactersQuery.data]);
+
+  const friendCount = charactersQuery.data?.totalElements ?? characters.length;
+  const featured = useMemo(() => {
+    if (characters.length === 0) {
+      return {
+        character: undefined,
+        message: '새 친구가 기다리고 있어요',
+        cardClassName: PASTEL_CARD_CLASS_NAMES[0],
+      };
+    }
+
+    const randomIndex = Math.floor(Math.random() * characters.length);
+    const character = characters[randomIndex];
+    const messageIndex = Math.floor(
+      Math.random() * HERO_MESSAGE_TEMPLATES.length,
+    );
+
+    return {
+      character,
+      message: HERO_MESSAGE_TEMPLATES[messageIndex](character.characterName),
+      cardClassName: getPastelCardClassName(randomIndex),
+    };
+  }, [characters]);
+  const profileName = selectedProfileQuery.selectedProfile?.name ?? '아이';
+  const selectedCharacter =
+    selectedCharacterQuery.data ??
+    findSelectedCharacter(selectedCharacterId, characters);
+
+  useEffect(() => {
+    if (!selectedCharacterQuery.data) {
+      return;
+    }
+
+    setTimerMinutes(
+      selectedCharacterQuery.data.lastTimerMinutes ?? DEFAULT_TIMER_MINUTES,
+    );
+  }, [selectedCharacterQuery.data]);
+
+  const openCharacterDetail = (
+    characterId: number,
+    minutes?: number | null,
+  ) => {
+    setSelectedCharacterId(characterId);
+    setIsDetailSettingsVisible(false);
+    setPromptActionErrorMessage('');
+    setTimerMinutes(minutes ?? DEFAULT_TIMER_MINUTES);
+  };
+
+  const closeCharacterDetail = () => {
+    setSelectedCharacterId(null);
+    setIsDetailSettingsVisible(false);
+    setIsTimerModalVisible(false);
+    closePromptEditor();
+  };
+
+  const openPromptEditor = (prompt: HiddenPrompt | null = null) => {
+    setEditingPrompt(prompt);
+    setPromptDraft(prompt?.prompt ?? '');
+    setPromptErrorMessage('');
+    setIsPromptEditorVisible(true);
+  };
+
+  const closePromptEditor = () => {
+    setEditingPrompt(null);
+    setPromptDraft('');
+    setPromptErrorMessage('');
+    setIsPromptEditorVisible(false);
+  };
+
+  useEffect(() => {
+    setSelectedCharacterId(null);
+    setIsDetailSettingsVisible(false);
+    closePromptEditor();
+  }, [selectedProfileId]);
+
+  const savePrompt = () => {
+    const nextPrompt = promptDraft.trim();
+
+    if (!selectedCharacterId) {
+      return;
+    }
+
+    if (!nextPrompt) {
+      setPromptErrorMessage('비밀 규칙을 입력해주세요.');
+      return;
+    }
+
+    if (nextPrompt.length > HIDDEN_PROMPT_MAX_LENGTH) {
+      setPromptErrorMessage('비밀 규칙은 300자까지 입력할 수 있어요.');
+      return;
+    }
+
+    if (editingPrompt) {
+      updateHiddenPromptMutation.mutate({
+        characterId: selectedCharacterId,
+        payload: { prompt: nextPrompt },
+        promptId: editingPrompt.hiddenPromptId,
+      });
+      return;
+    }
+
+    createHiddenPromptMutation.mutate({
+      characterId: selectedCharacterId,
+      payload: { prompt: nextPrompt },
+    });
+  };
+
+  const deletePrompt = (promptId: number) => {
+    if (!selectedCharacterId) {
+      return;
+    }
+
+    deleteHiddenPromptMutation.mutate({
+      characterId: selectedCharacterId,
+      promptId,
+    });
+  };
+
   return (
-    <ScreenTemplate
-      title="Collection"
-      description="This screen is ready for saved items, bookmarks, and grouped content."
-      accentClassName="bg-profile-blue"
-    >
-      <Text className="font-bold text-xl text-black">Collection Preview</Text>
-      <View className="mt-4 rounded-2xl bg-background-base p-4">
-        <Text className="font-regular text-base leading-6 text-black/70">
-          Add collection cards, saved lists, or recent items here.
-        </Text>
-      </View>
-    </ScreenTemplate>
+    <View className="flex-1 bg-background-base px-6 pt-12">
+      <Text className="text-center font-extrabold text-3xl text-black">
+        캐릭터 도감
+      </Text>
+
+      <ScrollView
+        className="mt-6 flex-1"
+        contentContainerClassName="pb-8"
+        showsVerticalScrollIndicator={false}
+      >
+        <CollectionHero
+          character={featured.character}
+          cardClassName={featured.cardClassName}
+          isLoading={charactersQuery.isLoading}
+          message={featured.message}
+          onPress={() => {
+            if (featured.character) {
+              openCharacterDetail(featured.character.characterId);
+            }
+          }}
+        />
+
+        <View className="mb-4 mt-6 flex-row items-end justify-between px-1">
+          <View>
+            <Text className="font-extrabold text-xl text-black">
+              {profileName}의 사물 친구들
+            </Text>
+            <Text className="mt-1 font-bold text-sm text-black/45">
+              같이 놀 친구를 골라보세요.
+            </Text>
+          </View>
+          <View className="rounded-full bg-white px-4 py-2 shadow-sm">
+            <Text className="font-extrabold text-sm text-black">
+              {friendCount}명
+            </Text>
+          </View>
+        </View>
+
+        {selectedProfileQuery.isLoading ? (
+          <CharacterStateCard
+            description="선택된 아이 프로필을 확인하고 있어요."
+            title="프로필 정보를 불러오는 중이에요"
+          />
+        ) : selectedProfileQuery.isError ? (
+          <CharacterStateCard
+            description="잠시 후 다시 시도해주세요."
+            title="프로필을 불러오지 못했어요."
+            tone="error"
+          />
+        ) : !selectedProfileId ? (
+          <CharacterStateCard
+            description="아이 프로필을 먼저 선택한 뒤 사물 친구들을 확인해 주세요."
+            title="선택된 프로필이 없어요."
+            tone="error"
+          />
+        ) : charactersQuery.isError ? (
+          <CharacterStateCard
+            description="잠시 후 다시 시도해주세요."
+            title="캐릭터를 불러오지 못했어요."
+            tone="error"
+          />
+        ) : charactersQuery.isLoading ? (
+          <CharacterLoadingState />
+        ) : characters.length > 0 ? (
+          <View className="flex-row flex-wrap justify-between gap-y-5">
+            {characters.map((character, index) => (
+              <CharacterCard
+                key={character.characterId}
+                cardClassName={getPastelCardClassName(index)}
+                character={character}
+                onPress={() =>
+                  openCharacterDetail(
+                    character.characterId,
+                    getCharacterMinutes(character),
+                  )
+                }
+              />
+            ))}
+          </View>
+        ) : (
+          <EmptyCharacterState />
+        )}
+      </ScrollView>
+
+      <CharacterDetailModal
+        cardClassName={getPastelCardClassName(
+          selectedCharacter?.characterId ?? 0,
+        )}
+        character={selectedCharacter}
+        editingPrompt={editingPrompt}
+        isSettingsVisible={isDetailSettingsVisible}
+        isLoading={selectedCharacterQuery.isLoading}
+        isPromptEditorVisible={isPromptEditorVisible}
+        hiddenPromptLimit={HIDDEN_PROMPT_LIMIT}
+        hiddenPromptMaxLength={HIDDEN_PROMPT_MAX_LENGTH}
+        isPromptSaving={
+          createHiddenPromptMutation.isPending ||
+          updateHiddenPromptMutation.isPending
+        }
+        onCancelPromptEdit={closePromptEditor}
+        onChangePromptDraft={setPromptDraft}
+        onClose={closeCharacterDetail}
+        onCharacterFacePress={() => {
+          closePromptEditor();
+          setIsDetailSettingsVisible(false);
+        }}
+        onDeletePrompt={deletePrompt}
+        onEditPrompt={openPromptEditor}
+        onNewPromptPress={() => openPromptEditor()}
+        onSettingsPress={() => setIsDetailSettingsVisible(true)}
+        onTimerPress={() => setIsTimerModalVisible(true)}
+        promptActionErrorMessage={promptActionErrorMessage}
+        promptDraft={promptDraft}
+        promptErrorMessage={promptErrorMessage}
+        promptsActionPending={deleteHiddenPromptMutation.isPending}
+        prompts={hiddenPromptsQuery.data?.prompts ?? []}
+        promptsError={hiddenPromptsQuery.isError}
+        promptsLoading={hiddenPromptsQuery.isLoading}
+        onSavePrompt={savePrompt}
+        timerMinutes={timerMinutes}
+      />
+      <TimerModal
+        minutes={timerMinutes}
+        onChangeMinutes={setTimerMinutes}
+        onClose={() => setIsTimerModalVisible(false)}
+        visible={isTimerModalVisible}
+      />
+    </View>
   );
 }
 

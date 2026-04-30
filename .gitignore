@@ -45,6 +45,7 @@ bin/
 secrets/
 *-service-account*.json
 *service-account*.json
+bbaekkom-service-account.json
 bbaekom-service-account.json
 
 # =========================

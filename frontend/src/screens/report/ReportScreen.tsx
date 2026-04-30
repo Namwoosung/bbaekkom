@@ -1,21 +1,191 @@
-import { Text, View } from 'react-native';
-import ScreenTemplate from '../../components/ScreenTemplate';
+import { useEffect } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import ReportCalendar from '../../components/report/ReportCalendar';
+import ReportListSection from '../../components/report/ReportListSection';
+import ReportStateCard from '../../components/report/ReportStateCard';
+import { useDailyReports } from '../../hooks/report/useDailyReports';
+import { useReportCalendar } from '../../hooks/report/useReportCalendar';
+import { DEFAULT_PROFILE_ID } from '../../mocks/profile';
+import { getReportErrorMessage } from '../../utils/report/getReportErrorMessage';
+import type {
+  DailyReports,
+  ReportCalendar as ReportCalendarType,
+} from '../../types/report';
 
-function ReportScreen() {
+export type ReportVisibleMonth = {
+  year: number;
+  month: number;
+};
+
+type ReportScreenProps = {
+  selectedDate: string;
+  visibleMonth: ReportVisibleMonth;
+  onChangeSelectedDate: (date: string) => void;
+  onChangeVisibleMonth: (visibleMonth: ReportVisibleMonth) => void;
+  onChatReportPress: (chatSessionId: string) => void;
+  onWeeklyReportPress: (reportId: number) => void;
+};
+
+function ReportScreen({
+  selectedDate,
+  visibleMonth,
+  onChangeSelectedDate,
+  onChangeVisibleMonth,
+  onChatReportPress,
+  onWeeklyReportPress,
+}: ReportScreenProps) {
+  const calendarQuery = useReportCalendar({
+    profileId: DEFAULT_PROFILE_ID,
+    year: visibleMonth.year,
+    month: visibleMonth.month,
+  });
+
+  const calendar = normalizeCalendar(calendarQuery.data);
+
+  useEffect(() => {
+    if (!calendar) {
+      return;
+    }
+
+    const hasSelectedDate = calendar.days.some(
+      (day) => day.date === selectedDate,
+    );
+
+    if (!hasSelectedDate && calendar.days[0]) {
+      onChangeSelectedDate(calendar.days[0].date);
+    }
+  }, [calendar, onChangeSelectedDate, selectedDate]);
+
+  const dailyQuery = useDailyReports({
+    profileId: DEFAULT_PROFILE_ID,
+    date: selectedDate,
+  });
+
+  const dailyReport = normalizeDailyReport(dailyQuery.data, selectedDate);
+
+  const handleChangeMonth = (offset: number) => {
+    const nextDate = new Date(
+      visibleMonth.year,
+      visibleMonth.month - 1 + offset,
+      1,
+    );
+    const nextYear = nextDate.getFullYear();
+    const nextMonth = nextDate.getMonth() + 1;
+
+    onChangeSelectedDate(
+      `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`,
+    );
+    onChangeVisibleMonth({
+      year: nextYear,
+      month: nextMonth,
+    });
+  };
+
   return (
-    <ScreenTemplate
-      title="Report"
-      description="This screen is prepared for summary cards and analytics content."
-      accentClassName="bg-profile-green"
-    >
-      <Text className="font-bold text-xl text-black">Weekly Report</Text>
-      <View className="mt-4 rounded-2xl bg-background-base p-4">
-        <Text className="font-regular text-base leading-6 text-black/70">
-          Charts, metrics, or report summaries can be placed in this section.
-        </Text>
-      </View>
-    </ScreenTemplate>
+    <View className="flex-1 bg-background-base">
+      <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
+        <View className="px-6 pb-8 pt-12">
+          <View className="mb-8">
+            <Text className="font-extrabold text-3xl text-black">
+              자녀 리포트
+            </Text>
+            <Text className="mt-3 font-regular text-base leading-6 text-black/70">
+              달력에서 날짜를 고르면{'\n'}주간 리포트와 대화 리포트를 볼 수 있어요.
+            </Text>
+          </View>
+
+          {calendarQuery.isLoading ? (
+            <ReportStateCard
+              title="리포트를 불러오고 있어요"
+              description="아이의 리포트 달력을 준비하는 중이에요."
+            />
+          ) : calendarQuery.isError ? (
+            <ReportStateCard
+              title="리포트를 불러오지 못했어요"
+              description={getReportErrorMessage(calendarQuery.error)}
+              tone="error"
+            />
+          ) : !calendar ? (
+            <ReportStateCard
+              title="달력 정보를 표시할 수 없어요"
+              description="월별 리포트 응답 형식이 올바르지 않아요."
+              tone="error"
+            />
+          ) : (
+            <>
+              <ReportCalendar
+                days={calendar.days}
+                month={calendar.month}
+                selectedDate={selectedDate}
+                year={calendar.year}
+                onChangeMonth={handleChangeMonth}
+                onSelectDate={onChangeSelectedDate}
+              />
+
+              {dailyQuery.isLoading ? (
+                <ReportStateCard
+                  title="선택한 날짜를 확인하고 있어요"
+                  description="대화 리포트와 주간 리포트를 불러오는 중이에요."
+                />
+              ) : dailyQuery.isError ? (
+                <ReportStateCard
+                  title="날짜별 리포트를 불러오지 못했어요"
+                  description={getReportErrorMessage(dailyQuery.error)}
+                  tone="error"
+                />
+              ) : (
+                <ReportListSection
+                  report={dailyReport}
+                  onChatReportPress={onChatReportPress}
+                  onWeeklyReportPress={onWeeklyReportPress}
+                />
+              )}
+            </>
+          )}
+        </View>
+      </ScrollView>
+    </View>
   );
+}
+
+function normalizeCalendar(
+  calendar: ReportCalendarType | null | undefined,
+): ReportCalendarType | null {
+  if (!calendar || !Array.isArray(calendar.days)) {
+    return null;
+  }
+
+  return {
+    year: calendar.year,
+    month: calendar.month,
+    days: calendar.days.map((day) => ({
+      date: day.date,
+      dailyReportCount: day.dailyReportCount ?? 0,
+      dailyChatSessionIds: Array.isArray(day.dailyChatSessionIds)
+        ? day.dailyChatSessionIds
+        : [],
+      weeklyReportId: day.weeklyReportId ?? null,
+    })),
+  };
+}
+
+function normalizeDailyReport(
+  report: DailyReports | null | undefined,
+  date: string,
+): DailyReports {
+  if (!report) {
+    return {
+      date,
+      dailyReports: [],
+      weeklyReport: null,
+    };
+  }
+
+  return {
+    date: report.date ?? date,
+    dailyReports: Array.isArray(report.dailyReports) ? report.dailyReports : [],
+    weeklyReport: report.weeklyReport ?? null,
+  };
 }
 
 export default ReportScreen;

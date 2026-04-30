@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     
     google_cloud_project: str = ""
     google_cloud_region: str = "global"
-    google_application_credentials: str = ""
+    google_service_account_base64: str = ""
     cloud_tts_model: str = "gemini-3.1-flash-tts-preview"
     cloud_tts_language_code: str = "ko-KR"
     cloud_tts_default_voice_name: str = "Kore"

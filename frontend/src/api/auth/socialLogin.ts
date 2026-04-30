@@ -12,6 +12,7 @@ export interface SocialLoginData {
   refreshToken: string;
   tokenType: 'Bearer' | string;
   isNewUser: boolean;
+  hasPin: boolean;
 }
 
 export async function socialLogin(
@@ -21,6 +22,5 @@ export async function socialLogin(
     '/auth/login',
     request,
   );
-
   return response.data.data;
 }

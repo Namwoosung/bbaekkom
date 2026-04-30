@@ -7,10 +7,9 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-import { getProfile } from '../../api/profile/getProfile';
+import { getProfiles } from '../../api/profile/getProfiles';
 import MyPageMenuItem from '../../components/mypage/MyPageMenuItem';
 import ProfileAvatar from '../../components/mypage/ProfileAvatar';
-import { DEFAULT_PROFILE_ID, MOCK_PROFILE } from '../../mocks/profile';
 import type { ScreenName } from '../../types/navigation';
 
 type ProfileScreenProps = {
@@ -21,12 +20,21 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
   const opacity = useSharedValue(0);
   const translateY = useSharedValue(20);
 
-  const { data: profile } = useQuery({
-    queryKey: ['profile', DEFAULT_PROFILE_ID],
-    queryFn: () => getProfile(DEFAULT_PROFILE_ID),
+  const { data: profiles = [], isLoading } = useQuery({
+    queryKey: ['profiles'],
+    queryFn: getProfiles,
     staleTime: 1000 * 60 * 5,
   });
-  const displayProfile = profile ?? MOCK_PROFILE;
+
+  const profile = useMemo(() => {
+    const selectedProfile = [...profiles]
+      .filter((item) => item.lastSelectedAt)
+      .sort((a, b) =>
+        String(b.lastSelectedAt).localeCompare(String(a.lastSelectedAt)),
+      )[0];
+
+    return selectedProfile ?? profiles[0] ?? null;
+  }, [profiles]);
 
   useEffect(() => {
     opacity.value = withTiming(1, { duration: 600 });
@@ -42,7 +50,14 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
   }));
 
   const { age, formattedBirthDate } = useMemo(() => {
-    const birth = new Date(displayProfile.birthDate);
+    if (!profile) {
+      return {
+        age: 0,
+        formattedBirthDate: '',
+      };
+    }
+
+    const birth = new Date(profile.birthDate);
     const now = new Date();
     let ageValue = now.getFullYear() - birth.getFullYear();
     const hasBirthdayPassed =
@@ -55,9 +70,35 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
 
     return {
       age: ageValue,
-      formattedBirthDate: displayProfile.birthDate.replace(/-/g, '.'),
+      formattedBirthDate: profile.birthDate.replace(/-/g, '.'),
     };
-  }, [displayProfile.birthDate]);
+  }, [profile]);
+
+  if (isLoading) {
+    return (
+      <View className="flex-1 items-center justify-center bg-background-base px-6">
+        <Text className="text-center font-bold text-base text-black/50">
+          프로필 정보를 불러오는 중이에요...
+        </Text>
+      </View>
+    );
+  }
+
+  if (!profile || profiles.length === 0) {
+    return (
+      <View className="flex-1 items-center justify-center bg-background-base px-6">
+        <Text className="text-center font-bold text-base text-black/50">
+          등록된 프로필이 없어요.
+        </Text>
+        <Text
+          className="mt-4 text-center font-bold text-base text-blue-500 underline"
+          onPress={() => navigate('ProfileSelect')}
+        >
+          프로필 선택/생성하러 가기
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View className="flex-1 bg-background-base">
@@ -71,16 +112,14 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
                 <View className="ml-5">
                   <View className="flex-row items-center">
                     <Text className="font-extrabold text-3xl text-black">
-                      {displayProfile.name}
+                      {profile.name}
                     </Text>
                     <Text
                       className={`ml-1 font-extrabold text-2xl ${
-                        displayProfile.gender === 'FEMALE'
-                          ? 'text-error'
-                          : 'text-info'
+                        profile.gender === 'FEMALE' ? 'text-error' : 'text-info'
                       }`}
                     >
-                      {getGenderIcon(displayProfile.gender)}
+                      {getGenderIcon(profile.gender)}
                     </Text>
                   </View>
                   <Text className="mt-1 font-bold text-lg text-black/60">

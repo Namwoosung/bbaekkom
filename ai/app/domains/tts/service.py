@@ -1,10 +1,12 @@
 import asyncio
 import base64
+import json
 import logging
+from functools import lru_cache
 
-import google.auth
 from google.api_core.client_options import ClientOptions
 from google.cloud import texttospeech
+from google.oauth2 import service_account
 
 from app.core.config import settings
 from app.core.exceptions import TTSProviderException, TTSValidationException
@@ -90,13 +92,14 @@ def _generate_tts_audio(text: str, voice_name: str, style_prompt: str) -> str:
     return base64.b64encode(response.audio_content).decode("utf-8")
 
 
+@lru_cache(maxsize=1)
 def _build_text_to_speech_client() -> texttospeech.TextToSpeechClient:
     api_endpoint = (
         "texttospeech.googleapis.com"
         if settings.google_cloud_region == "global"
         else f"{settings.google_cloud_region}-texttospeech.googleapis.com"
     )
-    credentials, detected_project_id = google.auth.default()
+    credentials, detected_project_id = _load_google_credentials()
     quota_project_id = settings.google_cloud_project or detected_project_id
     if not quota_project_id:
         raise TTSProviderException(message="Google Cloud 프로젝트 ID를 확인할 수 없습니다.")
@@ -108,6 +111,27 @@ def _build_text_to_speech_client() -> texttospeech.TextToSpeechClient:
         credentials=credentials,
         client_options=ClientOptions(api_endpoint=api_endpoint)
     )
+
+
+def _load_google_credentials():
+    if settings.google_service_account_base64:
+        return _load_credentials_from_base64(settings.google_service_account_base64)
+
+    raise TTSProviderException(message="Google Cloud 서비스 계정 인증 정보가 설정되지 않았습니다.")
+
+
+def _load_credentials_from_base64(encoded_credentials: str):
+    try:
+        decoded_json = base64.b64decode(encoded_credentials.strip(), validate=True).decode("utf-8")
+        service_account_info = json.loads(decoded_json)
+        credentials = service_account.Credentials.from_service_account_info(service_account_info)
+        return credentials, service_account_info.get("project_id")
+    except Exception as exc:
+        logger.exception("Google service account base64 decoding failed.")
+        raise TTSProviderException(
+            message="Google Cloud 서비스 계정 인증 정보를 확인할 수 없습니다.",
+            data={"detail": "GOOGLE_SERVICE_ACCOUNT_BASE64 is invalid."},
+        ) from exc
 
 
 def _resolve_audio_encoding() -> texttospeech.AudioEncoding:

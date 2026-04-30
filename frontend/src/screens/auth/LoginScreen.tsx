@@ -7,10 +7,15 @@ import {
 } from '@react-native-google-signin/google-signin';
 import { login as kakaoLogin } from '@react-native-kakao/user';
 import { socialLogin, type SocialLoginData } from '../../api/auth/socialLogin';
-import { getProfile } from '../../api/profile/getProfile';
+import { getNotificationSettings } from '../../api/profile/getNotificationSettings';
+import { getProfiles } from '../../api/profile/getProfiles';
+import { togglePushNotification } from '../../api/profile/togglePushNotification';
+import { updatePin } from '../../api/profile/updatePin';
 import { queryClient } from '../../app/queryClient';
 import GoogleLogo from '../../assets/icons/auth/google.svg';
 import KakaoLogo from '../../assets/icons/auth/kakao.svg';
+import NewUserNotificationModal from '../../components/auth/NewUserNotificationModal';
+import NewUserPinSetupModal from '../../components/auth/NewUserPinSetupModal';
 import { saveRefreshToken } from '../../services/authTokenStorage';
 import { useAuthStore } from '../../store/useAuthStore';
 import type { ScreenName } from '../../types/navigation';
@@ -20,18 +25,32 @@ type LoginScreenProps = {
   navigate: (screen: ScreenName) => void;
 };
 
+type NewUserStep = 'none' | 'notification' | 'pin';
+
 export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
   const [isKakaoLoading, setIsKakaoLoading] = useState(false);
   const [kakaoLoginError, setKakaoLoginError] = useState('');
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [googleLoginError, setGoogleLoginError] = useState('');
+  const [newUserStep, setNewUserStep] = useState<NewUserStep>('none');
+  const [isPushEnabled, setIsPushEnabled] = useState(false);
+  const [hasPushSettingLoaded, setHasPushSettingLoaded] = useState(false);
+  const [isPushSaving, setIsPushSaving] = useState(false);
+  const [pushErrorMessage, setPushErrorMessage] = useState('');
+  const [isPinSaving, setIsPinSaving] = useState(false);
+  const [pinErrorMessage, setPinErrorMessage] = useState('');
   const setAccessToken = useAuthStore((state) => state.setAccessToken);
 
   const prefetchData = () => {
     queryClient.prefetchQuery({
-      queryKey: ['profile', 1],
-      queryFn: () => getProfile(1),
+      queryKey: ['profiles'],
+      queryFn: getProfiles,
     });
+  };
+
+  const finishLogin = () => {
+    prefetchData();
+    onLogin();
   };
 
   const completeLogin = async (loginData: SocialLoginData) => {
@@ -39,11 +58,94 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
     await saveRefreshToken(loginData.refreshToken);
 
     if (loginData.isNewUser) {
-      // TODO: 신규 유저 알림 설정 모달 표시
+      setPushErrorMessage('');
+      setHasPushSettingLoaded(false);
+      setNewUserStep('notification');
+      await loadPushSetting();
+      return;
     }
 
-    prefetchData();
-    onLogin();
+    if (!loginData.hasPin) {
+      setPinErrorMessage('');
+      setNewUserStep('pin');
+      return;
+    }
+
+    finishLogin();
+  };
+
+  const loadPushSetting = async () => {
+    setIsPushSaving(true);
+
+    try {
+      const data = await getNotificationSettings();
+      setIsPushEnabled(data.isPushEnabled);
+      setHasPushSettingLoaded(true);
+    } catch {
+      setPushErrorMessage(
+        '알림 설정을 불러오지 못했어요. 잠시 후 다시 시도해주세요.',
+      );
+    } finally {
+      setIsPushSaving(false);
+    }
+  };
+
+  const moveToPinSetup = () => {
+    setPushErrorMessage('');
+    setNewUserStep('pin');
+  };
+
+  const handleEnablePush = async () => {
+    if (isPushSaving) {
+      return;
+    }
+
+    setPushErrorMessage('');
+    setIsPushSaving(true);
+
+    try {
+      let nextIsPushEnabled = isPushEnabled;
+
+      if (!hasPushSettingLoaded) {
+        const currentSettings = await getNotificationSettings();
+        nextIsPushEnabled = currentSettings.isPushEnabled;
+        setIsPushEnabled(nextIsPushEnabled);
+        setHasPushSettingLoaded(true);
+      }
+
+      if (!nextIsPushEnabled) {
+        const toggledSettings = await togglePushNotification();
+        nextIsPushEnabled = toggledSettings.isPushEnabled;
+        setIsPushEnabled(nextIsPushEnabled);
+      }
+
+      moveToPinSetup();
+    } catch {
+      setPushErrorMessage(
+        '알림 설정을 저장하지 못했어요. 잠시 후 다시 시도해주세요.',
+      );
+    } finally {
+      setIsPushSaving(false);
+    }
+  };
+
+  const handleSubmitPin = async (pin: string) => {
+    if (isPinSaving) {
+      return;
+    }
+
+    setPinErrorMessage('');
+    setIsPinSaving(true);
+
+    try {
+      await updatePin(pin);
+      setNewUserStep('none');
+      finishLogin();
+    } catch {
+      setPinErrorMessage('PIN을 저장하지 못했어요. 잠시 후 다시 시도해주세요.');
+    } finally {
+      setIsPinSaving(false);
+    }
   };
 
   const handleKakaoLogin = async () => {
@@ -116,18 +218,20 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
       await completeLogin(loginData);
     } catch (error) {
       if (isErrorWithCode(error)) {
-        if (error.code === statusCodes.SIGN_IN_CANCELLED) {
+        const googleErrorCode = error.code;
+
+        if (googleErrorCode === statusCodes.SIGN_IN_CANCELLED) {
           return;
         }
 
-        if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        if (googleErrorCode === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
           setGoogleLoginError(
             'Google Play 서비스를 사용할 수 없어요. 업데이트 후 다시 시도해주세요.',
           );
           return;
         }
 
-        if (error.code === statusCodes.IN_PROGRESS) {
+        if (googleErrorCode === statusCodes.IN_PROGRESS) {
           return;
         }
       }
@@ -154,13 +258,13 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
             resizeMode="contain"
           />
           <Text className="text-center font-bold text-lg leading-relaxed text-zinc-700">
-            우리 아이만의 특별 친구를 만나보세요
+            우리 아이만의 사물 친구를 만나보세요
           </Text>
         </View>
 
         <View className="mt-4 flex-1 items-center justify-start px-2">
           <View className="w-full gap-y-3">
-            <FeatureItem icon="✨" text="특별한 물건을 친구로 만들어요" />
+            <FeatureItem icon="✨" text="사물을 따뜻한 친구로 만들어요" />
             <FeatureItem icon="🌱" text="아이와 대화하며 성장을 기록해요" />
             <FeatureItem icon="📒" text="부모님은 리포트로 확인해요" />
           </View>
@@ -236,6 +340,20 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
           </View>
         )}
       </View>
+
+      <NewUserNotificationModal
+        errorMessage={pushErrorMessage}
+        isSaving={isPushSaving}
+        onEnableAndContinue={handleEnablePush}
+        onSkip={moveToPinSetup}
+        visible={newUserStep === 'notification'}
+      />
+      <NewUserPinSetupModal
+        errorMessage={pinErrorMessage}
+        isSaving={isPinSaving}
+        onSubmit={handleSubmitPin}
+        visible={newUserStep === 'pin'}
+      />
     </View>
   );
 }

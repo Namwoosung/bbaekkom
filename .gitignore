@@ -45,6 +45,7 @@ bin/
 secrets/
 *-service-account*.json
 *service-account*.json
+bbaekkom-service-account.json
 bbaekom-service-account.json
 
 # =========================
@@ -87,6 +88,8 @@ env/
 .coverage
 htmlcov/
 .deepeval/
+reports/
+cases/
 ai/app/domains/vision_generator/generated/*
 
 # =========================

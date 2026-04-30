@@ -1,5 +1,3 @@
 <resources>
     <string name="app_name">frontend</string>
-    <string name="kakao_native_app_key">583a5a3f02dff1a146d754dadb17558a</string>
-    <string name="kakao_auth_scheme">kakao583a5a3f02dff1a146d754dadb17558a</string>
 </resources>

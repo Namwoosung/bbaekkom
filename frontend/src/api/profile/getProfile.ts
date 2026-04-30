@@ -1,29 +1,17 @@
 import { api, type ApiResponse } from '../api';
+<<<<<<< HEAD
+import type { ProfileDetail } from '../../types/profile';
 
-export interface ProfileInfo {
-  profileId: number;
-  name: string;
-  birthDate: string; // yyyy-MM-dd
-  gender: 'MALE' | 'FEMALE' | null;
-  developmentLevel: number | null;
-  lastSelectedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
+export async function getProfile(profileId: number): Promise<ProfileDetail> {
+  const response = await api.get<ApiResponse<ProfileDetail>>(
+=======
+import type { ProfileInfo } from '../../types/profile';
 
-export async function getProfile(
-  profileId: number,
-  accessToken?: string,
-): Promise<ProfileInfo> {
+export async function getProfile(profileId: number): Promise<ProfileInfo> {
   const response = await api.get<ApiResponse<ProfileInfo>>(
+>>>>>>> develop
     `/profiles/${profileId}`,
-    { accessToken },
   );
-  const json = response.data;
 
-  if (json.status !== 200) {
-    throw new Error(json.message || 'Failed to fetch profile info');
-  }
-
-  return json.data;
+  return response.data.data;
 }

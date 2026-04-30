@@ -1,10 +1,18 @@
 import { API_BASE_URL } from '@env';
-import axios from 'axios';
+import axios, { AxiosHeaders } from 'axios';
+import { tokenRefreshClient } from './auth/tokenRefreshClient';
+import {
+  clearRefreshToken,
+  getRefreshToken,
+  saveRefreshToken,
+} from '../services/authTokenStorage';
 import { useAuthStore } from '../store/useAuthStore';
 
 declare module 'axios' {
   export interface AxiosRequestConfig {
     accessToken?: string;
+    skipAuthRefresh?: boolean;
+    _retry?: boolean;
   }
 }
 
@@ -16,6 +24,12 @@ export interface ApiResponse<T> {
   data: T;
 }
 
+type TokenRefreshData = {
+  accessToken: string;
+  refreshToken: string;
+  tokenType: 'Bearer' | string;
+};
+
 export const api = axios.create({
   baseURL: BASE_URL,
   headers: {
@@ -23,7 +37,9 @@ export const api = axios.create({
   },
 });
 
-api.interceptors.request.use(config => {
+let refreshTokenRequest: Promise<TokenRefreshData> | null = null;
+
+api.interceptors.request.use((config) => {
   const accessToken = config.accessToken || useAuthStore.getState().accessToken;
 
   if (accessToken) {
@@ -32,3 +48,73 @@ api.interceptors.request.use(config => {
 
   return config;
 });
+
+async function requestTokenRefresh(refreshToken: string) {
+  const response = await tokenRefreshClient.post<ApiResponse<TokenRefreshData>>(
+    '/auth/token/refresh',
+    { refreshToken },
+  );
+  return response.data.data;
+}
+
+async function clearAuthState() {
+  useAuthStore.getState().clearAccessToken();
+  await clearRefreshToken();
+}
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    if (!axios.isAxiosError(error) || !error.config) {
+      return Promise.reject(error);
+    }
+
+    const originalRequest = error.config;
+    const isUnauthorized = error.response?.status === 401;
+    const isAuthRequest =
+      originalRequest.url?.includes('/auth/login') ||
+      originalRequest.url?.includes('/auth/token/refresh');
+
+    if (
+      !isUnauthorized ||
+      originalRequest.skipAuthRefresh ||
+      originalRequest._retry ||
+      isAuthRequest
+    ) {
+      return Promise.reject(error);
+    }
+
+    originalRequest._retry = true;
+
+    try {
+      const refreshToken = await getRefreshToken();
+
+      if (!refreshToken) {
+        await clearAuthState();
+        return Promise.reject(error);
+      }
+
+      if (!refreshTokenRequest) {
+        refreshTokenRequest = requestTokenRefresh(refreshToken).finally(() => {
+          refreshTokenRequest = null;
+        });
+      }
+
+      const refreshed = await refreshTokenRequest;
+
+      useAuthStore.getState().setAccessToken(refreshed.accessToken);
+      await saveRefreshToken(refreshed.refreshToken);
+
+      originalRequest.headers = AxiosHeaders.from(originalRequest.headers);
+      originalRequest.headers.set(
+        'Authorization',
+        `${refreshed.tokenType} ${refreshed.accessToken}`,
+      );
+
+      return api(originalRequest);
+    } catch (refreshError) {
+      await clearAuthState();
+      return Promise.reject(refreshError);
+    }
+  },
+);

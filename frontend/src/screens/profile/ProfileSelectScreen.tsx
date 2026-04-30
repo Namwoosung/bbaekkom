@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image, Pressable, ScrollView, Text, View, Modal } from 'react-native';
 import { useState } from 'react';
-import profileClient from '../../api/profileClient';
+import { deleteProfile } from '../../api/profile/deleteProfile';
+import { getProfiles } from '../../api/profile/getProfiles';
+import { selectProfile } from '../../api/profile/selectProfile';
 import PlusButtonIcon from '../../assets/icons/profile/addProfile.svg';
 import Face1Icon from '../../assets/icons/profile/face1.svg';
 import Face2Icon from '../../assets/icons/profile/face2.svg';
@@ -23,18 +25,21 @@ export default function ProfileSelectScreen({
 
   const { data: profiles = [], isLoading } = useQuery({
     queryKey: ['profiles'],
-    queryFn: profileClient.getProfiles,
+    queryFn: getProfiles,
   });
 
-  const { mutate: selectProfile, isPending: isSelecting } = useMutation({
-    mutationFn: profileClient.selectProfile,
-    onSuccess: () => {
-      navigate('Home');
+  const { mutate: selectProfileMutation, isPending: isSelecting } = useMutation(
+    {
+      mutationFn: selectProfile,
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['profiles'] });
+        navigate('Home');
+      },
     },
-  });
+  );
 
-  const { mutate: deleteProfile, isPending: isDeleting } = useMutation({
-    mutationFn: profileClient.deleteProfile,
+  const { mutate: deleteProfileMutation, isPending: isDeleting } = useMutation({
+    mutationFn: deleteProfile,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profiles'] });
       setProfileToDelete(null);
@@ -43,7 +48,7 @@ export default function ProfileSelectScreen({
 
   const confirmDelete = () => {
     if (profileToDelete) {
-      deleteProfile(profileToDelete.profileId);
+      deleteProfileMutation(profileToDelete.profileId);
     }
   };
 
@@ -84,7 +89,7 @@ export default function ProfileSelectScreen({
                 profile={profile}
                 colorTone={getCardTone(index)}
                 disabled={isSelecting}
-                onPress={() => selectProfile(profile.profileId)}
+                onPress={() => selectProfileMutation(profile.profileId)}
                 onDelete={() => setProfileToDelete(profile)}
               />
             ))}

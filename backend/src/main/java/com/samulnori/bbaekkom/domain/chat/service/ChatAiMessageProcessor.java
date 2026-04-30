@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 @Slf4j
 @Service
@@ -15,10 +16,13 @@ import reactor.core.publisher.Mono;
 public class ChatAiMessageProcessor {
 
     private final ChatAiClient chatAiClient;
+    private final ChatMessagePersistenceService chatMessagePersistenceService;
 
     public Mono<Void> process(Long chatSessionId, ChatAiMessageRequest request, Boolean isInterrupted) {
-        return chatAiClient.processMessage(request)
-                .doOnSuccess(response -> logSuccess(chatSessionId, isInterrupted, response))
+        return chatAiClient.processMessage(chatSessionId, request, isInterrupted)
+                .flatMap(response -> Mono.fromRunnable(
+                                () -> persistAndLogSuccess(chatSessionId, isInterrupted, response))
+                        .subscribeOn(Schedulers.boundedElastic()))
                 .doOnError(BbaekkomException.class, e -> log.warn(
                         "AI chat message delivery failed - chatSessionId: {}, errorCode: {}, message: {}",
                         chatSessionId,
@@ -30,8 +34,9 @@ public class ChatAiMessageProcessor {
                 .then();
     }
 
-    private void logSuccess(Long chatSessionId, Boolean isInterrupted, ChatAiMessageResponse response) {
-        // TODO. Persist STT user text and AI assistant text in follow-up tickets.
+    private void persistAndLogSuccess(Long chatSessionId, Boolean isInterrupted, ChatAiMessageResponse response) {
+        chatMessagePersistenceService.saveAiProcessedMessages(chatSessionId, isInterrupted, response);
+
         // TODO. Send SSE conversation event in a follow-up ticket.
         // TODO. Apply chatSessionId FIFO queue and interrupt policy in a follow-up ticket.
         log.info(
@@ -39,7 +44,7 @@ public class ChatAiMessageProcessor {
                 chatSessionId,
                 isInterrupted,
                 hasText(response.getUser() == null ? null : response.getUser().getText()),
-                hasText(response.getAi() == null ? null : response.getAi().getText()));
+                hasText(response.getResponse() == null ? null : response.getResponse().getText()));
     }
 
     private boolean hasText(String value) {

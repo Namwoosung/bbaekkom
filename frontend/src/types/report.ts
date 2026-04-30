@@ -1,7 +1,7 @@
 export type ReportCalendarDay = {
   date: string;
   dailyReportCount: number;
-  dailyChatSessionIds: number[];
+  dailyChatSessionIds: string[];
   weeklyReportId: number | null;
 };
 
@@ -12,7 +12,7 @@ export type ReportCalendar = {
 };
 
 export type DailyReportItem = {
-  chatSessionId: number;
+  chatSessionId: string;
   characterId: number;
   characterName: string;
   characterImageUrl: string;

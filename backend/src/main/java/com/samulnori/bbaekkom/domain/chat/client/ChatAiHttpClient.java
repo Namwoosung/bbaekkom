@@ -22,8 +22,9 @@ import reactor.core.publisher.Mono;
 @Component
 public class ChatAiHttpClient implements ChatAiClient {
 
-    private static final String TRANSCRIBE_URI = "/api/v1/stt/transcribe";
+    private static final String PROCESS_MESSAGE_URI = "/api/v1/chats/{chatSessionId}/messages/process";
     private static final String FILE_PART_NAME = "file";
+    private static final String IS_INTERRUPTED_PART_NAME = "isInterrupted";
     private static final String DEFAULT_FILE_NAME = "audio.wav";
     private static final MediaType DEFAULT_CONTENT_TYPE = MediaType.APPLICATION_OCTET_STREAM;
     private static final ParameterizedTypeReference<AiApiResponse<ChatAiMessageResponse>> RESPONSE_TYPE =
@@ -37,16 +38,20 @@ public class ChatAiHttpClient implements ChatAiClient {
     }
 
     @Override
-    public Mono<ChatAiMessageResponse> processMessage(ChatAiMessageRequest request) {
+    public Mono<ChatAiMessageResponse> processMessage(
+            Long chatSessionId,
+            ChatAiMessageRequest request,
+            Boolean isInterrupted) {
         return Mono.defer(() -> {
             MultipartBodyBuilder multipartBodyBuilder = new MultipartBodyBuilder();
             multipartBodyBuilder
                     .part(FILE_PART_NAME, createFileResource(request))
                     .filename(resolveFileName(request.getFileName()))
                     .contentType(resolveContentType(request.getContentType()));
+            multipartBodyBuilder.part(IS_INTERRUPTED_PART_NAME, isInterrupted);
 
             return aiWebClient.post()
-                    .uri(TRANSCRIBE_URI)
+                    .uri(PROCESS_MESSAGE_URI, chatSessionId)
                     .contentType(MediaType.MULTIPART_FORM_DATA)
                     .bodyValue(multipartBodyBuilder.build())
                     .retrieve()

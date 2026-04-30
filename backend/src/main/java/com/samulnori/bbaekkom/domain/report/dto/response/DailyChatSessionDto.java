@@ -7,7 +7,7 @@ import lombok.Getter;
 @Getter
 @Builder
 public class DailyChatSessionDto {
-    private final Long chatSessionId;
+    private final String chatSessionId;
     private final Long characterId;
     private final String characterName;
     private final String characterImageUrl;

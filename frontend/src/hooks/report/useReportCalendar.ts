@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getReportCalendar } from '../../api/report/getReportCalendar';
 
 type UseReportCalendarParams = {
-  profileId: number;
+  profileId: number | null;
   year: number;
   month: number;
 };
@@ -16,7 +16,7 @@ export function useReportCalendar({
     queryKey: ['reportCalendar', profileId, year, month],
     queryFn: () =>
       getReportCalendar({
-        profileId,
+        profileId: profileId as number,
         year,
         month,
       }),

@@ -54,3 +54,9 @@ export type UserInfoData = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type SelectedProfileState = {
+  selectedProfileId: number | null;
+  setSelectedProfileId: (profileId: number) => void;
+  clearSelectedProfileId: () => void;
+};

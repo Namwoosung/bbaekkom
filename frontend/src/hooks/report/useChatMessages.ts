@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { getChatMessages } from '../../api/report/getChatMessages';
 
 type UseChatMessagesParams = {
-  profileId: number;
+  profileId: number | null;
   chatSessionId: string | null;
   size?: number;
 };
@@ -16,7 +16,7 @@ export function useChatMessages({
     queryKey: ['chatMessages', profileId, chatSessionId, size],
     queryFn: ({ pageParam }) =>
       getChatMessages({
-        profileId,
+        profileId: profileId as number,
         chatSessionId: chatSessionId as string,
         cursor: pageParam ?? undefined,
         size,

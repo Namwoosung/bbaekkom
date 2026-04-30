@@ -38,6 +38,7 @@ import {
 import { useAuthStore } from './src/store/useAuthStore';
 import { useImageUploadModalStore } from './src/store/useImageUploadModalStore';
 import { useObjectPhotoStore } from './src/store/useObjectPhotoStore';
+import { useSelectedProfileStore } from './src/store/useSelectedProfileStore';
 import type { ScreenName } from './src/types/navigation';
 
 function App() {
@@ -80,6 +81,9 @@ function AppContent() {
   >(null);
   const setAccessToken = useAuthStore((state) => state.setAccessToken);
   const clearAccessToken = useAuthStore((state) => state.clearAccessToken);
+  const clearSelectedProfileId = useSelectedProfileStore(
+    (state) => state.clearSelectedProfileId,
+  );
   const closeImageUploadModal = useImageUploadModalStore(
     (state) => state.close,
   );
@@ -113,6 +117,7 @@ function AppContent() {
         }
       } catch {
         clearAccessToken();
+        clearSelectedProfileId();
         await clearRefreshToken();
       } finally {
         setIsBootstrappingAuth(false);
@@ -120,7 +125,7 @@ function AppContent() {
     };
 
     bootstrapAuth();
-  }, [clearAccessToken, setAccessToken]);
+  }, [clearAccessToken, clearSelectedProfileId, setAccessToken]);
 
   const handleLogin = () => {
     setIsAuthenticated(true);

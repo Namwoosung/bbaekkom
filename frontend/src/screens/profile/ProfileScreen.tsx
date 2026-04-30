@@ -1,15 +1,14 @@
 import React, { useEffect, useMemo } from 'react';
 import { Text, View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-import { getProfiles } from '../../api/profile/getProfiles';
 import MyPageMenuItem from '../../components/mypage/MyPageMenuItem';
 import ProfileAvatar from '../../components/mypage/ProfileAvatar';
+import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import type { ScreenName } from '../../types/navigation';
 
 type ProfileScreenProps = {
@@ -20,21 +19,11 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
   const opacity = useSharedValue(0);
   const translateY = useSharedValue(20);
 
-  const { data: profiles = [], isLoading } = useQuery({
-    queryKey: ['profiles'],
-    queryFn: getProfiles,
-    staleTime: 1000 * 60 * 5,
-  });
-
-  const profile = useMemo(() => {
-    const selectedProfile = [...profiles]
-      .filter((item) => item.lastSelectedAt)
-      .sort((a, b) =>
-        String(b.lastSelectedAt).localeCompare(String(a.lastSelectedAt)),
-      )[0];
-
-    return selectedProfile ?? profiles[0] ?? null;
-  }, [profiles]);
+  const {
+    data: profiles = [],
+    isLoading,
+    selectedProfile: profile,
+  } = useSelectedProfile();
 
   useEffect(() => {
     opacity.value = withTiming(1, { duration: 600 });

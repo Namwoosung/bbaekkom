@@ -10,6 +10,6 @@ import lombok.Getter;
 public class DailyReportDto {
     private final LocalDate date;
     private final int dailyReportCount;
-    private final List<Long> dailyChatSessionIds;
+    private final List<String> dailyChatSessionIds;
     private final Long weeklyReportId;
 }

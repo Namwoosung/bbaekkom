@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image, Pressable, ScrollView, Text, View, Modal } from 'react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { deleteProfile } from '../../api/profile/deleteProfile';
 import { getProfiles } from '../../api/profile/getProfiles';
 import { selectProfile } from '../../api/profile/selectProfile';
@@ -8,6 +8,7 @@ import PlusButtonIcon from '../../assets/icons/profile/addProfile.svg';
 import Face1Icon from '../../assets/icons/profile/face1.svg';
 import Face2Icon from '../../assets/icons/profile/face2.svg';
 import Face3Icon from '../../assets/icons/profile/face3.svg';
+import { useSelectedProfileStore } from '../../store/useSelectedProfileStore';
 import type { ScreenName } from '../../types/navigation';
 import type { ProfileSummary } from '../../types/profile';
 
@@ -19,6 +20,15 @@ export default function ProfileSelectScreen({
   navigate,
 }: ProfileSelectScreenProps) {
   const queryClient = useQueryClient();
+  const selectedProfileId = useSelectedProfileStore(
+    (state) => state.selectedProfileId,
+  );
+  const setSelectedProfileId = useSelectedProfileStore(
+    (state) => state.setSelectedProfileId,
+  );
+  const clearSelectedProfileId = useSelectedProfileStore(
+    (state) => state.clearSelectedProfileId,
+  );
   const [profileToDelete, setProfileToDelete] = useState<ProfileSummary | null>(
     null,
   );
@@ -28,10 +38,33 @@ export default function ProfileSelectScreen({
     queryFn: getProfiles,
   });
 
+  const latestSelectedProfileId = useMemo(() => {
+    const latestProfile = profiles
+      .filter((profile) => profile.lastSelectedAt)
+      .sort((a, b) =>
+        String(b.lastSelectedAt).localeCompare(String(a.lastSelectedAt)),
+      )[0];
+
+    return latestProfile?.profileId ?? null;
+  }, [profiles]);
+
   const { mutate: selectProfileMutation, isPending: isSelecting } = useMutation(
     {
       mutationFn: selectProfile,
-      onSuccess: () => {
+      onSuccess: (selectedProfile, profileId) => {
+        setSelectedProfileId(selectedProfile.profileId ?? profileId);
+        queryClient.setQueryData<ProfileSummary[]>(
+          ['profiles'],
+          (currentProfiles) =>
+            currentProfiles?.map((profile) =>
+              profile.profileId === selectedProfile.profileId
+                ? {
+                    ...profile,
+                    lastSelectedAt: selectedProfile.lastSelectedAt,
+                  }
+                : profile,
+            ),
+        );
         queryClient.invalidateQueries({ queryKey: ['profiles'] });
         navigate('Home');
       },
@@ -40,7 +73,10 @@ export default function ProfileSelectScreen({
 
   const { mutate: deleteProfileMutation, isPending: isDeleting } = useMutation({
     mutationFn: deleteProfile,
-    onSuccess: () => {
+    onSuccess: (_result, deletedProfileId) => {
+      if (selectedProfileId === deletedProfileId) {
+        clearSelectedProfileId();
+      }
       queryClient.invalidateQueries({ queryKey: ['profiles'] });
       setProfileToDelete(null);
     },
@@ -89,6 +125,9 @@ export default function ProfileSelectScreen({
                 profile={profile}
                 colorTone={getCardTone(index)}
                 disabled={isSelecting}
+                isRecentlySelected={
+                  profile.profileId === latestSelectedProfileId
+                }
                 onPress={() => selectProfileMutation(profile.profileId)}
                 onDelete={() => setProfileToDelete(profile)}
               />
@@ -156,15 +195,17 @@ function ProfileCard({
   onDelete,
   disabled,
   colorTone,
+  isRecentlySelected,
 }: {
   profile: ProfileSummary;
   onPress: () => void;
   onDelete: () => void;
   disabled: boolean;
   colorTone: 'blue' | 'yellow' | 'pink' | 'green';
+  isRecentlySelected: boolean;
 }) {
   const ageInMonths = getAgeInMonths(profile.birthDate);
-  const selectedLabel = profile.lastSelectedAt ? '최근 선택됨' : '';
+  const selectedLabel = isRecentlySelected ? '최근 선택됨' : '';
 
   return (
     <Pressable

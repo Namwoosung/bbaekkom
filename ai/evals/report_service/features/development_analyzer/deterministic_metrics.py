@@ -7,7 +7,7 @@ _MLU_M_MAX: float = 10.0
 def check_mlu_m_range(response: Dict[str, Any]) -> Dict[str, Any]:
     """mlu_m 값이 유효 범위(0.0 ~ 10.0) 내에 있는지 확인한다."""
     # TODO: development_analyzer가 API 응답에 포함되면 실제 검증 로직 구현
-    mlu_m = response.get("development_analysis", {}).get("mlu_m")
+    mlu_m = response.get("development_status", {}).get("mlu_score")
     if mlu_m is None:
         return {"passed": True, "skipped": True, "reason": "development_analysis not in response yet"}
     passed = _MLU_M_MIN <= mlu_m <= _MLU_M_MAX

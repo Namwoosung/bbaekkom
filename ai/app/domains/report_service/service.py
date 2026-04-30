@@ -38,12 +38,7 @@ def _analyze_development(request: ReportRequest) -> DevelopmentStatus:
     mlu_score = calculate_mlu_m(child_utterances)
 
     # TODO: sentence_completeness_pct, context_understanding_score, development_summary 구현
-    return DevelopmentStatus(
-        mlu_score=mlu_score,
-        sentence_completeness_pct=0,
-        context_understanding_score=0.0,
-        development_summary="",
-    )
+    return DevelopmentStatus(mlu_score=mlu_score)
 
 
 async def generate_weekly_report(request: ReportRequest) -> ReportResponse:

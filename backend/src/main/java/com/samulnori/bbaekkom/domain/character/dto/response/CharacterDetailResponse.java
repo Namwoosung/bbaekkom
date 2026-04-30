@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 @Getter
 @Builder
 public class CharacterDetailResponse {
-    private final Long id;
+    private final Long characterId;
     private final Long personalityId;
     private final String characterName;
     private final String objectName;
@@ -21,7 +21,7 @@ public class CharacterDetailResponse {
 
     public static CharacterDetailResponse from(Character character) {
         return CharacterDetailResponse.builder()
-                .id(character.getId())
+                .characterId(character.getId())
                 .personalityId(character.getPersonality().getId())
                 .characterName(character.getCharacterName())
                 .objectName(character.getObjectName())

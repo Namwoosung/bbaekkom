@@ -11,7 +11,7 @@ import lombok.Getter;
 @Builder
 public class ProfileResponse {
 
-    private final Long id;
+    private final Long profileId;
     private final String name;
     private final LocalDate birthDate;
     private final Gender gender;
@@ -20,7 +20,7 @@ public class ProfileResponse {
 
     public static ProfileResponse from(Profile profile) {
         return ProfileResponse.builder()
-                .id(profile.getId())
+                .profileId(profile.getId())
                 .name(profile.getName())
                 .birthDate(profile.getBirthDate())
                 .gender(profile.getGender())

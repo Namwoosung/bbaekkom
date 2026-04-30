@@ -1,9 +1,6 @@
 import asyncio
-from typing import List
 
-from deepeval.metrics import GEval
 from deepeval.models.base_model import DeepEvalBaseLLM
-from deepeval.test_case import LLMTestCaseParams
 from openai import AsyncOpenAI
 
 from app.core.config import settings
@@ -93,65 +90,3 @@ class GMSJudgeModel(DeepEvalBaseLLM):
         return f"{prompt}\n\n{json_instruction}"
 
 
-def build_geval_metrics() -> List[GEval]:
-    """
-    report_service 응답을 평가할 G-Eval metric 목록을 만든다.
-    """
-    judge_model = GMSJudgeModel()
-    evaluation_params = [
-        LLMTestCaseParams.INPUT,
-        LLMTestCaseParams.ACTUAL_OUTPUT,
-        LLMTestCaseParams.CONTEXT,
-    ]
-
-    return [
-        GEval(
-            name="actionability",
-            criteria=(
-                "Evaluate whether each parenting guide gives a specific, immediately actionable behavior "
-                "that a parent can practice today, rather than vague advice or abstract principles. "
-                "Guides should include concrete examples or situations drawn from the conversation."
-            ),
-            evaluation_params=evaluation_params,
-            model=judge_model,
-        ),
-        GEval(
-            name="conversation_relevance",
-            criteria=(
-                "Evaluate whether the parenting guides are grounded in the actual content of the chat sessions. "
-                "Guides should reference topics, emotions, or patterns that genuinely appeared in the conversations, "
-                "not generic advice unrelated to the child's specific interactions."
-            ),
-            evaluation_params=evaluation_params,
-            model=judge_model,
-        ),
-        GEval(
-            name="developmental_appropriateness",
-            criteria=(
-                "Evaluate whether the parenting guides are appropriate for the child's age and developmental level "
-                "as described in the context. Advice should match the child's cognitive, emotional, and language capabilities."
-            ),
-            evaluation_params=evaluation_params,
-            model=judge_model,
-        ),
-        GEval(
-            name="parent_tone",
-            criteria=(
-                "Evaluate whether the guides and summary are written in a warm, encouraging, and respectful tone "
-                "toward parents. The language should be accessible (no jargon), supportive rather than critical, "
-                "and motivating for parents to take action."
-            ),
-            evaluation_params=evaluation_params,
-            model=judge_model,
-        ),
-        GEval(
-            name="summary_coherence",
-            criteria=(
-                "Evaluate whether parenting_recommendation_summary accurately and concisely captures the key points "
-                "from the parenting_guides. It should be 2-3 sentences and reflect the most important guidance "
-                "without introducing new information not covered in the guides."
-            ),
-            evaluation_params=evaluation_params,
-            model=judge_model,
-        ),
-    ]

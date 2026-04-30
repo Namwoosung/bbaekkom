@@ -1,4 +1,4 @@
-# 부모용 육아 가이드 생성 시스템 프롬프트
+# ── guide_generator ──────────────────────────────────────────────────
 SYSTEM_REPORT_PROMPT = (
     "너는 아동 발달 전문가이자 육아 코치야. "
     "아이와 AI 사물 친구 사이의 일주일 치 대화 기록을 분석하고, "
@@ -57,3 +57,9 @@ SYSTEM_REPORT_PROMPT = (
     "  \"parenting_recommendation_summary\": \"가이드 전체 요약 (2~3문장)\"\n"
     "}}\n"
 )
+
+# ── development_analyzer (추후 구현) ──────────────────────────────────
+# DEVELOPMENT_ANALYSIS_PROMPT = ""
+
+# ── emotion_analyzer (추후 구현) ──────────────────────────────────────
+# EMOTION_ANALYSIS_PROMPT = ""

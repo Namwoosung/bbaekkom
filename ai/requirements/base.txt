@@ -5,6 +5,9 @@ uvicorn[standard]==0.45.0
 pydantic==2.13.3
 pydantic-settings==2.14.0
 
+# 한국어 형태소 분석 (MLU-m 계산용)
+kiwipiepy==0.21.0
+
 # LLM, AI
 openai==2.32.0
 google-genai==1.73.1

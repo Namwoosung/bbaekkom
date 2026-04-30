@@ -9,6 +9,11 @@ export type ProfileSummary = {
   lastSelectedAt: string | null;
 };
 
+export type ProfileDetail = ProfileSummary & {
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type SelectProfileResult = {
   profileId: number;
   lastSelectedAt: string;
@@ -29,3 +34,16 @@ export type CreateProfileResult = {
   developmentLevel: number | null;
   createdAt: string;
 };
+
+export type UpdateProfilePayload = Partial<CreateProfilePayload>;
+
+export type UpdateProfileResult = {
+  profileId: number;
+  name: string;
+  birthDate: string;
+  gender: 'MALE' | 'FEMALE' | null;
+  developmentLevel: number | null;
+  updatedAt: string;
+};
+
+export type DeleteProfileResult = null;

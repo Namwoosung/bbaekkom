@@ -1,18 +1,8 @@
 import { api, type ApiResponse } from '../api';
+import type { ProfileDetail } from '../../types/profile';
 
-export interface ProfileInfo {
-  profileId: number;
-  name: string;
-  birthDate: string; // yyyy-MM-dd
-  gender: 'MALE' | 'FEMALE' | null;
-  developmentLevel: number | null;
-  lastSelectedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export async function getProfile(profileId: number): Promise<ProfileInfo> {
-  const response = await api.get<ApiResponse<ProfileInfo>>(
+export async function getProfile(profileId: number): Promise<ProfileDetail> {
+  const response = await api.get<ApiResponse<ProfileDetail>>(
     `/profiles/${profileId}`,
   );
 

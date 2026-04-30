@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import profileClient from '../../api/profileClient';
+import { createProfile } from '../../api/profile/createProfile';
 import type { ScreenName } from '../../types/navigation';
 import type { CreateProfilePayload } from '../../types/profile';
 import { useMemo, useState } from 'react';
@@ -32,8 +32,8 @@ export default function ProfileOnboardingScreen({
   const [gender, setGender] = useState<GenderOption>(null);
   const [developmentLevel, setDevelopmentLevel] = useState<number | null>(null);
 
-  const { mutate: createProfile, isPending } = useMutation({
-    mutationFn: profileClient.createProfile,
+  const { mutate: createProfileMutation, isPending } = useMutation({
+    mutationFn: createProfile,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['profiles'] });
       navigate('ProfileSelect');
@@ -74,7 +74,7 @@ export default function ProfileOnboardingScreen({
       gender,
       developmentLevel,
     };
-    createProfile(payload);
+    createProfileMutation(payload);
   };
 
   return (

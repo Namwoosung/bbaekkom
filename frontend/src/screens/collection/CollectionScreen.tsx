@@ -18,8 +18,7 @@ import { getCharacter } from '../../api/character/getCharacter';
 import { getCharacters } from '../../api/character/getCharacters';
 import { getHiddenPrompts } from '../../api/character/getHiddenPrompts';
 import { updateHiddenPrompt } from '../../api/character/updateHiddenPrompt';
-import { getProfile } from '../../api/profile/getProfile';
-import { DEFAULT_PROFILE_ID } from '../../mocks/profile';
+import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import type {
   CharacterDetail,
   CharacterSummary,
@@ -43,25 +42,23 @@ function CollectionScreen() {
   const [promptErrorMessage, setPromptErrorMessage] = useState('');
   const [promptActionErrorMessage, setPromptActionErrorMessage] = useState('');
   const [timerMinutes, setTimerMinutes] = useState(DEFAULT_TIMER_MINUTES);
+  const selectedProfileQuery = useSelectedProfile();
+  const selectedProfileId = selectedProfileQuery.selectedProfileId;
 
   const charactersQuery = useQuery({
-    queryKey: ['characters', DEFAULT_PROFILE_ID],
-    queryFn: () => getCharacters({ profileId: DEFAULT_PROFILE_ID }),
-  });
-
-  const profileQuery = useQuery({
-    queryKey: ['profile', DEFAULT_PROFILE_ID],
-    queryFn: () => getProfile(DEFAULT_PROFILE_ID),
+    queryKey: ['characters', selectedProfileId],
+    queryFn: () => getCharacters({ profileId: selectedProfileId as number }),
+    enabled: selectedProfileId !== null,
   });
 
   const selectedCharacterQuery = useQuery({
-    queryKey: ['character', DEFAULT_PROFILE_ID, selectedCharacterId],
+    queryKey: ['character', selectedProfileId, selectedCharacterId],
     queryFn: () =>
       getCharacter({
-        profileId: DEFAULT_PROFILE_ID,
+        profileId: selectedProfileId as number,
         characterId: selectedCharacterId as number,
       }),
-    enabled: selectedCharacterId !== null,
+    enabled: selectedProfileId !== null && selectedCharacterId !== null,
   });
 
   const hiddenPromptsQuery = useQuery({
@@ -138,7 +135,7 @@ function CollectionScreen() {
       cardClassName: getPastelCardClassName(randomIndex),
     };
   }, [characters]);
-  const profileName = profileQuery.data?.name ?? '아이';
+  const profileName = selectedProfileQuery.selectedProfile?.name ?? '아이';
   const selectedCharacter =
     selectedCharacterQuery.data ??
     findSelectedCharacter(selectedCharacterId, characters);
@@ -183,6 +180,12 @@ function CollectionScreen() {
     setPromptErrorMessage('');
     setIsPromptEditorVisible(false);
   };
+
+  useEffect(() => {
+    setSelectedCharacterId(null);
+    setIsDetailSettingsVisible(false);
+    closePromptEditor();
+  }, [selectedProfileId]);
 
   const savePrompt = () => {
     const nextPrompt = promptDraft.trim();
@@ -266,7 +269,24 @@ function CollectionScreen() {
           </View>
         </View>
 
-        {charactersQuery.isError ? (
+        {selectedProfileQuery.isLoading ? (
+          <CharacterStateCard
+            description="선택된 아이 프로필을 확인하고 있어요."
+            title="프로필 정보를 불러오는 중이에요"
+          />
+        ) : selectedProfileQuery.isError ? (
+          <CharacterStateCard
+            description="잠시 후 다시 시도해주세요."
+            title="프로필을 불러오지 못했어요."
+            tone="error"
+          />
+        ) : !selectedProfileId ? (
+          <CharacterStateCard
+            description="아이 프로필을 먼저 선택한 뒤 사물 친구들을 확인해 주세요."
+            title="선택된 프로필이 없어요."
+            tone="error"
+          />
+        ) : charactersQuery.isError ? (
           <View className="rounded-3xl bg-white px-5 py-6 shadow-sm">
             <Text className="text-center font-extrabold text-base text-error">
               캐릭터를 불러오지 못했어요.
@@ -275,9 +295,7 @@ function CollectionScreen() {
               잠시 후 다시 시도해주세요.
             </Text>
           </View>
-        ) : null}
-
-        {charactersQuery.isLoading ? (
+        ) : charactersQuery.isLoading ? (
           <CharacterLoadingState />
         ) : characters.length > 0 ? (
           <View className="flex-row flex-wrap justify-between gap-y-5">
@@ -970,6 +988,31 @@ function CharacterLoadingState() {
           <View className="mt-4 h-5 w-24 self-center rounded-full bg-black/10" />
         </View>
       ))}
+    </View>
+  );
+}
+
+function CharacterStateCard({
+  description,
+  title,
+  tone = 'default',
+}: {
+  description: string;
+  title: string;
+  tone?: 'default' | 'error';
+}) {
+  return (
+    <View className="rounded-3xl bg-white px-5 py-6 shadow-sm">
+      <Text
+        className={`text-center font-extrabold text-base ${
+          tone === 'error' ? 'text-error' : 'text-black'
+        }`}
+      >
+        {title}
+      </Text>
+      <Text className="mt-2 text-center font-bold text-sm text-black/45">
+        {description}
+      </Text>
     </View>
   );
 }

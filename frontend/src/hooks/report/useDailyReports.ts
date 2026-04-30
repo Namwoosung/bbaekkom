@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getDailyReports } from '../../api/report/getDailyReports';
 
 type UseDailyReportsParams = {
-  profileId: number;
+  profileId: number | null;
   date: string;
 };
 
@@ -11,7 +11,7 @@ export function useDailyReports({ profileId, date }: UseDailyReportsParams) {
     queryKey: ['dailyReports', profileId, date],
     queryFn: () =>
       getDailyReports({
-        profileId,
+        profileId: profileId as number,
         date,
       }),
     enabled: Boolean(profileId && date),

@@ -2,8 +2,8 @@ import { ScrollView, View } from 'react-native';
 import DetailHeader from '../../components/common/DetailHeader';
 import ReportStateCard from '../../components/report/ReportStateCard';
 import WeeklyReportSection from '../../components/report/WeeklyReportSection';
+import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useWeeklyReport } from '../../hooks/report/useWeeklyReport';
-import { DEFAULT_PROFILE_ID } from '../../mocks/profile';
 import { getReportErrorMessage } from '../../utils/report/getReportErrorMessage';
 import type { WeeklyReportDetail } from '../../types/report';
 
@@ -16,10 +16,11 @@ function WeeklyReportDetailScreen({
   reportId,
   onBack,
 }: WeeklyReportDetailScreenProps) {
-  const targetReportId = reportId ?? 0;
+  const selectedProfileQuery = useSelectedProfile();
+  const profileId = selectedProfileQuery.selectedProfileId;
   const weeklyQuery = useWeeklyReport({
-    profileId: DEFAULT_PROFILE_ID,
-    reportId: targetReportId,
+    profileId,
+    reportId,
   });
   const report = normalizeWeeklyReport(weeklyQuery.data);
 
@@ -32,7 +33,24 @@ function WeeklyReportDetailScreen({
         showsVerticalScrollIndicator={false}
       >
         <View className="px-6 pb-8 pt-6">
-          {!reportId ? (
+          {selectedProfileQuery.isLoading ? (
+            <ReportStateCard
+              title="프로필 정보를 확인하고 있어요"
+              description="선택된 자녀 프로필을 불러오는 중이에요."
+            />
+          ) : selectedProfileQuery.isError ? (
+            <ReportStateCard
+              title="프로필을 불러오지 못했어요"
+              description={getReportErrorMessage(selectedProfileQuery.error)}
+              tone="error"
+            />
+          ) : !profileId ? (
+            <ReportStateCard
+              title="선택된 프로필이 없어요"
+              description="자녀 프로필을 먼저 선택한 뒤 리포트를 확인해 주세요."
+              tone="error"
+            />
+          ) : !reportId ? (
             <ReportStateCard
               title="주간 리포트를 찾을 수 없어요"
               description="선택한 리포트 정보가 올바르지 않아요."
@@ -72,7 +90,7 @@ function normalizeWeeklyReport(
 
   return {
     ...report,
-    profileId: report.profileId ?? DEFAULT_PROFILE_ID,
+    profileId: report.profileId ?? 0,
     name: report.name ?? '',
     birthDate: report.birthDate ?? '',
     gender: report.gender ?? null,

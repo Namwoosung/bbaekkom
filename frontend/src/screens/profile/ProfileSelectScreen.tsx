@@ -8,6 +8,7 @@ import PlusButtonIcon from '../../assets/icons/profile/addProfile.svg';
 import Face1Icon from '../../assets/icons/profile/face1.svg';
 import Face2Icon from '../../assets/icons/profile/face2.svg';
 import Face3Icon from '../../assets/icons/profile/face3.svg';
+import { useSelectedProfileStore } from '../../store/useSelectedProfileStore';
 import type { ScreenName } from '../../types/navigation';
 import type { ProfileSummary } from '../../types/profile';
 
@@ -19,6 +20,15 @@ export default function ProfileSelectScreen({
   navigate,
 }: ProfileSelectScreenProps) {
   const queryClient = useQueryClient();
+  const selectedProfileId = useSelectedProfileStore(
+    (state) => state.selectedProfileId,
+  );
+  const setSelectedProfileId = useSelectedProfileStore(
+    (state) => state.setSelectedProfileId,
+  );
+  const clearSelectedProfileId = useSelectedProfileStore(
+    (state) => state.clearSelectedProfileId,
+  );
   const [profileToDelete, setProfileToDelete] = useState<ProfileSummary | null>(
     null,
   );
@@ -41,7 +51,8 @@ export default function ProfileSelectScreen({
   const { mutate: selectProfileMutation, isPending: isSelecting } = useMutation(
     {
       mutationFn: selectProfile,
-      onSuccess: (selectedProfile) => {
+      onSuccess: (selectedProfile, profileId) => {
+        setSelectedProfileId(selectedProfile.profileId ?? profileId);
         queryClient.setQueryData<ProfileSummary[]>(
           ['profiles'],
           (currentProfiles) =>
@@ -62,7 +73,10 @@ export default function ProfileSelectScreen({
 
   const { mutate: deleteProfileMutation, isPending: isDeleting } = useMutation({
     mutationFn: deleteProfile,
-    onSuccess: () => {
+    onSuccess: (_result, deletedProfileId) => {
+      if (selectedProfileId === deletedProfileId) {
+        clearSelectedProfileId();
+      }
       queryClient.invalidateQueries({ queryKey: ['profiles'] });
       setProfileToDelete(null);
     },

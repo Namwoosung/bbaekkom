@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,13 +35,12 @@ public class ReportController {
      */
     @GetMapping
     public ResponseEntity<ApiResponse<MonthlyReportResponse>> getMonthlyReportStatus(
+            @AuthenticationPrincipal Long userId,
             @PathVariable("profile_id") Long profileId,
             @RequestParam(name = "year", required = false) Integer year,
             @RequestParam(name = "month", required = false) Integer month) {
 
-        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID 검증 로직 추가 필요
-
-        MonthlyReportResponse response = reportService.getMonthlyReportStatus(profileId, year, month);
+        MonthlyReportResponse response = reportService.getMonthlyReportStatus(userId, profileId, year, month);
 
         return ResponseEntity
                 .status(HttpStatus.OK)
@@ -59,12 +59,11 @@ public class ReportController {
      */
     @GetMapping("/daily")
     public ResponseEntity<ApiResponse<DailyReportListResponse>> getDailyReportList(
+            @AuthenticationPrincipal Long userId,
             @PathVariable("profile_id") Long profileId,
             @RequestParam(name = "date") LocalDate date) {
 
-        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID 검증 로직 추가 필요
-
-        DailyReportListResponse response = reportService.getDailyReportList(profileId, date);
+        DailyReportListResponse response = reportService.getDailyReportList(userId, profileId, date);
 
         return ResponseEntity
                 .status(HttpStatus.OK)
@@ -83,12 +82,11 @@ public class ReportController {
      */
     @GetMapping("/{report_id}")
     public ResponseEntity<ApiResponse<WeeklyReportDetailResponse>> getWeeklyReportDetail(
+            @AuthenticationPrincipal Long userId,
             @PathVariable("profile_id") Long profileId,
             @PathVariable("report_id") Long reportId) {
 
-        // TODO: JWT 구현 완료 후 실제 로그인된 유저 ID 검증 로직 추가 필요
-
-        WeeklyReportDetailResponse response = reportService.getWeeklyReportDetail(profileId, reportId);
+        WeeklyReportDetailResponse response = reportService.getWeeklyReportDetail(userId, profileId, reportId);
 
         return ResponseEntity
                 .status(HttpStatus.OK)

@@ -59,13 +59,16 @@ public class ReportService {
      * @param month 조회할 월 (선택)
      * @return 월 별 리포트 생성 여부 조회 결과
      */
-    public MonthlyReportResponse getMonthlyReportStatus(Long profileId, Integer year, Integer month) {
-        // TODO: JWT 인증 연동 시 실제 사용자 ID 검증 로직 추가 (현재는 profile 존재 여부만 검증)
-        // ownershipValidator.validateProfileOwner(profileId, currentUserId);
+    public MonthlyReportResponse getMonthlyReportStatus(Long userId, Long profileId, Integer year, Integer month) {
+        ownershipValidator.validateProfileOwner(profileId, userId);
 
         LocalDate now = LocalDate.now();
         int targetYear = (year != null) ? year : now.getYear();
         int targetMonth = (month != null) ? month : now.getMonthValue();
+
+        if (targetMonth < 1 || targetMonth > 12) {
+            throw new BbaekkomException(ErrorCode.INVALID_INPUT_VALUE);
+        }
 
         YearMonth yearMonth = YearMonth.of(targetYear, targetMonth);
         LocalDate startDate = yearMonth.atDay(1);
@@ -131,9 +134,8 @@ public class ReportService {
      * @param date 조회할 날짜
      * @return 일 별 리포트 목록 조회 결과
      */
-    public DailyReportListResponse getDailyReportList(Long profileId, LocalDate date) {
-        // TODO: JWT 인증 연동 시 실제 사용자 ID 검증 로직 추가 (현재는 profile 존재 여부만 검증)
-        // ownershipValidator.validateProfileOwner(profileId, currentUserId);
+    public DailyReportListResponse getDailyReportList(Long userId, Long profileId, LocalDate date) {
+        ownershipValidator.validateProfileOwner(profileId, userId);
 
         // 1. 해당 날짜의 ChatSessions 조회
         LocalDateTime startDate = date.atStartOfDay();
@@ -187,9 +189,8 @@ public class ReportService {
      * @param reportId 리포트 ID
      * @return 주간 리포트 상세 정보
      */
-    public WeeklyReportDetailResponse getWeeklyReportDetail(Long profileId, Long reportId) {
-        // TODO: JWT 인증 연동 시 실제 사용자 ID 검증 로직 추가
-        // ownershipValidator.validateProfileOwner(profileId, currentUserId);
+    public WeeklyReportDetailResponse getWeeklyReportDetail(Long userId, Long profileId, Long reportId) {
+        ownershipValidator.validateProfileOwner(profileId, userId);
 
         Report report = reportRepository.findByIdWithProfile(reportId)
                 .orElseThrow(() -> new BbaekkomException(ErrorCode.REPORT_NOT_FOUND));

@@ -18,7 +18,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 @RestController
 @RequiredArgsConstructor
@@ -65,8 +64,10 @@ public class CharacterController {
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
             @RequestParam(name = "size", defaultValue = "30") @Min(1) int size) {
 
-        // 정렬 기준 고정: last_chat_at 내림차순
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "lastChatAt"));
+        // 정렬 기준: 1. 대화 기록 없는 캐릭터 우선 (lastChatAt IS NULL)
+        //          2. 대화 기록 없는 것 중에서는 최신 생성순 (createdAt DESC)
+        //          3. 대화 기록 있는 것 중에서는 최신 대화순 (lastChatAt DESC)
+        Pageable pageable = PageRequest.of(page, size);
 
         PageResponse<CharacterSummaryResponse> response = characterService.getCharacterList(currentUserId, profileId, pageable);
 

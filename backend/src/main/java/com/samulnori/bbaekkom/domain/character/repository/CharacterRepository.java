@@ -17,6 +17,12 @@ public interface CharacterRepository extends JpaRepository<Character, Long> {
            "WHERE c.id = :id")
     Optional<Character> findByIdWithProfile(@Param("id") Long id);
 
+    @Query("SELECT c FROM Character c " +
+           "WHERE c.profile.id = :profileId " +
+           "ORDER BY CASE WHEN c.lastChatAt IS NULL THEN 0 ELSE 1 END ASC, " +
+           "c.lastChatAt DESC, c.createdAt DESC")
+    Page<Character> findAllByProfileIdCustomSort(@Param("profileId") Long profileId, Pageable pageable);
+
     Page<Character> findAllByProfileId(Long profileId, Pageable pageable);
 
     Optional<Character> findFirstByProfileIdOrderByLastChatAtDesc(Long profileId);

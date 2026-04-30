@@ -18,10 +18,14 @@ from fastapi import UploadFile
 
 from app.core.config import settings
 from app.core.exceptions import LLMException, ValidationException
+from app.domains.vision_generator.face_parts import extract_face_assets
 from app.domains.vision_generator.prompts import DEFAULT_CHARACTER_PROMPT
 from app.domains.vision_generator.schemas import (
     CharacterGenerationData,
     CharacterGenerationResponse,
+    FacePartBoundingBox,
+    FacePartImage,
+    FacePartPosition,
     GeneratedCharacterImage,
 )
 
@@ -142,7 +146,56 @@ def _attach_saved_image_metadata(
     image.file_path = saved_image.file_path
     image.file_name = saved_image.file_name
     image.file_size_bytes = saved_image.file_size_bytes
+    _attach_face_assets(image, saved_image)
     return image
+
+
+def _attach_face_assets(
+    image: GeneratedCharacterImage,
+    saved_image: SavedImage,
+) -> None:
+    try:
+        assets = extract_face_assets(
+            image_path=saved_image.file_path,
+            output_root=GENERATED_DIR,
+        )
+    except Exception:
+        logger.exception(
+            "Failed to extract face assets from generated image. image_path=%s",
+            saved_image.file_path,
+        )
+        return
+
+    image.face_position = {
+        name: FacePartPosition(
+            x=position.x,
+            y=position.y,
+            x_percent=position.x_percent,
+            y_percent=position.y_percent,
+            bbox=FacePartBoundingBox(
+                x=position.bbox.x,
+                y=position.bbox.y,
+                width=position.bbox.width,
+                height=position.bbox.height,
+            ),
+        )
+        for name, position in assets.face_position.items()
+    }
+    image.face_parts = {
+        name: FacePartImage(
+            file_path=part.file_path,
+            file_name=part.file_name,
+            file_size_bytes=part.file_size_bytes,
+        )
+        for name, part in assets.face_parts.items()
+    }
+    image.inpainted_image = FacePartImage(
+        file_path=assets.inpainted_image.file_path,
+        file_name=assets.inpainted_image.file_name,
+        file_size_bytes=assets.inpainted_image.file_size_bytes,
+    )
+    image.face_metadata_path = assets.metadata_path
+    image.animation_manifest_path = assets.animation_manifest_path
 
 
 async def _read_required_upload_image(file: UploadFile | None) -> UploadedImage:
@@ -389,7 +442,7 @@ def _read_response_text(response) -> str:
         logger.warning(
             "Received incomplete response body. partial_bytes=%s, missing_bytes=%s",
             len(raw_body),
-            len(error.expected or b""),
+            error.expected,
         )
 
     return raw_body.decode("utf-8", errors="replace")

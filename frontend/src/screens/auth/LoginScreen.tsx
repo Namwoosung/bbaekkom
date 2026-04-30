@@ -8,7 +8,7 @@ import {
 import { login as kakaoLogin } from '@react-native-kakao/user';
 import { socialLogin, type SocialLoginData } from '../../api/auth/socialLogin';
 import { getNotificationSettings } from '../../api/profile/getNotificationSettings';
-import { getProfile } from '../../api/profile/getProfile';
+import { getProfiles } from '../../api/profile/getProfiles';
 import { togglePushNotification } from '../../api/profile/togglePushNotification';
 import { updatePin } from '../../api/profile/updatePin';
 import { queryClient } from '../../app/queryClient';
@@ -43,8 +43,8 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
 
   const prefetchData = () => {
     queryClient.prefetchQuery({
-      queryKey: ['profile', 1],
-      queryFn: () => getProfile(1),
+      queryKey: ['profiles'],
+      queryFn: getProfiles,
     });
   };
 
@@ -62,6 +62,12 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
       setHasPushSettingLoaded(false);
       setNewUserStep('notification');
       await loadPushSetting();
+      return;
+    }
+
+    if (!loginData.hasPin) {
+      setPinErrorMessage('');
+      setNewUserStep('pin');
       return;
     }
 

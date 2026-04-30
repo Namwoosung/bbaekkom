@@ -69,7 +69,7 @@ public class ProfileChatController {
                         response));
     }
 
-    @GetMapping("/{chat_session_id}/report")
+    @GetMapping("/{chat_session_id}/reports")
     public ResponseEntity<ApiResponse<ChatReportDetailResponse>> getChatReportDetail(
             @AuthenticationPrincipal Long currentUserId,
             @PathVariable("profile_id") @Positive Long profileId,

@@ -1,11 +1,12 @@
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
 import Svg, { Path } from 'react-native-svg';
 import DetailHeader from '../../components/common/DetailHeader';
 import CupAvatar from '../../components/report/CupAvatar';
-import { getChatReport } from '../../api/report/getChatReport';
-import { MOCK_CHAT_REPORT } from '../../mocks/report';
+import ReportStateCard from '../../components/report/ReportStateCard';
+import { useChatReport } from '../../hooks/report/useChatReport';
 import { DEFAULT_PROFILE_ID } from '../../mocks/profile';
+import { getReportErrorMessage } from '../../utils/report/getReportErrorMessage';
+import type { ChatReportDetail } from '../../types/report';
 
 type ChatReportDetailScreenProps = {
   chatSessionId: string | null;
@@ -54,19 +55,12 @@ function ChatReportDetailScreen({
   onBack,
   onChatDetailPress,
 }: ChatReportDetailScreenProps) {
-  const targetChatSessionId = chatSessionId ?? MOCK_CHAT_REPORT.chatSessionId;
-  const chatQuery = useQuery({
-    queryKey: ['chatReport', DEFAULT_PROFILE_ID, targetChatSessionId],
-    queryFn: () =>
-      getChatReport({
-        profileId: DEFAULT_PROFILE_ID,
-        chatSessionId: targetChatSessionId,
-      }),
-  });
-  const report = chatQuery.data ?? {
-    ...MOCK_CHAT_REPORT,
+  const targetChatSessionId = chatSessionId ?? '';
+  const chatQuery = useChatReport({
+    profileId: DEFAULT_PROFILE_ID,
     chatSessionId: targetChatSessionId,
-  };
+  });
+  const report = normalizeChatReport(chatQuery.data, targetChatSessionId);
 
   return (
     <View className="flex-1 bg-background-yellow">
@@ -76,68 +70,134 @@ function ChatReportDetailScreen({
         contentContainerClassName="flex-grow"
         showsVerticalScrollIndicator={false}
       >
-        <View className="px-6 pt-2">
-          <View className="mt-4 items-center">
-            <View className="rounded-full bg-white p-2">
-              {report.character.characterImageUrl ? (
-                <Image
-                  className="h-44 w-44 rounded-full"
-                  source={{ uri: report.character.characterImageUrl }}
-                />
-              ) : (
-                <CupAvatar size={176} />
-              )}
-            </View>
-            <Text className="mt-4 font-extrabold text-2xl text-black">
-              {report.character.characterName}
-            </Text>
-            <Text className="mt-1 font-medium text-base text-black/80">
-              대화 시간 {formatSeconds(report.chatSession.actualDurationSeconds)}
-            </Text>
+        {!chatSessionId ? (
+          <View className="px-6 pt-6">
+            <ReportStateCard
+              title="대화 리포트를 찾을 수 없어요"
+              description="선택한 대화 정보가 올바르지 않아요."
+              tone="error"
+            />
           </View>
-        </View>
-
-        <View className="mt-8 flex-1 rounded-t-[32px] bg-white px-6 py-8 shadow-sm">
-          <View className="flex-row items-center">
-            <View className="h-9 w-9 items-center justify-center rounded-full bg-background-gray">
-              <PieChartIcon />
-            </View>
-            <Text className="ml-3 font-extrabold text-xl text-black">
-              대화 요약
-            </Text>
+        ) : chatQuery.isLoading ? (
+          <View className="px-6 pt-6">
+            <ReportStateCard
+              title="대화 리포트를 불러오고 있어요"
+              description="대화 요약 정보를 준비하는 중이에요."
+            />
           </View>
-
-          <View className="mt-5 min-h-[160px] rounded-2xl border border-black/10 bg-white px-4 py-5">
-            <Text className="font-regular text-base leading-7 text-black/70">
-              {report.summary.conversationSummary}
-            </Text>
+        ) : chatQuery.isError ? (
+          <View className="px-6 pt-6">
+            <ReportStateCard
+              title="대화 리포트를 불러오지 못했어요"
+              description={getReportErrorMessage(chatQuery.error)}
+              tone="error"
+            />
           </View>
-
-          <Pressable
-            accessibilityRole="button"
-            className="mt-8 flex-row items-center justify-between"
-            onPress={() => onChatDetailPress(targetChatSessionId)}
-          >
-            <View className="flex-row items-center">
-              <View className="h-9 w-9 items-center justify-center rounded-full bg-background-gray">
-                <HeadphonesIcon />
+        ) : report ? (
+          <>
+            <View className="px-6 pt-2">
+              <View className="mt-4 items-center">
+                <View className="rounded-full bg-white p-2">
+                  {report.character.characterImageUrl ? (
+                    <Image
+                      className="h-44 w-44 rounded-full"
+                      source={{ uri: report.character.characterImageUrl }}
+                    />
+                  ) : (
+                    <CupAvatar size={176} />
+                  )}
+                </View>
+                <Text className="mt-4 font-extrabold text-2xl text-black">
+                  {report.character.characterName || '이름 없음'}
+                </Text>
+                <Text className="mt-1 font-medium text-base text-black/80">
+                  대화 시간{' '}
+                  {formatSeconds(report.chatSession.actualDurationSeconds)}
+                </Text>
               </View>
-              <Text className="ml-3 font-extrabold text-xl text-black">
-                대화 상세 내역
-              </Text>
             </View>
-            <Text className="font-extrabold text-2xl text-black/30">›</Text>
-          </Pressable>
 
-          <View className="mt-5 pb-8" />
-        </View>
+            <View className="mt-8 flex-1 rounded-t-[32px] bg-white px-6 py-8 shadow-sm">
+              <View className="flex-row items-center">
+                <View className="h-9 w-9 items-center justify-center rounded-full bg-background-gray">
+                  <PieChartIcon />
+                </View>
+                <Text className="ml-3 font-extrabold text-xl text-black">
+                  대화 요약
+                </Text>
+              </View>
+
+              <View className="mt-5 min-h-[160px] rounded-2xl border border-black/10 bg-white px-4 py-5">
+                <Text className="font-regular text-base leading-7 text-black/70">
+                  {report.summary.conversationSummary ||
+                    '대화 요약 정보가 아직 없어요.'}
+                </Text>
+              </View>
+
+              <Pressable
+                accessibilityRole="button"
+                className="mt-8 flex-row items-center justify-between"
+                onPress={() => onChatDetailPress(targetChatSessionId)}
+              >
+                <View className="flex-row items-center">
+                  <View className="h-9 w-9 items-center justify-center rounded-full bg-background-gray">
+                    <HeadphonesIcon />
+                  </View>
+                  <Text className="ml-3 font-extrabold text-xl text-black">
+                    대화 상세 내역
+                  </Text>
+                </View>
+                <Text className="font-extrabold text-2xl text-black/30">›</Text>
+              </Pressable>
+
+              <View className="mt-5 pb-8" />
+            </View>
+          </>
+        ) : (
+          <View className="px-6 pt-6">
+            <ReportStateCard
+              title="대화 리포트가 없어요"
+              description="해당 대화의 리포트가 아직 생성되지 않았어요."
+            />
+          </View>
+        )}
       </ScrollView>
     </View>
   );
 }
 
-function formatSeconds(seconds: number) {
-  return `${Math.max(1, Math.round(seconds / 60))}분`;
+function normalizeChatReport(
+  report: ChatReportDetail | null | undefined,
+  chatSessionId: string,
+): ChatReportDetail | null {
+  if (!report) {
+    return null;
+  }
+
+  return {
+    ...report,
+    chatSessionId: report.chatSessionId ?? chatSessionId,
+    character: {
+      ...report.character,
+      characterId: report.character?.characterId ?? 0,
+      characterName: report.character?.characterName ?? '',
+      characterImageUrl: report.character?.characterImageUrl ?? '',
+    },
+    chatSession: {
+      ...report.chatSession,
+      actualDurationSeconds: report.chatSession?.actualDurationSeconds ?? 0,
+      startedAt: report.chatSession?.startedAt ?? '',
+      endedAt: report.chatSession?.endedAt ?? '',
+    },
+    summary: {
+      ...report.summary,
+      conversationSummary: report.summary?.conversationSummary ?? '',
+    },
+  };
+}
+
+function formatSeconds(seconds: number | null | undefined) {
+  return `${Math.max(1, Math.round((seconds ?? 0) / 60))}분`;
 }
 
 export default ChatReportDetailScreen;

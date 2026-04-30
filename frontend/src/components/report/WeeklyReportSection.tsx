@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import type {
   EmotionScore,
   ParentingGuide,
@@ -95,7 +95,7 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
           <View className="ml-5 flex-1 gap-3">
             {emotionScores.map((emotion, index) => (
               <View key={emotion.emotionName}>
-                <View className="mb-1 flex-row items-center justify-between">
+                <View className="mb-1 flex-row items-center">
                   <View className="flex-row items-center">
                     <View
                       className={`mr-2 h-3 w-3 rounded-full ${
@@ -108,14 +108,18 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
                       {emotion.emotionName}
                     </Text>
                   </View>
-                  <Text className="font-bold text-sm text-black/50">
+                </View>
+                <View className="flex-row items-center">
+                  <View className="flex-1">
+                    <EmotionBar
+                      color={EMOTION_COLORS[index % EMOTION_COLORS.length]}
+                      score={emotion.score}
+                    />
+                  </View>
+                  <Text className="ml-3 min-w-10 -translate-x-2 text-right font-bold text-sm text-black/50">
                     {formatEmotionPercent(emotion.score)}
                   </Text>
                 </View>
-                <EmotionBar
-                  color={EMOTION_COLORS[index % EMOTION_COLORS.length]}
-                  score={emotion.score}
-                />
               </View>
             ))}
           </View>
@@ -344,7 +348,7 @@ function DevelopmentBars({ report }: { report: WeeklyReportDetail }) {
     {
       id: 'mlu',
       title: '표현력 지수 (MLU)',
-      desc: '한 번 말할 때 평균적으로 사용하는 단어(형태소)의 개수를 측정한 지표예요.',
+      desc: '한 번 말할 때 평균적으로 사용하는 단어의 개수',
       valueStr: formatMlu(mluScore) + ' 단어',
       percent: Math.min(100, (mluScore / 10) * 100),
       barColor: 'bg-button-yellow',
@@ -352,7 +356,7 @@ function DevelopmentBars({ report }: { report: WeeklyReportDetail }) {
     {
       id: 'completeness',
       title: '문장 완성도',
-      desc: '대화 중 문법적으로 완전한 형태의 문장을 구사한 비율이에요.',
+      desc: '대화 중 문법적으로 완전한 형태의 문장을 구사한 비율',
       valueStr: formatPct(sentenceCompletenessPct),
       percent: Math.min(100, sentenceCompletenessPct),
       barColor: 'bg-button-blue',
@@ -360,7 +364,7 @@ function DevelopmentBars({ report }: { report: WeeklyReportDetail }) {
     {
       id: 'context',
       title: '맥락 이해도',
-      desc: '상대방의 질문이나 대화의 맥락을 정확하게 파악하고 반응한 점수예요.',
+      desc: '대화의 맥락을 정확하게 파악하고 반응한 점수',
       valueStr: formatScore(contextUnderstandingScore),
       percent: Math.min(100, (contextUnderstandingScore / 5) * 100),
       barColor: 'bg-button-green',
@@ -379,7 +383,7 @@ function DevelopmentBars({ report }: { report: WeeklyReportDetail }) {
                   {m.title}
                 </Text>
               </View>
-              <Text className="font-regular text-xs leading-5 text-black/50">
+              <Text className="font-regular text-sm leading-5 text-black/50">
                 {m.desc}
               </Text>
             </View>
@@ -401,10 +405,6 @@ function DevelopmentBars({ report }: { report: WeeklyReportDetail }) {
 
 function formatPeriod(start: string, end: string) {
   return `${start.replace(/-/g, '.')} - ${end.replace(/-/g, '.')}`;
-}
-
-function formatBarValue(value: number) {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
 function formatEmotionPercent(score: number) {

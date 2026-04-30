@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import axios from 'axios';
 import DetailHeader from '../../components/common/DetailHeader';
-import { useMutation } from '@tanstack/react-query';
 import { Alert, Text, View } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -8,11 +8,15 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-import { withdrawAccount } from '../../api/profile/withdrawAccount';
+import type { ApiResponse } from '../../api/api';
 import MyPageMenuItem from '../../components/mypage/MyPageMenuItem';
 import PinEditModal from '../../components/mypage/PinEditModal';
 import SettingToggle from '../../components/mypage/SettingToggle';
 import WithdrawModal from '../../components/mypage/WithdrawModal';
+import { useNotificationSettings } from '../../hooks/mypage/useNotificationSettings';
+import { useTogglePushNotification } from '../../hooks/mypage/useTogglePushNotification';
+import { useUpdatePin } from '../../hooks/mypage/useUpdatePin';
+import { useWithdrawAccount } from '../../hooks/mypage/useWithdrawAccount';
 import { usePinModalStore } from '../../store/usePinModalStore';
 import type { ScreenName } from '../../types/navigation';
 
@@ -21,7 +25,6 @@ type SettingsScreenProps = {
 };
 
 function SettingsScreen({ navigate }: SettingsScreenProps) {
-  const [isNotificationEnabled, setIsNotificationEnabled] = useState(true);
   const [isWithdrawModalVisible, setIsWithdrawModalVisible] = useState(false);
   const openPinModalStore = usePinModalStore((state) => state.open);
   const closePinModalStore = usePinModalStore((state) => state.close);
@@ -45,47 +48,96 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
     transform: [{ translateY: translateY.value }],
   }));
 
-  const pinMutation = useMutation({
-    mutationFn: async (_variables: { currentPin: string; nextPin: string }) => {
-      await new Promise<void>((resolve) => {
-        setTimeout(() => resolve(), 250);
-      });
-    },
-    onError: (error) => {
-      setPinModalErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'PIN 번호를 수정하지 못했어요.',
-      );
-    },
-    onSuccess: () => {
-      setPinModalErrorMessage(null);
-      closePinModalStore();
-    },
-  });
+  const notificationSettingsQuery = useNotificationSettings();
+  const togglePushNotificationMutation = useTogglePushNotification();
+  const pinMutation = useUpdatePin();
+  const withdrawMutation = useWithdrawAccount();
 
-  const withdrawMutation = useMutation({
-    mutationFn: withdrawAccount,
-    onSuccess: () => {
-      setIsWithdrawModalVisible(false);
-      Alert.alert('알림', '회원 탈퇴가 완료되었습니다.', [
-        { text: '확인', onPress: () => navigate('Login') },
-      ]);
-    },
-    onError: (error) => {
-      Alert.alert(
-        '오류',
-        error instanceof Error
-          ? error.message
-          : '탈퇴 처리 중 오류가 발생했습니다.',
-      );
-    },
-  });
+  const isNotificationEnabled =
+    notificationSettingsQuery.data?.isPushEnabled ?? false;
+
+  const handleToggleNotification = () => {
+    if (
+      notificationSettingsQuery.isLoading ||
+      togglePushNotificationMutation.isPending
+    ) {
+      return;
+    }
+
+    togglePushNotificationMutation.mutate(undefined, {
+      onError: (error) => {
+        Alert.alert(
+          '오류',
+          getApiErrorMessage(error, '알림 설정을 변경하지 못했어요.'),
+        );
+      },
+    });
+  };
+
+  const handleWithdrawSuccess = () => {
+    setIsWithdrawModalVisible(false);
+    Alert.alert('알림', '회원 탈퇴가 완료되었습니다.', [
+      { text: '확인', onPress: () => navigate('Login') },
+    ]);
+  };
+
+  const handleWithdrawError = (error: unknown) => {
+    Alert.alert(
+      '오류',
+      getApiErrorMessage(error, '탈퇴 처리 중 오류가 발생했습니다.'),
+    );
+  };
 
   const openPinModal = () => {
     pinMutation.reset();
     openPinModalStore();
   };
+
+  const handleSubmitPin = (currentPin: string, nextPin: string) =>
+    pinMutation.mutateAsync(
+      { currentPin, nextPin },
+      {
+        onSuccess: () => {
+          setPinModalErrorMessage(null);
+          closePinModalStore();
+        },
+      },
+    );
+
+  const handleConfirmWithdraw = async () => {
+    try {
+      await withdrawMutation.mutateAsync(undefined, {
+        onSuccess: handleWithdrawSuccess,
+        onError: handleWithdrawError,
+      });
+    } catch {
+      // The mutation callback displays the API error message.
+    }
+  };
+
+  useEffect(() => {
+    if (!pinMutation.isError) {
+      return;
+    }
+
+    setPinModalErrorMessage(
+      getApiErrorMessage(pinMutation.error, 'PIN 번호를 수정하지 못했어요.'),
+    );
+  }, [pinMutation.error, pinMutation.isError, setPinModalErrorMessage]);
+
+  useEffect(() => {
+    if (!notificationSettingsQuery.isError) {
+      return;
+    }
+
+    Alert.alert(
+      '오류',
+      getApiErrorMessage(
+        notificationSettingsQuery.error,
+        '알림 설정을 불러오지 못했어요.',
+      ),
+    );
+  }, [notificationSettingsQuery.error, notificationSettingsQuery.isError]);
 
   return (
     <View className="flex-1 bg-background-base">
@@ -101,7 +153,7 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
             <Text className="font-bold text-lg text-black">앱 알림</Text>
             <SettingToggle
               value={isNotificationEnabled}
-              onValueChange={setIsNotificationEnabled}
+              onValueChange={handleToggleNotification}
             />
           </View>
         </SettingsSection>
@@ -132,16 +184,14 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
 
       <PinEditModal
         isSaving={pinMutation.isPending}
-        onSubmit={(currentPin, nextPin) =>
-          pinMutation.mutateAsync({ currentPin, nextPin })
-        }
+        onSubmit={handleSubmitPin}
       />
 
       <WithdrawModal
         visible={isWithdrawModalVisible}
         isDeleting={withdrawMutation.isPending}
         onClose={() => setIsWithdrawModalVisible(false)}
-        onConfirm={() => withdrawMutation.mutateAsync().then(() => undefined)}
+        onConfirm={handleConfirmWithdraw}
       />
     </View>
   );
@@ -160,6 +210,18 @@ function SettingsSection({
       <View>{children}</View>
     </View>
   );
+}
+
+function getApiErrorMessage(error: unknown, fallback: string) {
+  if (axios.isAxiosError<ApiResponse<unknown>>(error)) {
+    return error.response?.data?.message ?? fallback;
+  }
+
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return fallback;
 }
 
 export default SettingsScreen;

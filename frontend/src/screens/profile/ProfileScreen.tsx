@@ -1,13 +1,17 @@
 import React, { useEffect, useMemo } from 'react';
-import { Text, View } from 'react-native';
+import axios from 'axios';
+import { Alert, Pressable, Text, View } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   Easing,
 } from 'react-native-reanimated';
+import type { ApiResponse } from '../../api/api';
 import MyPageMenuItem from '../../components/mypage/MyPageMenuItem';
 import ProfileAvatar from '../../components/mypage/ProfileAvatar';
+import { useLogout } from '../../hooks/mypage/useLogout';
+import { useProfileDetail } from '../../hooks/mypage/useProfileDetail';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import type { ScreenName } from '../../types/navigation';
 
@@ -22,8 +26,12 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
   const {
     data: profiles = [],
     isLoading,
-    selectedProfile: profile,
+    selectedProfile,
+    selectedProfileId,
   } = useSelectedProfile();
+  const profileDetailQuery = useProfileDetail(selectedProfileId);
+  const logoutMutation = useLogout();
+  const profile = profileDetailQuery.data ?? selectedProfile;
 
   useEffect(() => {
     opacity.value = withTiming(1, { duration: 600 });
@@ -38,36 +46,61 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
     transform: [{ translateY: translateY.value }],
   }));
 
-  const { age, formattedBirthDate } = useMemo(() => {
+  const { ageInMonths, formattedBirthDate } = useMemo(() => {
     if (!profile) {
       return {
-        age: 0,
-        formattedBirthDate: '',
+        ageInMonths: 0,
+        formattedBirthDate: '-',
       };
     }
 
-    const birth = new Date(profile.birthDate);
-    const now = new Date();
-    let ageValue = now.getFullYear() - birth.getFullYear();
-    const hasBirthdayPassed =
-      now.getMonth() > birth.getMonth() ||
-      (now.getMonth() === birth.getMonth() && now.getDate() >= birth.getDate());
-
-    if (!hasBirthdayPassed) {
-      ageValue -= 1;
-    }
-
     return {
-      age: ageValue,
-      formattedBirthDate: profile.birthDate.replace(/-/g, '.'),
+      ageInMonths: getAgeInMonths(profile.birthDate),
+      formattedBirthDate: profile.birthDate
+        ? profile.birthDate.replace(/-/g, '.')
+        : '-',
     };
   }, [profile]);
 
-  if (isLoading) {
+  const handleLogout = () => {
+    logoutMutation.mutate(undefined, {
+      onSuccess: () => {
+        navigate('Login');
+      },
+      onError: (error) => {
+        Alert.alert(
+          '로그아웃',
+          getApiErrorMessage(
+            error,
+            '로그아웃 요청에 실패했지만, 기기에서는 로그아웃했어요.',
+          ),
+          [{ text: '확인', onPress: () => navigate('Login') }],
+        );
+      },
+    });
+  };
+
+  if (isLoading || (profileDetailQuery.isLoading && !profile)) {
     return (
       <View className="flex-1 items-center justify-center bg-background-base px-6">
         <Text className="text-center font-bold text-base text-black/50">
           프로필 정보를 불러오는 중이에요...
+        </Text>
+      </View>
+    );
+  }
+
+  if (profileDetailQuery.isError && !profile) {
+    return (
+      <View className="flex-1 items-center justify-center bg-background-base px-6">
+        <Text className="text-center font-bold text-base text-black/50">
+          프로필 정보를 불러오지 못했어요.
+        </Text>
+        <Text
+          className="mt-4 text-center font-bold text-base text-blue-500 underline"
+          onPress={() => navigate('ProfileSelect')}
+        >
+          프로필 선택 화면으로 가기
         </Text>
       </View>
     );
@@ -112,13 +145,18 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
                     </Text>
                   </View>
                   <Text className="mt-1 font-bold text-lg text-black/60">
-                    {age}세 ({formattedBirthDate}.)
+                    {ageInMonths ?? 0}개월 ({formattedBirthDate}.)
                   </Text>
                 </View>
               </View>
-              <View className="h-12 w-12 items-center justify-center rounded-full bg-background-base">
+              <Pressable
+                accessibilityLabel="프로필 선택 화면으로 이동"
+                accessibilityRole="button"
+                className="h-12 w-12 items-center justify-center rounded-full bg-background-base"
+                onPress={() => navigate('ProfileSelect')}
+              >
                 <Text className="font-light text-2xl text-black/40">↕</Text>
-              </View>
+              </Pressable>
             </View>
           </View>
         </View>
@@ -139,7 +177,11 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
           </View>
 
           <View className="mt-auto pb-10">
-            <MyPageMenuItem label="로그아웃" onPress={() => {}} destructive />
+            <MyPageMenuItem
+              label={logoutMutation.isPending ? '로그아웃 중...' : '로그아웃'}
+              onPress={logoutMutation.isPending ? undefined : handleLogout}
+              destructive
+            />
           </View>
         </View>
       </Animated.View>
@@ -155,6 +197,37 @@ function getGenderIcon(gender: 'MALE' | 'FEMALE' | null) {
     return '♂';
   }
   return '';
+}
+
+function getAgeInMonths(birthDate: string | null | undefined) {
+  if (!birthDate) {
+    return 0;
+  }
+
+  const birthday = new Date(birthDate);
+
+  if (Number.isNaN(birthday.getTime())) {
+    return 0;
+  }
+
+  const today = new Date();
+  const years = today.getFullYear() - birthday.getFullYear();
+  const months = today.getMonth() - birthday.getMonth();
+  const dayOffset = today.getDate() < birthday.getDate() ? -1 : 0;
+
+  return Math.max(0, years * 12 + months + dayOffset);
+}
+
+function getApiErrorMessage(error: unknown, fallback: string) {
+  if (axios.isAxiosError<ApiResponse<unknown>>(error)) {
+    return error.response?.data?.message ?? fallback;
+  }
+
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return fallback;
 }
 
 export default ProfileScreen;

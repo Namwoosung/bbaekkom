@@ -1,21 +1,47 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Svg, { Circle, Ellipse, Line, Path, Rect } from 'react-native-svg';
 
+import { createHiddenPrompt } from '../../api/character/createHiddenPrompt';
+import { deleteHiddenPrompt } from '../../api/character/deleteHiddenPrompt';
 import { getCharacter } from '../../api/character/getCharacter';
 import { getCharacters } from '../../api/character/getCharacters';
+import { getHiddenPrompts } from '../../api/character/getHiddenPrompts';
+import { updateHiddenPrompt } from '../../api/character/updateHiddenPrompt';
 import { getProfile } from '../../api/profile/getProfile';
 import { DEFAULT_PROFILE_ID } from '../../mocks/profile';
-import type { CharacterDetail, CharacterSummary } from '../../types/character';
+import type {
+  CharacterDetail,
+  CharacterSummary,
+  HiddenPrompt,
+} from '../../types/character';
 
 const DEFAULT_TIMER_MINUTES = 15;
+const HIDDEN_PROMPT_LIMIT = 10;
+const HIDDEN_PROMPT_MAX_LENGTH = 300;
 
 function CollectionScreen() {
+  const queryClient = useQueryClient();
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(
     null,
   );
+  const [isDetailSettingsVisible, setIsDetailSettingsVisible] = useState(false);
   const [isTimerModalVisible, setIsTimerModalVisible] = useState(false);
+  const [isPromptEditorVisible, setIsPromptEditorVisible] = useState(false);
+  const [editingPrompt, setEditingPrompt] = useState<HiddenPrompt | null>(null);
+  const [promptDraft, setPromptDraft] = useState('');
+  const [promptErrorMessage, setPromptErrorMessage] = useState('');
+  const [promptActionErrorMessage, setPromptActionErrorMessage] = useState('');
   const [timerMinutes, setTimerMinutes] = useState(DEFAULT_TIMER_MINUTES);
 
   const charactersQuery = useQuery({
@@ -36,6 +62,54 @@ function CollectionScreen() {
         characterId: selectedCharacterId as number,
       }),
     enabled: selectedCharacterId !== null,
+  });
+
+  const hiddenPromptsQuery = useQuery({
+    queryKey: ['hiddenPrompts', selectedCharacterId],
+    queryFn: () =>
+      getHiddenPrompts({ characterId: selectedCharacterId as number }),
+    enabled: selectedCharacterId !== null,
+  });
+
+  const createHiddenPromptMutation = useMutation({
+    mutationFn: createHiddenPrompt,
+    onError: () => {
+      setPromptErrorMessage('비밀 규칙을 저장하지 못했어요.');
+    },
+    onSuccess: (_, variables) => {
+      closePromptEditor();
+      setPromptActionErrorMessage('');
+      queryClient.invalidateQueries({
+        queryKey: ['hiddenPrompts', variables.characterId],
+      });
+    },
+  });
+
+  const updateHiddenPromptMutation = useMutation({
+    mutationFn: updateHiddenPrompt,
+    onError: () => {
+      setPromptErrorMessage('비밀 규칙을 고치지 못했어요.');
+    },
+    onSuccess: (_, variables) => {
+      closePromptEditor();
+      setPromptActionErrorMessage('');
+      queryClient.invalidateQueries({
+        queryKey: ['hiddenPrompts', variables.characterId],
+      });
+    },
+  });
+
+  const deleteHiddenPromptMutation = useMutation({
+    mutationFn: deleteHiddenPrompt,
+    onError: () => {
+      setPromptActionErrorMessage('비밀 규칙을 지우지 못했어요.');
+    },
+    onSuccess: (_, variables) => {
+      setPromptActionErrorMessage('');
+      queryClient.invalidateQueries({
+        queryKey: ['hiddenPrompts', variables.characterId],
+      });
+    },
   });
 
   const characters = useMemo(() => {
@@ -84,12 +158,73 @@ function CollectionScreen() {
     minutes?: number | null,
   ) => {
     setSelectedCharacterId(characterId);
+    setIsDetailSettingsVisible(false);
+    setPromptActionErrorMessage('');
     setTimerMinutes(minutes ?? DEFAULT_TIMER_MINUTES);
   };
 
   const closeCharacterDetail = () => {
     setSelectedCharacterId(null);
+    setIsDetailSettingsVisible(false);
     setIsTimerModalVisible(false);
+    closePromptEditor();
+  };
+
+  const openPromptEditor = (prompt: HiddenPrompt | null = null) => {
+    setEditingPrompt(prompt);
+    setPromptDraft(prompt?.prompt ?? '');
+    setPromptErrorMessage('');
+    setIsPromptEditorVisible(true);
+  };
+
+  const closePromptEditor = () => {
+    setEditingPrompt(null);
+    setPromptDraft('');
+    setPromptErrorMessage('');
+    setIsPromptEditorVisible(false);
+  };
+
+  const savePrompt = () => {
+    const nextPrompt = promptDraft.trim();
+
+    if (!selectedCharacterId) {
+      return;
+    }
+
+    if (!nextPrompt) {
+      setPromptErrorMessage('비밀 규칙을 입력해주세요.');
+      return;
+    }
+
+    if (nextPrompt.length > HIDDEN_PROMPT_MAX_LENGTH) {
+      setPromptErrorMessage('비밀 규칙은 300자까지 입력할 수 있어요.');
+      return;
+    }
+
+    if (editingPrompt) {
+      updateHiddenPromptMutation.mutate({
+        characterId: selectedCharacterId,
+        payload: { prompt: nextPrompt },
+        promptId: editingPrompt.hiddenPromptId,
+      });
+      return;
+    }
+
+    createHiddenPromptMutation.mutate({
+      characterId: selectedCharacterId,
+      payload: { prompt: nextPrompt },
+    });
+  };
+
+  const deletePrompt = (promptId: number) => {
+    if (!selectedCharacterId) {
+      return;
+    }
+
+    deleteHiddenPromptMutation.mutate({
+      characterId: selectedCharacterId,
+      promptId,
+    });
   };
 
   return (
@@ -170,9 +305,34 @@ function CollectionScreen() {
           selectedCharacter?.characterId ?? 0,
         )}
         character={selectedCharacter}
+        editingPrompt={editingPrompt}
+        isSettingsVisible={isDetailSettingsVisible}
         isLoading={selectedCharacterQuery.isLoading}
+        isPromptEditorVisible={isPromptEditorVisible}
+        isPromptSaving={
+          createHiddenPromptMutation.isPending ||
+          updateHiddenPromptMutation.isPending
+        }
+        onCancelPromptEdit={closePromptEditor}
+        onChangePromptDraft={setPromptDraft}
         onClose={closeCharacterDetail}
+        onCharacterFacePress={() => {
+          closePromptEditor();
+          setIsDetailSettingsVisible(false);
+        }}
+        onDeletePrompt={deletePrompt}
+        onEditPrompt={openPromptEditor}
+        onNewPromptPress={() => openPromptEditor()}
+        onSettingsPress={() => setIsDetailSettingsVisible(true)}
         onTimerPress={() => setIsTimerModalVisible(true)}
+        promptActionErrorMessage={promptActionErrorMessage}
+        promptDraft={promptDraft}
+        promptErrorMessage={promptErrorMessage}
+        promptsActionPending={deleteHiddenPromptMutation.isPending}
+        prompts={hiddenPromptsQuery.data?.prompts ?? []}
+        promptsError={hiddenPromptsQuery.isError}
+        promptsLoading={hiddenPromptsQuery.isLoading}
+        onSavePrompt={savePrompt}
         timerMinutes={timerMinutes}
       />
       <TimerModal
@@ -271,94 +431,261 @@ function CharacterCard({
 function CharacterDetailModal({
   cardClassName,
   character,
+  editingPrompt,
+  isSettingsVisible,
   isLoading,
+  isPromptEditorVisible,
+  isPromptSaving,
+  onCancelPromptEdit,
+  onChangePromptDraft,
+  onCharacterFacePress,
+  onDeletePrompt,
+  onEditPrompt,
+  onNewPromptPress,
+  onSettingsPress,
   timerMinutes,
   onClose,
   onTimerPress,
+  promptActionErrorMessage,
+  promptDraft,
+  promptErrorMessage,
+  promptsActionPending,
+  prompts,
+  promptsError,
+  promptsLoading,
+  onSavePrompt,
 }: {
   cardClassName: string;
   character?: CharacterDetail | CharacterSummary;
+  editingPrompt: HiddenPrompt | null;
+  isSettingsVisible: boolean;
   isLoading: boolean;
+  isPromptEditorVisible: boolean;
+  isPromptSaving: boolean;
+  onCancelPromptEdit: () => void;
+  onChangePromptDraft: (draft: string) => void;
+  onCharacterFacePress: () => void;
+  onDeletePrompt: (promptId: number) => void;
+  onEditPrompt: (prompt: HiddenPrompt) => void;
+  onNewPromptPress: () => void;
+  onSettingsPress: () => void;
   timerMinutes: number;
   onClose: () => void;
   onTimerPress: () => void;
+  promptActionErrorMessage: string;
+  promptDraft: string;
+  promptErrorMessage: string;
+  promptsActionPending: boolean;
+  prompts: HiddenPrompt[];
+  promptsError: boolean;
+  promptsLoading: boolean;
+  onSavePrompt: () => void;
 }) {
   const visible = Boolean(character);
   const detail = isCharacterDetail(character) ? character : undefined;
+  const flipValue = useRef(new Animated.Value(0)).current;
+  const [displaySettingsFace, setDisplaySettingsFace] =
+    useState(isSettingsVisible);
+
+  useEffect(() => {
+    if (isSettingsVisible === displaySettingsFace) {
+      return;
+    }
+
+    Animated.timing(flipValue, {
+      duration: 120,
+      toValue: 1,
+      useNativeDriver: true,
+    }).start(() => {
+      setDisplaySettingsFace(isSettingsVisible);
+      flipValue.setValue(-1);
+      Animated.timing(flipValue, {
+        duration: 120,
+        toValue: 0,
+        useNativeDriver: true,
+      }).start();
+    });
+  }, [displaySettingsFace, flipValue, isSettingsVisible]);
+
+  useEffect(() => {
+    if (visible) {
+      return;
+    }
+
+    setDisplaySettingsFace(false);
+    flipValue.setValue(0);
+  }, [flipValue, visible]);
+
+  const flipStyle = {
+    transform: [
+      { perspective: 900 },
+      {
+        rotateY: flipValue.interpolate({
+          inputRange: [-1, 0, 1],
+          outputRange: ['-90deg', '0deg', '90deg'],
+        }),
+      },
+    ],
+  };
 
   return (
     <Modal
-      animationType="slide"
+      animationType="fade"
       transparent
       visible={visible}
       onRequestClose={onClose}
     >
-      <View className="flex-1 justify-end bg-black/40">
-        <Pressable className="flex-1" onPress={onClose} />
+      <View className="flex-1 justify-center bg-black/40 px-6">
+        <Pressable className="absolute inset-0" onPress={onClose} />
         {character ? (
-          <View className="rounded-t-[40px] bg-white px-6 pb-10 pt-4 shadow-lg">
-            <View className="mb-5 h-1.5 w-12 self-center rounded-full bg-black/20" />
-            <View className="items-center">
-              <View
-                className={`h-48 w-48 items-center justify-center overflow-hidden rounded-3xl ${cardClassName}`}
-              >
-                <CharacterArtwork
-                  imageUrl={character.characterImageUrl}
-                  sizeClassName="h-48 w-48"
-                />
-              </View>
-
-              <Text className="mt-5 text-center font-extrabold text-3xl text-black">
-                {character.characterName}
-              </Text>
-              <Text className="mt-3 text-center font-regular text-base leading-6 text-black/65">
-                {isLoading
-                  ? '친구 정보를 불러오는 중이에요.'
-                  : getCharacterDescription(character)}
-              </Text>
-            </View>
-
-            <View className="mt-6 flex-row gap-3">
-              <InfoPill
-                label="태어난 물건"
-                value={detail?.objectName ?? '준비 중'}
-              />
-              <InfoPill
-                label="처음 만난 날"
-                value={formatDateLabel(detail?.createdAt)}
-              />
-            </View>
-
-            <View className="mt-4 flex-row items-center justify-between rounded-3xl border border-black/5 bg-background-base px-5 py-4">
-              <View>
-                <Text className="font-extrabold text-base text-black">
-                  놀이 타이머
-                </Text>
-                <Text className="mt-1 font-bold text-sm text-black/50">
-                  대화 전 시간을 정해요.
-                </Text>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                className="rounded-2xl bg-profile-yellow px-6 py-3"
-                onPress={onTimerPress}
-              >
-                <Text className="font-extrabold text-base text-black">
-                  {timerMinutes}분
-                </Text>
-              </Pressable>
-            </View>
-
-            <Pressable
-              accessibilityRole="button"
-              className="mt-6 rounded-3xl bg-profile-yellow py-5 shadow-sm"
-              onPress={onClose}
+          <Animated.View
+            className="h-[640px] max-h-[88%] rounded-3xl bg-white px-5 py-5 shadow-lg"
+            style={flipStyle}
+          >
+            <ScrollView
+              className="flex-1"
+              contentContainerClassName="pb-2"
+              showsVerticalScrollIndicator={false}
             >
-              <Text className="text-center font-extrabold text-lg text-black">
-                같이 놀기
-              </Text>
-            </Pressable>
-          </View>
+              {displaySettingsFace ? (
+                <View>
+                  <View className="mb-5 flex-row items-center justify-between">
+                    <Pressable
+                      accessibilityRole="button"
+                      className="h-9 w-9 items-center justify-center rounded-full bg-background-base"
+                      onPress={onClose}
+                    >
+                      <Text className="font-extrabold text-xl text-black/50">
+                        ×
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      className="rounded-full bg-background-base px-4 py-2"
+                      onPress={onCharacterFacePress}
+                    >
+                      <Text className="font-extrabold text-xs text-black/60">
+                        캐릭터 화면
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  <View className="items-center">
+                    <Text className="text-center font-extrabold text-2xl text-black">
+                      부모 설정
+                    </Text>
+                    <Text className="mt-2 text-center font-bold text-sm leading-5 text-black/45">
+                      {getCharacterSettingsDescription(character.characterName)}
+                    </Text>
+                  </View>
+
+                  <HiddenPromptSection
+                    canAddPrompt={prompts.length < HIDDEN_PROMPT_LIMIT}
+                    editingPrompt={editingPrompt}
+                    errorMessage={promptActionErrorMessage}
+                    isActionPending={promptsActionPending}
+                    isEditorVisible={isPromptEditorVisible}
+                    isLoading={promptsLoading}
+                    isSaving={isPromptSaving}
+                    onCancelEdit={onCancelPromptEdit}
+                    onChangeDraft={onChangePromptDraft}
+                    onDeletePrompt={onDeletePrompt}
+                    onEditPrompt={onEditPrompt}
+                    onNewPromptPress={onNewPromptPress}
+                    onSavePrompt={onSavePrompt}
+                    promptDraft={promptDraft}
+                    promptErrorMessage={promptErrorMessage}
+                    prompts={prompts}
+                    promptsError={promptsError}
+                  />
+                </View>
+              ) : (
+                <View>
+                  <View className="mb-5 flex-row items-center justify-between">
+                    <Pressable
+                      accessibilityRole="button"
+                      className="h-9 w-9 items-center justify-center rounded-full bg-background-base"
+                      onPress={onClose}
+                    >
+                      <Text className="font-extrabold text-xl text-black/50">
+                        ×
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      className="rounded-full bg-profile-yellow/70 px-4 py-2"
+                      onPress={onSettingsPress}
+                    >
+                      <Text className="font-extrabold text-xs text-black/70">
+                        부모 설정
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  <View className="items-center">
+                    <View
+                      className={`h-48 w-48 items-center justify-center overflow-hidden rounded-3xl ${cardClassName}`}
+                    >
+                      <CharacterArtwork
+                        imageUrl={character.characterImageUrl}
+                        sizeClassName="h-48 w-48"
+                      />
+                    </View>
+
+                    <Text className="mt-5 text-center font-extrabold text-3xl text-black">
+                      {character.characterName}
+                    </Text>
+                    <Text className="mt-3 text-center font-regular text-base leading-6 text-black/65">
+                      {isLoading
+                        ? '친구 정보를 불러오는 중이에요.'
+                        : getCharacterDescription(character)}
+                    </Text>
+                  </View>
+
+                  <View className="mt-6 flex-row gap-3">
+                    <InfoPill
+                      label="태어난 물건"
+                      value={detail?.objectName ?? '준비 중'}
+                    />
+                    <InfoPill
+                      label="처음 만난 날"
+                      value={formatDateLabel(detail?.createdAt)}
+                    />
+                  </View>
+
+                  <View className="mt-4 flex-row items-center justify-between rounded-3xl border border-black/5 bg-background-base px-5 py-4">
+                    <View>
+                      <Text className="font-extrabold text-base text-black">
+                        놀이 타이머
+                      </Text>
+                      <Text className="mt-1 font-bold text-sm text-black/50">
+                        대화 전 시간을 정해요.
+                      </Text>
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      className="rounded-2xl bg-profile-yellow px-6 py-3"
+                      onPress={onTimerPress}
+                    >
+                      <Text className="font-extrabold text-base text-black">
+                        {timerMinutes}분
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  <Pressable
+                    accessibilityRole="button"
+                    className="mt-6 rounded-3xl bg-profile-yellow py-5 shadow-sm"
+                    onPress={onClose}
+                  >
+                    <Text className="text-center font-extrabold text-lg text-black">
+                      같이 놀기
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+            </ScrollView>
+          </Animated.View>
         ) : null}
       </View>
     </Modal>
@@ -377,6 +704,181 @@ function InfoPill({ label, value }: { label: string; value: string }) {
       >
         {value}
       </Text>
+    </View>
+  );
+}
+
+function HiddenPromptSection({
+  canAddPrompt,
+  editingPrompt,
+  errorMessage,
+  isActionPending,
+  isEditorVisible,
+  isLoading,
+  isSaving,
+  onCancelEdit,
+  onChangeDraft,
+  onDeletePrompt,
+  onEditPrompt,
+  onNewPromptPress,
+  onSavePrompt,
+  promptDraft,
+  promptErrorMessage,
+  prompts,
+  promptsError,
+}: {
+  canAddPrompt: boolean;
+  editingPrompt: HiddenPrompt | null;
+  errorMessage: string;
+  isActionPending: boolean;
+  isEditorVisible: boolean;
+  isLoading: boolean;
+  isSaving: boolean;
+  onCancelEdit: () => void;
+  onChangeDraft: (draft: string) => void;
+  onDeletePrompt: (promptId: number) => void;
+  onEditPrompt: (prompt: HiddenPrompt) => void;
+  onNewPromptPress: () => void;
+  onSavePrompt: () => void;
+  promptDraft: string;
+  promptErrorMessage: string;
+  prompts: HiddenPrompt[];
+  promptsError: boolean;
+}) {
+  return (
+    <View className="mt-5 rounded-3xl bg-background-base px-5 py-5">
+      <View className="flex-row items-center justify-between">
+        <View>
+          <Text className="font-extrabold text-base text-black">비밀 규칙</Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          className={`rounded-full px-4 py-2 ${
+            canAddPrompt ? 'bg-profile-yellow' : 'bg-background-gray'
+          }`}
+          disabled={!canAddPrompt || isActionPending || isEditorVisible}
+          onPress={onNewPromptPress}
+        >
+          <Text className="font-extrabold text-xs text-black">
+            {canAddPrompt
+              ? `${prompts.length}/${HIDDEN_PROMPT_LIMIT} 추가`
+              : '10개 완료'}
+          </Text>
+        </Pressable>
+      </View>
+
+      {errorMessage ? (
+        <Text className="mt-3 font-bold text-xs text-error">
+          {errorMessage}
+        </Text>
+      ) : null}
+
+      {isEditorVisible ? (
+        <View className="mt-4 rounded-3xl bg-white px-4 py-4">
+          <Text className="font-extrabold text-sm text-black">
+            {editingPrompt ? '규칙 고치기' : '새 규칙'}
+          </Text>
+          <TextInput
+            className="mt-3 min-h-28 rounded-3xl bg-background-base px-4 py-4 font-regular text-sm leading-5 text-black"
+            maxLength={HIDDEN_PROMPT_MAX_LENGTH}
+            multiline
+            onChangeText={onChangeDraft}
+            placeholder="예: 물건을 던지지 않고 소중히 다루도록 알려주세요."
+            placeholderTextColor="#9CA3AF"
+            textAlignVertical="top"
+            value={promptDraft}
+          />
+          <View className="mt-2 flex-row items-center justify-between">
+            <Text className="font-bold text-xs text-error">
+              {promptErrorMessage}
+            </Text>
+            <Text className="font-bold text-xs text-black/40">
+              {promptDraft.length}/{HIDDEN_PROMPT_MAX_LENGTH}
+            </Text>
+          </View>
+          <View className="mt-4 flex-row gap-2">
+            <Pressable
+              accessibilityRole="button"
+              className="flex-1 rounded-2xl bg-background-gray py-3"
+              disabled={isSaving}
+              onPress={onCancelEdit}
+            >
+              <Text className="text-center font-extrabold text-sm text-black/60">
+                취소
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              className="flex-1 rounded-2xl bg-profile-yellow py-3"
+              disabled={isSaving || promptDraft.trim().length === 0}
+              onPress={onSavePrompt}
+            >
+              <Text className="text-center font-extrabold text-sm text-black">
+                {isSaving ? '저장 중' : '저장'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
+      {isLoading ? (
+        <Text className="mt-4 text-center font-bold text-sm text-black/40">
+          비밀 규칙을 불러오는 중이에요.
+        </Text>
+      ) : promptsError ? (
+        <Text className="mt-4 text-center font-bold text-sm text-error">
+          비밀 규칙을 불러오지 못했어요.
+        </Text>
+      ) : prompts.length > 0 ? (
+        <View className="mt-4 gap-3">
+          {prompts.map((prompt) => (
+            <View
+              key={prompt.hiddenPromptId}
+              className="rounded-3xl bg-white px-4 py-4"
+            >
+              <Text className="font-regular text-sm leading-5 text-black/75">
+                {prompt.prompt}
+              </Text>
+              <View className="mt-3 flex-row justify-end gap-2">
+                <Pressable
+                  accessibilityRole="button"
+                  className="rounded-full bg-background-base px-4 py-2"
+                  disabled={isActionPending || isEditorVisible}
+                  onPress={() => onEditPrompt(prompt)}
+                >
+                  <Text className="font-extrabold text-xs text-black/60">
+                    고치기
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  className="rounded-full bg-background-base px-4 py-2"
+                  disabled={isActionPending || isEditorVisible}
+                  onPress={() => onDeletePrompt(prompt.hiddenPromptId)}
+                >
+                  <Text className="font-extrabold text-xs text-error">
+                    지우기
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          className="mt-4 rounded-3xl bg-white px-5 py-5"
+          disabled={isActionPending || isEditorVisible}
+          onPress={onNewPromptPress}
+        >
+          <Text className="text-center font-bold text-sm text-black/40">
+            아직 비밀 규칙이 없어요.
+          </Text>
+          <Text className="mt-1 text-center font-extrabold text-sm text-primary">
+            첫 규칙 만들기
+          </Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -604,6 +1106,10 @@ function getCharacterDescription(
   }
 
   return '아이와 대화하며 조금씩 친해지는 캐릭터예요.';
+}
+
+function getCharacterSettingsDescription(characterName: string) {
+  return `${characterName}${getParticle(characterName, '이', '가')} 아이와 대화하면서 알려줄 내용이나 지켜야 할 내용을 정해주세요.`;
 }
 
 function getCharacterMinutes(character: CharacterSummary | CharacterDetail) {

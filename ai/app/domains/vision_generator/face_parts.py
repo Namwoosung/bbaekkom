@@ -5,9 +5,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from app.core.exceptions import LLMException
 
@@ -86,95 +85,8 @@ def extract_face_assets(
             data={"image_path": str(source_path)},
         )
 
-    try:
-        return _extract_face_assets_with_grounded_sam(source_path, output_root)
-    except Exception:
-        logger.warning(
-            "GroundingDINO/SAM/LaMa face extraction failed. Falling back to OpenCV extraction.",
-            exc_info=True,
-        )
-        return _extract_face_assets_with_opencv(source_path, output_root)
-
-
-def _extract_face_assets_with_opencv(
-    source_path: Path,
-    output_root: str | Path,
-) -> ExtractedFaceAssets:
-    image = Image.open(source_path).convert("RGB")
-    rgb = np.array(image)
-    height, width = rgb.shape[:2]
-    object_bbox = _detect_object_bbox(rgb)
-    dark_components, accent_components = _detect_face_components(rgb, object_bbox)
-
-    eyes = _select_eye_components(dark_components, object_bbox, width, height)
-    lower_face_components = accent_components + dark_components
-    nose = _select_nose_component(lower_face_components, eyes, object_bbox, width, height)
-    mouth = _select_mouth_component(lower_face_components, eyes, nose, object_bbox, width, height)
-
-    part_masks = _build_part_masks(rgb, eyes, nose, mouth)
-    part_masks = _refine_part_masks_with_sam(image, part_masks)
-    boxes = {name: _bbox_from_mask(mask) for name, mask in part_masks.items()}
-    centers = {
-        "left_eye": (eyes[0].center_x, eyes[0].center_y),
-        "right_eye": (eyes[1].center_x, eyes[1].center_y),
-        "nose": (nose.center_x, nose.center_y),
-        "mouth": (mouth.center_x, mouth.center_y),
-    }
-
-    output_dir = Path(output_root) / "face_parts" / source_path.stem
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    face_positions = {
-        name: _to_position(centers[name], box, width, height)
-        for name, box in boxes.items()
-    }
-    face_parts = {
-        name: _save_masked_part_crop(image, part_masks[name], box, output_dir / f"{name}.png")
-        for name, box in boxes.items()
-    }
-    inpainted_image = _save_inpainted_image(
-        rgb=rgb,
-        part_masks=part_masks,
-        output_dir=output_dir,
-        output_path=output_dir / "body_inpainted.png",
-    )
-
-    animation_manifest_path = output_dir / "animation_manifest.json"
-    _save_animation_manifest(
-        source_path=source_path,
-        image_width=width,
-        image_height=height,
-        boxes=boxes,
-        positions=face_positions,
-        inpainted_image=inpainted_image,
-        output_path=animation_manifest_path,
-    )
-
-    metadata_path = output_dir / "metadata.json"
-    metadata = {
-        "source_image": str(source_path),
-        "face_position": {
-            name: _position_to_json(position)
-            for name, position in face_positions.items()
-        },
-        "face_parts": {
-            name: asdict(part_image) for name, part_image in face_parts.items()
-        },
-        "inpainted_image": asdict(inpainted_image),
-        "animation_manifest_path": str(animation_manifest_path),
-    }
-    metadata_path.write_text(
-        json.dumps(metadata, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-
-    return ExtractedFaceAssets(
-        face_position=face_positions,
-        face_parts=face_parts,
-        inpainted_image=inpainted_image,
-        metadata_path=str(metadata_path),
-        animation_manifest_path=str(animation_manifest_path),
-    )
+    # 생성된 원본 이미지를 GroundingDINO/SAM/LaMa 파이프라인으로 파츠화합니다.
+    return _extract_face_assets_with_grounded_sam(source_path, output_root)
 
 
 def _extract_face_assets_with_grounded_sam(
@@ -184,11 +96,14 @@ def _extract_face_assets_with_grounded_sam(
     image = Image.open(source_path).convert("RGB")
     rgb = np.array(image)
     height, width = rgb.shape[:2]
+
+    # 1. GroundingDINO로 눈/코/입 후보 박스를 찾고, SAM으로 실제 마스크를 만듭니다.
     detections = _detect_grounded_face_parts(image)
     boxes = _select_grounded_face_boxes(detections, width, height)
     part_masks = _segment_grounded_boxes_with_sam(image, boxes)
     boxes = {name: _bbox_from_mask(mask) for name, mask in part_masks.items()}
 
+    # 2. generated/face_parts/{원본파일명}/ 아래에 파츠와 메타데이터를 저장합니다.
     output_dir = Path(output_root) / "face_parts" / source_path.stem
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -208,12 +123,13 @@ def _extract_face_assets_with_grounded_sam(
         name: _save_masked_part_crop(image, part_masks[name], box, output_dir / f"{name}.png")
         for name, box in boxes.items()
     }
+
+    # 3. 눈/코/입이 제거된 몸통 이미지는 LaMa 인페인팅으로 생성합니다.
     inpainted_image = _save_inpainted_image(
         rgb=rgb,
         part_masks=part_masks,
         output_dir=output_dir,
         output_path=output_dir / "body_inpainted.png",
-        prefer_lama=True,
     )
 
     animation_manifest_path = output_dir / "animation_manifest.json"
@@ -253,24 +169,6 @@ def _extract_face_assets_with_grounded_sam(
         metadata_path=str(metadata_path),
         animation_manifest_path=str(animation_manifest_path),
     )
-
-
-def _detect_object_bbox(rgb: np.ndarray) -> BoundingBox:
-    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
-    non_white = np.any(rgb < 245, axis=2)
-    non_shadow = gray < 238
-    mask = (non_white & non_shadow).astype(np.uint8) * 255
-    kernel = np.ones((9, 9), np.uint8)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=2)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel, iterations=1)
-
-    components = _connected_components(mask)
-    if not components:
-        height, width = rgb.shape[:2]
-        return BoundingBox(0, 0, width, height)
-
-    largest = max(components, key=lambda component: component.area)
-    return _clamp_box(largest.bbox, rgb.shape[1], rgb.shape[0])
 
 
 def _detect_grounded_face_parts(image: Image.Image) -> list[_GroundedDetection]:
@@ -500,6 +398,7 @@ def _clean_grounded_sam_mask(
     image_width: int,
     image_height: int,
 ) -> np.ndarray | None:
+    # SAM 결과가 프롬프트 박스 밖으로 번지는 경우를 막고, 작은 구멍/노이즈를 정리합니다.
     prompt_box = _expand_box(
         box,
         image_width=image_width,
@@ -514,8 +413,8 @@ def _clean_grounded_sam_mask(
         prompt_box.x : prompt_box.x + prompt_box.width,
     ] = 255
     clipped[prompt_region == 0] = 0
-    clipped = cv2.morphologyEx(clipped, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-    clipped = cv2.morphologyEx(clipped, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    clipped = _close_mask(clipped, size=5)
+    clipped = _open_mask(clipped, size=3)
 
     components = _connected_components(clipped)
     if not components:
@@ -548,187 +447,73 @@ def _box_to_xyxy(box: BoundingBox) -> list[int]:
     return [box.x, box.y, box.x + box.width, box.y + box.height]
 
 
-def _detect_face_components(
-    rgb: np.ndarray,
-    object_bbox: BoundingBox,
-) -> tuple[list[_Component], list[_Component]]:
-    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
-    hue = hsv[:, :, 0]
-    saturation = hsv[:, :, 1]
-    value = hsv[:, :, 2]
-    y_grid, x_grid = np.indices(value.shape)
-
-    x1 = object_bbox.x
-    y1 = object_bbox.y
-    x2 = object_bbox.x + object_bbox.width
-    y2 = object_bbox.y + object_bbox.height
-    object_region = (x_grid >= x1) & (x_grid <= x2) & (y_grid >= y1) & (y_grid <= y2)
-
-    face_region = object_region & (y_grid <= y1 + int(object_bbox.height * 0.82))
-    dark_mask = (
-        face_region
-        & (value < 95)
-        & (saturation > 20)
-    ).astype(np.uint8) * 255
-
-    red_or_pink = ((hue <= 35) | (hue >= 160) | ((hue >= 135) & (hue <= 178)))
-    colorful_line = (hue >= 85) & (hue <= 130) & (saturation > 70) & (value < 190)
-    accent_mask = (
-        face_region
-        & (red_or_pink | colorful_line)
-        & (saturation > 70)
-        & (value > 60)
-    ).astype(np.uint8) * 255
-
-    dark_mask = cv2.morphologyEx(dark_mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-    accent_mask = cv2.morphologyEx(accent_mask, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-
-    return _connected_components(dark_mask), _connected_components(accent_mask)
-
-
-def _select_eye_components(
-    components: list[_Component],
-    object_bbox: BoundingBox,
-    image_width: int,
-    image_height: int,
-) -> tuple[_Component, _Component]:
-    min_area = max(40, int(image_width * image_height * 0.00012))
-    max_area = int(image_width * image_height * 0.04)
-    upper_limit = object_bbox.y + object_bbox.height * 0.68
-    candidates = [
-        component
-        for component in components
-        if min_area <= component.area <= max_area
-        and object_bbox.y <= component.center_y <= upper_limit
-    ]
-
-    best_pair: tuple[_Component, _Component] | None = None
-    best_score = float("inf")
-    for index, left in enumerate(candidates):
-        for right in candidates[index + 1 :]:
-            if left.center_x == right.center_x:
-                continue
-
-            ordered = tuple(sorted((left, right), key=lambda item: item.center_x))
-            dx = ordered[1].center_x - ordered[0].center_x
-            dy = abs(ordered[0].center_y - ordered[1].center_y)
-            if dx < object_bbox.width * 0.08 or dx > object_bbox.width * 0.65:
-                continue
-            if dy > object_bbox.height * 0.18:
-                continue
-
-            area_ratio = max(ordered[0].area, ordered[1].area) / max(
-                1, min(ordered[0].area, ordered[1].area)
-            )
-            if area_ratio > 4.0:
-                continue
-
-            center_bias = abs(
-                ((ordered[0].center_x + ordered[1].center_x) / 2)
-                - (object_bbox.x + object_bbox.width / 2)
-            )
-            score = dy * 3 + center_bias * 0.4 + abs(area_ratio - 1) * 20
-            if score < best_score:
-                best_pair = ordered
-                best_score = score
-
-    if best_pair:
-        return best_pair
-
-    raise LLMException(
-        message="생성 이미지에서 양쪽 눈 위치를 찾지 못했습니다.",
-        data={"component_count": len(components)},
-    )
-
-
-def _select_nose_component(
-    components: list[_Component],
-    eyes: tuple[_Component, _Component],
-    object_bbox: BoundingBox,
-    image_width: int,
-    image_height: int,
-) -> _Component:
-    eye_mid_x = (eyes[0].center_x + eyes[1].center_x) / 2
-    eye_mid_y = (eyes[0].center_y + eyes[1].center_y) / 2
-    eye_gap = abs(eyes[1].center_x - eyes[0].center_x)
-    min_area = max(16, int(image_width * image_height * 0.00003))
-    max_area = int(image_width * image_height * 0.015)
-
-    candidates = [
-        component
-        for component in components
-        if min_area <= component.area <= max_area
-        and eye_mid_y <= component.center_y <= object_bbox.y + object_bbox.height * 0.68
-        and abs(component.center_x - eye_mid_x) <= max(eye_gap * 0.45, object_bbox.width * 0.12)
-    ]
-    if not candidates:
-        raise LLMException(
-            message="생성 이미지에서 코 위치를 찾지 못했습니다.",
-            data={"component_count": len(components)},
-        )
-
-    return min(
-        candidates,
-        key=lambda component: (
-            abs(component.center_x - eye_mid_x) * 1.5
-            + abs(component.center_y - (eye_mid_y + object_bbox.height * 0.05))
-            + component.bbox.width * 0.25
-            + component.area * 0.002
-        ),
-    )
-
-
-def _select_mouth_component(
-    components: list[_Component],
-    eyes: tuple[_Component, _Component],
-    nose: _Component,
-    object_bbox: BoundingBox,
-    image_width: int,
-    image_height: int,
-) -> _Component:
-    eye_mid_x = (eyes[0].center_x + eyes[1].center_x) / 2
-    min_area = max(24, int(image_width * image_height * 0.00004))
-    candidates = [
-        component
-        for component in components
-        if component.area >= min_area
-        and component.center_y >= nose.center_y + max(5, nose.bbox.height * 0.25)
-        and component.center_y <= object_bbox.y + object_bbox.height * 0.78
-        and abs(component.center_x - eye_mid_x) <= object_bbox.width * 0.35
-        and component.bbox.width >= component.bbox.height * 1.15
-    ]
-    if not candidates:
-        raise LLMException(
-            message="생성 이미지에서 입 위치를 찾지 못했습니다.",
-            data={"component_count": len(components)},
-        )
-
-    return max(
-        candidates,
-        key=lambda component: (
-            component.bbox.width * 2
-            + component.area * 0.01
-            - abs(component.center_x - eye_mid_x)
-        ),
-    )
-
-
 def _connected_components(mask: np.ndarray) -> list[_Component]:
-    count, labels, stats, centroids = cv2.connectedComponentsWithStats(mask, 8)
+    # OpenCV 없이 연결 요소를 찾기 위한 작은 8-neighbor flood fill입니다.
+    binary = np.asarray(mask) > 0
+    height, width = binary.shape
+    visited = np.zeros_like(binary, dtype=bool)
     components: list[_Component] = []
-    for label in range(1, count):
-        x, y, width, height, area = stats[label]
-        if area <= 0:
+
+    for start_y, start_x in np.argwhere(binary):
+        if visited[start_y, start_x]:
             continue
+        stack = [(int(start_x), int(start_y))]
+        visited[start_y, start_x] = True
+        xs: list[int] = []
+        ys: list[int] = []
+        while stack:
+            x, y = stack.pop()
+            xs.append(x)
+            ys.append(y)
+            for next_y in range(max(0, y - 1), min(height, y + 2)):
+                for next_x in range(max(0, x - 1), min(width, x + 2)):
+                    if visited[next_y, next_x] or not binary[next_y, next_x]:
+                        continue
+                    visited[next_y, next_x] = True
+                    stack.append((next_x, next_y))
+
+        area = len(xs)
+        min_x = min(xs)
+        min_y = min(ys)
+        max_x = max(xs) + 1
+        max_y = max(ys) + 1
         components.append(
             _Component(
-                bbox=BoundingBox(int(x), int(y), int(width), int(height)),
-                area=int(area),
-                center_x=float(centroids[label][0]),
-                center_y=float(centroids[label][1]),
+                bbox=BoundingBox(min_x, min_y, max_x - min_x, max_y - min_y),
+                area=area,
+                center_x=float(sum(xs) / area),
+                center_y=float(sum(ys) / area),
             )
         )
     return components
+
+
+def _dilate_mask(mask: np.ndarray, size: int, iterations: int = 1) -> np.ndarray:
+    # Pillow MaxFilter로 OpenCV dilate와 같은 역할을 합니다.
+    output = Image.fromarray(_as_binary_mask(mask)).convert("L")
+    for _ in range(iterations):
+        output = output.filter(ImageFilter.MaxFilter(size))
+    return np.array(output, dtype=np.uint8)
+
+
+def _erode_mask(mask: np.ndarray, size: int, iterations: int = 1) -> np.ndarray:
+    # Pillow MinFilter로 OpenCV erode와 같은 역할을 합니다.
+    output = Image.fromarray(_as_binary_mask(mask)).convert("L")
+    for _ in range(iterations):
+        output = output.filter(ImageFilter.MinFilter(size))
+    return np.array(output, dtype=np.uint8)
+
+
+def _close_mask(mask: np.ndarray, size: int) -> np.ndarray:
+    return _erode_mask(_dilate_mask(mask, size), size)
+
+
+def _open_mask(mask: np.ndarray, size: int) -> np.ndarray:
+    return _dilate_mask(_erode_mask(mask, size), size)
+
+
+def _as_binary_mask(mask: np.ndarray) -> np.ndarray:
+    return (np.asarray(mask) > 0).astype(np.uint8) * 255
 
 
 def _expand_box(
@@ -749,86 +534,6 @@ def _expand_box(
         height=height,
     )
     return _clamp_box(expanded, image_width, image_height)
-
-
-def _build_part_masks(
-    rgb: np.ndarray,
-    eyes: tuple[_Component, _Component],
-    nose: _Component,
-    mouth: _Component,
-) -> dict[str, np.ndarray]:
-    return {
-        "left_eye": _build_eye_mask(rgb, eyes[0]),
-        "right_eye": _build_eye_mask(rgb, eyes[1]),
-        "nose": _build_colored_part_mask(rgb, nose, scale_x=1.45, scale_y=1.45),
-        "mouth": _build_colored_part_mask(rgb, mouth, scale_x=1.25, scale_y=1.45),
-    }
-
-
-def _refine_part_masks_with_sam(
-    image: Image.Image,
-    fallback_masks: dict[str, np.ndarray],
-) -> dict[str, np.ndarray]:
-    try:
-        model, processor, device = _load_sam()
-    except Exception:
-        logger.warning("SAM model is not available. Falling back to OpenCV masks.", exc_info=True)
-        return fallback_masks
-
-    boxes: list[list[int]] = []
-    names: list[str] = []
-    for name in FACE_PART_NAMES:
-        fallback_box = _bbox_from_mask(fallback_masks[name])
-        prompt_box = _expand_box(
-            fallback_box,
-            image_width=image.width,
-            image_height=image.height,
-            scale_x=1.18,
-            scale_y=1.18,
-        )
-        boxes.append(
-            [
-                prompt_box.x,
-                prompt_box.y,
-                prompt_box.x + prompt_box.width,
-                prompt_box.y + prompt_box.height,
-            ]
-        )
-        names.append(name)
-
-    try:
-        inputs = processor(image, input_boxes=[boxes], return_tensors="pt").to(device)
-        import torch
-
-        with torch.no_grad():
-            outputs = model(**inputs)
-
-        masks_tensor = processor.post_process_masks(
-            outputs.pred_masks.detach().cpu(),
-            inputs["original_sizes"].detach().cpu(),
-            inputs["reshaped_input_sizes"].detach().cpu(),
-        )[0]
-        scores = outputs.iou_scores.detach().cpu().numpy()[0]
-        masks = masks_tensor.numpy()
-    except Exception:
-        logger.warning("SAM mask refinement failed. Falling back to OpenCV masks.", exc_info=True)
-        return fallback_masks
-
-    refined_masks: dict[str, np.ndarray] = {}
-    for index, name in enumerate(names):
-        sam_mask = _select_sam_mask(masks[index], scores[index])
-        sam_mask = _postprocess_sam_part_mask(
-            sam_mask=sam_mask,
-            fallback_mask=fallback_masks[name],
-            image_width=image.width,
-            image_height=image.height,
-        )
-        if sam_mask is None:
-            refined_masks[name] = fallback_masks[name]
-        else:
-            refined_masks[name] = sam_mask
-
-    return refined_masks
 
 
 @lru_cache(maxsize=1)
@@ -917,220 +622,6 @@ def _select_sam_mask(candidate_masks: np.ndarray, candidate_scores: np.ndarray) 
     raise LLMException(message="SAM 마스크 응답 형식을 처리할 수 없습니다.")
 
 
-def _postprocess_sam_part_mask(
-    sam_mask: np.ndarray,
-    fallback_mask: np.ndarray,
-    image_width: int,
-    image_height: int,
-) -> np.ndarray | None:
-    fallback_area = int((fallback_mask > 0).sum())
-    if fallback_area == 0:
-        return None
-
-    fallback_box = _bbox_from_mask(fallback_mask)
-    prompt_box = _expand_box(
-        fallback_box,
-        image_width=image_width,
-        image_height=image_height,
-        scale_x=1.28,
-        scale_y=1.28,
-    )
-    prompt_region = np.zeros_like(fallback_mask, dtype=np.uint8)
-    prompt_region[
-        prompt_box.y : prompt_box.y + prompt_box.height,
-        prompt_box.x : prompt_box.x + prompt_box.width,
-    ] = 255
-
-    clipped = (sam_mask.astype(np.uint8) * 255)
-    clipped[prompt_region == 0] = 0
-    if int((clipped > 0).sum()) == 0:
-        return None
-
-    overlap = int(((clipped > 0) & (fallback_mask > 0)).sum())
-    sam_area = int((clipped > 0).sum())
-    if overlap < max(8, int(fallback_area * 0.18)):
-        return None
-    if sam_area > fallback_area * 5.0 or sam_area < fallback_area * 0.2:
-        return None
-
-    clipped = cv2.morphologyEx(clipped, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-    clipped = cv2.morphologyEx(clipped, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-    return clipped
-
-
-def _build_eye_mask(rgb: np.ndarray, dark_component: _Component) -> np.ndarray:
-    image_height, image_width = rgb.shape[:2]
-    dark_box = dark_component.bbox
-    search_box = _expand_box(
-        dark_box,
-        image_width=image_width,
-        image_height=image_height,
-        scale_x=3.2,
-        scale_y=2.5,
-    )
-    crop = rgb[
-        search_box.y : search_box.y + search_box.height,
-        search_box.x : search_box.x + search_box.width,
-    ]
-    hsv = cv2.cvtColor(crop, cv2.COLOR_RGB2HSV)
-    value = hsv[:, :, 2]
-    saturation = hsv[:, :, 1]
-    channel_range = crop.max(axis=2) - crop.min(axis=2)
-    dark_like = (value < 125) & (saturation > 15)
-    white_like = (value > 165) & (saturation < 90) & (channel_range < 90)
-    feature_mask = ((dark_like | white_like).astype(np.uint8)) * 255
-    feature_mask = cv2.morphologyEx(feature_mask, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-
-    dark_center_x = dark_box.x + dark_box.width / 2
-    dark_center_y = dark_box.y + dark_box.height / 2
-    output_mask = np.zeros(rgb.shape[:2], dtype=np.uint8)
-
-    for component in _connected_components(feature_mask):
-        global_box = BoundingBox(
-            x=search_box.x + component.bbox.x,
-            y=search_box.y + component.bbox.y,
-            width=component.bbox.width,
-            height=component.bbox.height,
-        )
-        component_center_x = global_box.x + global_box.width / 2
-        component_center_y = global_box.y + global_box.height / 2
-        if component.area < 20:
-            continue
-        if global_box.width > dark_box.width * 3.0 or global_box.height > dark_box.height * 3.0:
-            continue
-        if abs(component_center_x - dark_center_x) > search_box.width * 0.32:
-            continue
-        if abs(component_center_y - dark_center_y) > search_box.height * 0.34:
-            continue
-
-        component_mask = feature_mask[
-            component.bbox.y : component.bbox.y + component.bbox.height,
-            component.bbox.x : component.bbox.x + component.bbox.width,
-        ]
-        output_mask[
-            global_box.y : global_box.y + global_box.height,
-            global_box.x : global_box.x + global_box.width,
-        ][component_mask > 0] = 255
-
-    output_mask[
-        dark_box.y : dark_box.y + dark_box.height,
-        dark_box.x : dark_box.x + dark_box.width,
-    ] = np.maximum(
-        output_mask[
-            dark_box.y : dark_box.y + dark_box.height,
-            dark_box.x : dark_box.x + dark_box.width,
-        ],
-        255,
-    )
-    output_mask = cv2.morphologyEx(output_mask, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-    return cv2.dilate(output_mask, np.ones((3, 3), np.uint8), iterations=1)
-
-
-def _build_colored_part_mask(
-    rgb: np.ndarray,
-    component: _Component,
-    scale_x: float,
-    scale_y: float,
-) -> np.ndarray:
-    image_height, image_width = rgb.shape[:2]
-    search_box = _expand_box(
-        component.bbox,
-        image_width=image_width,
-        image_height=image_height,
-        scale_x=scale_x,
-        scale_y=scale_y,
-    )
-    crop = rgb[
-        search_box.y : search_box.y + search_box.height,
-        search_box.x : search_box.x + search_box.width,
-    ]
-    hsv = cv2.cvtColor(crop, cv2.COLOR_RGB2HSV)
-    hue = hsv[:, :, 0]
-    saturation = hsv[:, :, 1]
-    value = hsv[:, :, 2]
-
-    local_component_box = BoundingBox(
-        x=component.bbox.x - search_box.x,
-        y=component.bbox.y - search_box.y,
-        width=component.bbox.width,
-        height=component.bbox.height,
-    )
-    component_hsv = hsv[
-        local_component_box.y : local_component_box.y + local_component_box.height,
-        local_component_box.x : local_component_box.x + local_component_box.width,
-    ]
-    component_saturation = component_hsv[:, :, 1]
-    component_value = component_hsv[:, :, 2]
-    component_hue = component_hsv[:, :, 0]
-    component_red = (
-        ((component_hue <= 35) | (component_hue >= 160) | ((component_hue >= 135) & (component_hue <= 178)))
-        & (component_saturation > 45)
-        & (component_value > 55)
-    )
-    component_dark = (component_value < 125) & (component_saturation > 15)
-    component_blue = (
-        (component_hue >= 85)
-        & (component_hue <= 130)
-        & (component_saturation > 70)
-        & (component_value < 170)
-    )
-
-    red_or_pink = ((hue <= 35) | (hue >= 160) | ((hue >= 135) & (hue <= 178)))
-    blue_line = (hue >= 85) & (hue <= 130)
-    dark_line = (value < 125) & (saturation > 15)
-    if int(component_red.sum()) >= 10:
-        colored = red_or_pink & (saturation > 45) & (value > 55)
-    elif int(component_dark.sum()) >= 10:
-        colored = dark_line
-    elif int(component_blue.sum()) >= 10:
-        colored = blue_line & (saturation > 70) & (value < 170)
-    else:
-        colored = (saturation > 70) & (value < 170)
-
-    local_mask = (colored.astype(np.uint8)) * 255
-    local_mask = cv2.morphologyEx(local_mask, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-
-    component_center_x = component.bbox.x + component.bbox.width / 2
-    component_center_y = component.bbox.y + component.bbox.height / 2
-    output_mask = np.zeros(rgb.shape[:2], dtype=np.uint8)
-
-    for candidate in _connected_components(local_mask):
-        global_box = BoundingBox(
-            x=search_box.x + candidate.bbox.x,
-            y=search_box.y + candidate.bbox.y,
-            width=candidate.bbox.width,
-            height=candidate.bbox.height,
-        )
-        candidate_center_x = global_box.x + global_box.width / 2
-        candidate_center_y = global_box.y + global_box.height / 2
-        if candidate.area < 8:
-            continue
-        if global_box.width > component.bbox.width * 2.6 or global_box.height > component.bbox.height * 2.6:
-            continue
-        if abs(candidate_center_x - component_center_x) > max(12, component.bbox.width * 0.9):
-            continue
-        if abs(candidate_center_y - component_center_y) > max(12, component.bbox.height * 0.9):
-            continue
-
-        candidate_mask = local_mask[
-            candidate.bbox.y : candidate.bbox.y + candidate.bbox.height,
-            candidate.bbox.x : candidate.bbox.x + candidate.bbox.width,
-        ]
-        output_mask[
-            global_box.y : global_box.y + global_box.height,
-            global_box.x : global_box.x + global_box.width,
-        ][candidate_mask > 0] = 255
-
-    if not np.any(output_mask):
-        output_mask[
-            component.bbox.y : component.bbox.y + component.bbox.height,
-            component.bbox.x : component.bbox.x + component.bbox.width,
-        ] = 255
-
-    output_mask = cv2.morphologyEx(output_mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
-    return cv2.dilate(output_mask, np.ones((3, 3), np.uint8), iterations=1)
-
-
 def _clamp_box(box: BoundingBox, image_width: int, image_height: int) -> BoundingBox:
     x = max(0, min(box.x, image_width - 1))
     y = max(0, min(box.y, image_height - 1))
@@ -1184,6 +675,7 @@ def _save_masked_part_crop(
     box: BoundingBox,
     output_path: Path,
 ) -> FacePartImage:
+    # 원본 RGB crop에 SAM 마스크를 alpha 채널로 입혀 투명 배경 파츠 PNG를 저장합니다.
     crop = image.crop((box.x, box.y, box.x + box.width, box.y + box.height)).convert("RGBA")
     alpha = mask[box.y : box.y + box.height, box.x : box.x + box.width]
     crop_array = np.array(crop)
@@ -1199,31 +691,26 @@ def _save_inpainted_image(
     part_masks: dict[str, np.ndarray],
     output_dir: Path,
     output_path: Path,
-    prefer_lama: bool = False,
 ) -> FacePartImage:
+    # 파츠 마스크를 합쳐 LaMa 입력 마스크를 만들고 디버깅용 마스크 이미지도 함께 저장합니다.
     mask = np.zeros(rgb.shape[:2], dtype=np.uint8)
     parts_mask = np.zeros(rgb.shape[:2], dtype=np.uint8)
 
     for name in FACE_PART_NAMES:
-        parts_mask = cv2.bitwise_or(parts_mask, part_masks[name])
-        expanded_part_mask = cv2.dilate(part_masks[name], np.ones((11, 11), np.uint8), iterations=1)
-        mask = cv2.bitwise_or(mask, expanded_part_mask)
+        parts_mask = np.maximum(parts_mask, _as_binary_mask(part_masks[name]))
+        expanded_part_mask = _dilate_mask(part_masks[name], size=11)
+        mask = np.maximum(mask, expanded_part_mask)
 
-    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
-    mask = cv2.dilate(mask, np.ones((13, 13), np.uint8), iterations=1)
+    mask = _close_mask(mask, size=7)
+    mask = _dilate_mask(mask, size=13)
     Image.fromarray(mask).convert("L").save(output_dir / "inpaint_mask.png")
     Image.fromarray(parts_mask).convert("L").save(output_dir / "parts_mask.png")
 
-    if prefer_lama:
-        lama_output = _try_lama_inpaint(rgb, mask)
-        if lama_output is not None:
-            Image.fromarray(lama_output).save(output_path)
-            return _saved_image_from_path(output_path)
+    lama_output = _try_lama_inpaint(rgb, mask)
+    if lama_output is None:
+        raise LLMException(message="LaMa 인페인팅에 실패했습니다.")
 
-    bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
-    inpainted = cv2.inpaint(bgr, mask, 5, cv2.INPAINT_TELEA)
-    output_rgb = cv2.cvtColor(inpainted, cv2.COLOR_BGR2RGB)
-    Image.fromarray(output_rgb).save(output_path)
+    Image.fromarray(lama_output).save(output_path)
     return _saved_image_from_path(output_path)
 
 
@@ -1238,15 +725,71 @@ def _try_lama_inpaint(rgb: np.ndarray, mask: np.ndarray) -> np.ndarray | None:
             return None
         return output_rgb
     except Exception:
-        logger.warning("LaMa inpainting failed. Falling back to OpenCV Telea.", exc_info=True)
+        logger.warning("LaMa 인페인팅에 실패했습니다.", exc_info=True)
         return None
 
 
 @lru_cache(maxsize=1)
 def _load_lama():
+    _ensure_lama_cv2_compatibility()
+
     from simple_lama_inpainting import SimpleLama
 
     return SimpleLama()
+
+
+def _ensure_lama_cv2_compatibility() -> None:
+    try:
+        import cv2  # noqa: F401
+    except ImportError as error:
+        if "libGL.so.1" not in str(error):
+            raise
+        _install_lama_cv2_stub()
+
+
+def _install_lama_cv2_stub() -> None:
+    import sys
+    import types
+
+    if "cv2" in sys.modules:
+        return
+
+    cv2_stub = types.ModuleType("cv2")
+    cv2_stub.INTER_NEAREST = 0
+    cv2_stub.INTER_AREA = 3
+    cv2_stub.resize = _cv2_stub_resize
+    sys.modules["cv2"] = cv2_stub
+
+
+def _cv2_stub_resize(
+    image: np.ndarray,
+    dsize: tuple[int, int] | None = None,
+    fx: float | None = None,
+    fy: float | None = None,
+    interpolation: int | None = None,
+) -> np.ndarray:
+    source = np.asarray(image)
+    if dsize is None:
+        if fx is None or fy is None:
+            raise ValueError("dsize 또는 fx/fy가 필요합니다.")
+        target_width = max(1, int(round(source.shape[1] * fx)))
+        target_height = max(1, int(round(source.shape[0] * fy)))
+    else:
+        target_width, target_height = dsize
+
+    source_dtype = source.dtype
+    if np.issubdtype(source_dtype, np.floating):
+        pil_source = np.clip(source * 255, 0, 255).astype(np.uint8)
+    else:
+        pil_source = source
+
+    pil_image = Image.fromarray(pil_source)
+    resample = Image.Resampling.NEAREST if interpolation == 0 else Image.Resampling.BOX
+    resized = pil_image.resize((target_width, target_height), resample=resample)
+    output = np.asarray(resized)
+    if np.issubdtype(source_dtype, np.floating):
+        return (output.astype(source_dtype) / 255).astype(source_dtype, copy=False)
+    return output.astype(source_dtype, copy=False)
 
 
 def _save_animation_manifest(
@@ -1258,6 +801,7 @@ def _save_animation_manifest(
     inpainted_image: FacePartImage,
     output_path: Path,
 ) -> None:
+    # 프론트에서 몸통/파츠를 다시 조립하고 감정 애니메이션을 적용할 때 쓰는 manifest입니다.
     parts = []
     for name in FACE_PART_NAMES:
         box = boxes[name]

@@ -1,14 +1,14 @@
+import argparse
 import csv
 import json
 import sys
 import time
-from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import pymysql
 import pymysql.cursors
-from deepeval.test_case import LLMTestCase
 from fastapi.testclient import TestClient
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -17,8 +17,10 @@ AI_ROOT = Path(__file__).resolve().parents[2]
 if str(AI_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_ROOT))
 
-from evals.report_service.deepeval_metrics import build_geval_metrics
-from evals.report_service.deterministic_metrics import run_deterministic_checks
+from evals.report_service.deterministic_metrics import run_common_checks
+from evals.report_service.features.guide_generator.deepeval_metrics import build_geval_metrics, score_case
+from evals.report_service.features.guide_generator.deterministic_metrics import run_guide_generator_checks
+from evals.report_service.features.development_analyzer.deterministic_metrics import run_development_analyzer_checks
 
 
 REPORTS_DIR = Path(__file__).resolve().parent / "reports"
@@ -159,159 +161,144 @@ def call_report_api(client: TestClient, request_body: Dict[str, Any]) -> Dict[st
     return response.json()
 
 
-def build_context(case: Dict[str, Any], response: Dict[str, Any]) -> List[str]:
-    req = case["request"]
-    sessions = req.get("chat_history", [])
 
-    session_summaries = []
-    for i, s in enumerate(sessions, start=1):
-        msgs = s.get("messages", [])
-        user_msgs = [m["content"] for m in msgs if m["sender_type"] == "USER"]
-        session_summaries.append(
-            f"세션{i}: 아이 발화 {len(user_msgs)}개 — {'; '.join(user_msgs[:3])}"
-        )
-
-    guides = response.get("parenting_recommendation", {}).get("parenting_guides", [])
-    guide_summary = " | ".join(
-        f"[{g['category']}] {g['content'].get('observation', '')[:80]}"
-        if isinstance(g.get("content"), dict)
-        else f"[{g['category']}] {str(g.get('content', ''))[:80]}"
-        for g in guides
-    )
-
-    return [
-        f"child_profile: name={req['name']}, birth_date={req['birth_date']}, development_level={req['development_level']}",
-        f"total_sessions: {len(sessions)}",
-        f"session_summaries: {'; '.join(session_summaries)}",
-        f"guides_generated: {guide_summary}",
+def write_summary_csv(all_results: List[Dict[str, Any]], run_dir: Path) -> None:
+    deepeval_rows = [
+        r for r in all_results
+        if r.get("features", {}).get("guide_generator", {}).get("deepeval")
     ]
-
-
-def build_test_case(case: Dict[str, Any], response: Dict[str, Any]) -> LLMTestCase:
-    req = case["request"]
-    parenting = response.get("parenting_recommendation", {})
-
-    input_text = (
-        f"{req['name']} ({req['birth_date']}, 발달단계 {req['development_level']}) — "
-        f"일주일 {len(req.get('chat_history', []))}개 세션"
-    )
-    def _content_to_text(content: Any) -> str:
-        if isinstance(content, dict):
-            steps = "\n".join(
-                f"  {s.get('step')}. [{s.get('timing')}] {s.get('title')}: {s.get('description')}"
-                for s in content.get("guides", [])
-            )
-            return f"{content.get('observation', '')}\n{steps}"
-        return str(content)
-
-    actual_output = "\n\n".join([
-        *(f"[{g['category']}]\n{_content_to_text(g['content'])}" for g in parenting.get("parenting_guides", [])),
-        f"[요약] {parenting.get('parenting_recommendation_summary', '')}",
-    ])
-
-    return LLMTestCase(
-        input=input_text,
-        actual_output=actual_output,
-        context=build_context(case, response),
-    )
-
-
-def score_case(
-    case: Dict[str, Any], response: Dict[str, Any], metrics: List[Any]
-) -> Dict[str, Any]:
-    test_case = build_test_case(case, response)
-    metric_results = {}
-
-    for metric in metrics:
-        metric.measure(test_case)
-        metric_results[metric.name] = {
-            "score": metric.score,
-            "reason": metric.reason,
-            "success": metric.success,
-        }
-
-    final_score = sum(item["score"] for item in metric_results.values()) / len(metric_results)
-
-    return {
-        "metrics": metric_results,
-        "final_score": final_score,
-    }
-
-
-def write_summary_csv(deepeval_results: List[Dict[str, Any]]) -> None:
-    success_rows = [r for r in deepeval_results if r.get("deepeval")]
-    if not success_rows:
+    if not deepeval_rows:
         return
 
-    metric_names = list(success_rows[0]["deepeval"]["metrics"].keys())
-    path = REPORTS_DIR / "summary.csv"
+    metric_names = list(deepeval_rows[0]["features"]["guide_generator"]["deepeval"]["metrics"].keys())
+    path = run_dir / "summary.csv"
 
     with path.open("w", encoding="utf-8", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["case_id", *metric_names, "final_score"])
-        for row in success_rows:
+        for row in deepeval_rows:
+            de = row["features"]["guide_generator"]["deepeval"]
             writer.writerow([
                 row["case_id"],
-                *[row["deepeval"]["metrics"][m]["score"] for m in metric_names],
-                row["deepeval"]["final_score"],
+                *[de["metrics"][m]["score"] for m in metric_names],
+                de["final_score"],
             ])
 
 
-def write_summary_md(deepeval_results: List[Dict[str, Any]]) -> None:
-    success_rows = [r for r in deepeval_results if r.get("deepeval")]
-    if not success_rows:
+def write_summary_md(all_results: List[Dict[str, Any]], run_dir: Path) -> None:
+    total = len(all_results)
+    success_rows = [r for r in all_results if r.get("success")]
+    deepeval_rows = [
+        r for r in success_rows
+        if r.get("features", {}).get("guide_generator", {}).get("deepeval")
+    ]
+    if not deepeval_rows:
         return
 
-    metric_names = list(success_rows[0]["deepeval"]["metrics"].keys())
+    # guide_generator deterministic 집계
+    det_rows = [
+        r for r in success_rows
+        if r.get("features", {}).get("guide_generator", {}).get("deterministic")
+    ]
+    det_pass_count = sum(
+        1 for r in det_rows if r["features"]["guide_generator"]["deterministic"]["passed"]
+    )
+
+    # operational 집계
+    op_rows = [
+        r["common"]["operational"] for r in success_rows
+        if r.get("common", {}).get("operational")
+    ]
+    avg_latency = int(sum(o["measured_latency_ms"] for o in op_rows) / len(op_rows)) if op_rows else None
+
+    # deepeval 집계
+    metric_names = list(deepeval_rows[0]["features"]["guide_generator"]["deepeval"]["metrics"].keys())
     metric_averages = {
-        m: sum(r["deepeval"]["metrics"][m]["score"] for r in success_rows) / len(success_rows)
+        m: sum(r["features"]["guide_generator"]["deepeval"]["metrics"][m]["score"] for r in deepeval_rows) / len(deepeval_rows)
         for m in metric_names
     }
-    final_average = sum(r["deepeval"]["final_score"] for r in success_rows) / len(success_rows)
+    final_average = sum(r["features"]["guide_generator"]["deepeval"]["final_score"] for r in deepeval_rows) / len(deepeval_rows)
 
     lines = [
-        "# Report Service DeepEval Summary",
+        "# Report Service Eval Summary",
         "",
-        f"- evaluated_cases: {len(success_rows)}",
+        f"- total_cases: {total}",
+        f"- success_cases: {len(success_rows)}",
+        "",
+        "## Common",
+        "",
+        f"- schema_validation: {sum(1 for r in success_rows if r.get('common', {}).get('required_fields', {}).get('passed'))} / {len(success_rows)} passed",
+    ]
+    if avg_latency is not None:
+        lines.append(f"- avg_measured_latency_ms: {avg_latency}")
+
+    lines.extend([
+        "",
+        "## guide_generator",
+        "",
+        "### Deterministic",
+        "",
+        f"- passed: {det_pass_count} / {len(det_rows)}",
+        "",
+        "### LLM Judge (GEval)",
+        "",
+        f"- evaluated_cases: {len(deepeval_rows)}",
         f"- final_score_average: {final_average:.4f}",
         "",
-        "## Metric Averages",
+        "#### Metric Averages",
         "",
-    ]
+    ])
     for m, avg in metric_averages.items():
         lines.append(f"- {m}: {avg:.4f}")
 
     lines.extend([
         "",
-        "## Case Scores",
+        "#### Case Scores",
         "",
-        "| case_id | final_score |",
-        "| --- | ---: |",
+        "| case_id | det | final_score |",
+        "| --- | :---: | ---: |",
     ])
-    for row in success_rows:
-        lines.append(f"| {row['case_id']} | {row['deepeval']['final_score']:.4f} |")
+    for row in deepeval_rows:
+        det = row.get("features", {}).get("guide_generator", {}).get("deterministic", {})
+        det_mark = "OK" if det.get("passed") else "FAIL"
+        lines.append(f"| {row['case_id']} | {det_mark} | {row['features']['guide_generator']['deepeval']['final_score']:.4f} |")
 
-    (REPORTS_DIR / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (run_dir / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def run() -> None:
+_FEATURES = ("guide_generator", "development_analyzer")
+
+
+def run(feature: Optional[str] = None) -> None:
     """
     DB의 모든 프로필을 케이스로 읽어 API로 실행하고,
     deterministic + LLM-as-judge 평가를 수행해 결과를 저장한다.
+
+    Args:
+        feature: 평가할 feature 이름. None이면 전체 실행.
     """
-    validate_gms_key()
+    run_guide = feature in (None, "guide_generator")
+    run_dev = feature in (None, "development_analyzer")
+
+    if run_guide:
+        validate_gms_key()
+
+    folder_label = feature if feature else "all"
+    run_dir = REPORTS_DIR / f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{folder_label}"
+    run_dir.mkdir(parents=True)
 
     cases = load_cases_from_db()
 
     from app.main import app
 
     client = TestClient(app)
-    metrics = build_geval_metrics()
+    metrics = build_geval_metrics() if run_guide else []
 
     raw_results = []
     all_results = []
 
-    print(f"Loaded cases from DB: {len(cases)}")
+    label = f"[{feature}]" if feature else "[all]"
+    print(f"{label} Loaded cases from DB: {len(cases)}")
 
     for index, case in enumerate(cases):
         request_body = case["request"]
@@ -322,8 +309,21 @@ def run() -> None:
             response = call_report_api(client, request_body)
             elapsed_ms = int((time.perf_counter() - started_at) * 1000)
 
-            deterministic = run_deterministic_checks(response, elapsed_ms)
-            deepeval = score_case(case, response, metrics)
+            common = run_common_checks(response, elapsed_ms)
+            features_result: Dict[str, Any] = {}
+
+            if run_guide:
+                guide_det = run_guide_generator_checks(response)
+                guide_deepeval = score_case(case, response, metrics)
+                features_result["guide_generator"] = {
+                    "deterministic": guide_det,
+                    "deepeval": guide_deepeval,
+                }
+
+            if run_dev:
+                features_result["development_analyzer"] = {
+                    "deterministic": run_development_analyzer_checks(response),
+                }
 
             raw_results.append({
                 "case_id": case_id,
@@ -335,16 +335,18 @@ def run() -> None:
             all_results.append({
                 "case_id": case_id,
                 "success": True,
-                "deterministic": deterministic,
-                "deepeval": deepeval,
+                "common": common,
+                "features": features_result,
             })
 
-            print(
-                f"[PASS] {case_id} "
-                f"det={'OK' if deterministic['passed'] else 'FAIL'} "
-                f"llm={deepeval['final_score']:.4f} "
-                f"({elapsed_ms}ms)"
-            )
+            guide_info = ""
+            if run_guide:
+                gd = features_result["guide_generator"]
+                guide_info = (
+                    f"det={'OK' if gd['deterministic']['passed'] else 'FAIL'} "
+                    f"llm={gd['deepeval']['final_score']:.4f} "
+                )
+            print(f"[PASS] {case_id} {guide_info}({elapsed_ms}ms)")
 
         except Exception as e:
             elapsed_ms = int((time.perf_counter() - started_at) * 1000)
@@ -364,17 +366,25 @@ def run() -> None:
 
             print(f"[FAIL] {case_id} - {e}")
 
-    with (REPORTS_DIR / "raw_results.json").open("w", encoding="utf-8") as f:
+    with (run_dir / "raw_results.json").open("w", encoding="utf-8") as f:
         json.dump(raw_results, f, ensure_ascii=False, indent=2, default=str)
 
-    with (REPORTS_DIR / "eval_results.json").open("w", encoding="utf-8") as f:
+    with (run_dir / "eval_results.json").open("w", encoding="utf-8") as f:
         json.dump(all_results, f, ensure_ascii=False, indent=2)
 
-    write_summary_csv(all_results)
-    write_summary_md(all_results)
+    write_summary_csv(all_results, run_dir)
+    write_summary_md(all_results, run_dir)
 
-    print(f"Saved raw_results.json and eval_results.json to: {REPORTS_DIR}")
+    print(f"Saved results to: {run_dir}")
 
 
 if __name__ == "__main__":
-    run()
+    parser = argparse.ArgumentParser(description="report_service eval runner")
+    parser.add_argument(
+        "--feature",
+        choices=_FEATURES,
+        default=None,
+        help="평가할 feature (미지정 시 전체 실행)",
+    )
+    args = parser.parse_args()
+    run(feature=args.feature)

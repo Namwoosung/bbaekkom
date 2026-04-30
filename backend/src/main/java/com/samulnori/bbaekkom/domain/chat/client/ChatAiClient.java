@@ -6,5 +6,5 @@ import reactor.core.publisher.Mono;
 
 public interface ChatAiClient {
 
-    Mono<ChatAiMessageResponse> processMessage(ChatAiMessageRequest request);
+    Mono<ChatAiMessageResponse> processMessage(Long chatSessionId, ChatAiMessageRequest request, Boolean isInterrupted);
 }

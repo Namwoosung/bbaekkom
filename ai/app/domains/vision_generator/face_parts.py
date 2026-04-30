@@ -1,0 +1,898 @@
+import json
+import logging
+from dataclasses import asdict, dataclass
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from PIL import Image, ImageFilter
+
+from app.core.exceptions import LLMException
+
+
+logger = logging.getLogger(__name__)
+FACE_PART_NAMES = ("left_eye", "right_eye", "nose", "mouth")
+SAM_MODEL_ID = "facebook/sam-vit-base"
+GROUNDING_DINO_MODEL_ID = "IDEA-Research/grounding-dino-base"
+GROUNDING_DINO_PROMPT = "left eye. right eye. eyes. nose. mouth. lips."
+ROLE_Z_INDEX = {
+    "body": 10,
+    "left_eye": 30,
+    "right_eye": 30,
+    "nose": 32,
+    "mouth": 35,
+}
+
+
+@dataclass(frozen=True)
+class BoundingBox:
+    x: int
+    y: int
+    width: int
+    height: int
+
+
+@dataclass(frozen=True)
+class FacePartPosition:
+    x: int
+    y: int
+    x_percent: float
+    y_percent: float
+    bbox: BoundingBox
+
+
+@dataclass(frozen=True)
+class FacePartImage:
+    file_path: str
+    file_name: str
+    file_size_bytes: int
+
+
+@dataclass(frozen=True)
+class ExtractedFaceAssets:
+    face_position: dict[str, FacePartPosition]
+    face_parts: dict[str, FacePartImage]
+    inpainted_image: FacePartImage
+    metadata_path: str
+    animation_manifest_path: str
+
+
+@dataclass(frozen=True)
+class _Component:
+    bbox: BoundingBox
+    area: int
+    center_x: float
+    center_y: float
+
+
+@dataclass(frozen=True)
+class _GroundedDetection:
+    label: str
+    role: str
+    score: float
+    box: BoundingBox
+
+
+def extract_face_assets(
+    image_path: str | Path,
+    output_root: str | Path,
+) -> ExtractedFaceAssets:
+    source_path = Path(image_path)
+    if not source_path.exists():
+        raise LLMException(
+            message="얼굴 파츠를 추출할 생성 이미지 파일을 찾을 수 없습니다.",
+            data={"image_path": str(source_path)},
+        )
+
+    # 생성된 원본 이미지를 GroundingDINO/SAM/LaMa 파이프라인으로 파츠화합니다.
+    return _extract_face_assets_with_grounded_sam(source_path, output_root)
+
+
+def _extract_face_assets_with_grounded_sam(
+    source_path: Path,
+    output_root: str | Path,
+) -> ExtractedFaceAssets:
+    image = Image.open(source_path).convert("RGB")
+    rgb = np.array(image)
+    height, width = rgb.shape[:2]
+
+    # 1. GroundingDINO로 눈/코/입 후보 박스를 찾고, SAM으로 실제 마스크를 만듭니다.
+    detections = _detect_grounded_face_parts(image)
+    boxes = _select_grounded_face_boxes(detections, width, height)
+    part_masks = _segment_grounded_boxes_with_sam(image, boxes)
+    boxes = {name: _bbox_from_mask(mask) for name, mask in part_masks.items()}
+
+    # 2. generated/face_parts/{원본파일명}/ 아래에 파츠와 메타데이터를 저장합니다.
+    output_dir = Path(output_root) / "face_parts" / source_path.stem
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    face_positions = {
+        name: _to_position(
+            (
+                boxes[name].x + boxes[name].width / 2,
+                boxes[name].y + boxes[name].height / 2,
+            ),
+            box,
+            width,
+            height,
+        )
+        for name, box in boxes.items()
+    }
+    face_parts = {
+        name: _save_masked_part_crop(image, part_masks[name], box, output_dir / f"{name}.png")
+        for name, box in boxes.items()
+    }
+
+    # 3. 눈/코/입이 제거된 몸통 이미지는 LaMa 인페인팅으로 생성합니다.
+    inpainted_image = _save_inpainted_image(
+        rgb=rgb,
+        part_masks=part_masks,
+        output_dir=output_dir,
+        output_path=output_dir / "body_inpainted.png",
+    )
+
+    animation_manifest_path = output_dir / "animation_manifest.json"
+    _save_animation_manifest(
+        source_path=source_path,
+        image_width=width,
+        image_height=height,
+        boxes=boxes,
+        positions=face_positions,
+        inpainted_image=inpainted_image,
+        output_path=animation_manifest_path,
+    )
+
+    metadata_path = output_dir / "metadata.json"
+    metadata = {
+        "source_image": str(source_path),
+        "extraction_method": "grounding_dino_sam_lama",
+        "face_position": {
+            name: _position_to_json(position)
+            for name, position in face_positions.items()
+        },
+        "face_parts": {
+            name: asdict(part_image) for name, part_image in face_parts.items()
+        },
+        "inpainted_image": asdict(inpainted_image),
+        "animation_manifest_path": str(animation_manifest_path),
+    }
+    metadata_path.write_text(
+        json.dumps(metadata, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    return ExtractedFaceAssets(
+        face_position=face_positions,
+        face_parts=face_parts,
+        inpainted_image=inpainted_image,
+        metadata_path=str(metadata_path),
+        animation_manifest_path=str(animation_manifest_path),
+    )
+
+
+def _detect_grounded_face_parts(image: Image.Image) -> list[_GroundedDetection]:
+    model, processor, device = _load_grounding_dino()
+    inputs = processor(images=image, text=GROUNDING_DINO_PROMPT, return_tensors="pt").to(device)
+
+    import torch
+
+    with torch.no_grad():
+        outputs = model(**inputs)
+
+    results = _post_process_grounded_detection(
+        processor=processor,
+        outputs=outputs,
+        input_ids=inputs.input_ids,
+        target_sizes=[image.size[::-1]],
+        box_threshold=0.22,
+        text_threshold=0.18,
+    )
+
+    raw_boxes = results.get("boxes", [])
+    raw_labels = results.get("text_labels", results.get("labels", []))
+    raw_scores = results.get("scores", [])
+    if hasattr(raw_boxes, "detach"):
+        raw_boxes = raw_boxes.detach().cpu().numpy()
+    if hasattr(raw_scores, "detach"):
+        raw_scores = raw_scores.detach().cpu().numpy()
+
+    detections: list[_GroundedDetection] = []
+    for raw_box, raw_label, raw_score in zip(raw_boxes, raw_labels, raw_scores):
+        label = _safe_detection_label(raw_label)
+        role = _infer_grounded_face_role(label)
+        if role is None:
+            continue
+        x1, y1, x2, y2 = [int(round(float(value))) for value in raw_box]
+        box = _clamp_box(
+            BoundingBox(x=x1, y=y1, width=max(1, x2 - x1), height=max(1, y2 - y1)),
+            image.width,
+            image.height,
+        )
+        detections.append(
+            _GroundedDetection(
+                label=label,
+                role=role,
+                score=float(raw_score),
+                box=box,
+            )
+        )
+
+    if not detections:
+        raise LLMException(
+            message="GroundingDINO가 얼굴 파츠를 찾지 못했습니다.",
+            data={"prompt": GROUNDING_DINO_PROMPT},
+        )
+    return detections
+
+
+def _safe_detection_label(raw_label: Any) -> str:
+    if isinstance(raw_label, (int, np.integer)):
+        return str(raw_label)
+    return str(raw_label).strip().lower().replace("_", " ")
+
+
+def _infer_grounded_face_role(label: str) -> str | None:
+    if "eye" in label:
+        return "eye"
+    if "nose" in label:
+        return "nose"
+    if "mouth" in label or "lip" in label:
+        return "mouth"
+    return None
+
+
+def _select_grounded_face_boxes(
+    detections: list[_GroundedDetection],
+    image_width: int,
+    image_height: int,
+) -> dict[str, BoundingBox]:
+    eyes = sorted(
+        [detection for detection in detections if detection.role == "eye"],
+        key=lambda detection: detection.score,
+        reverse=True,
+    )
+    nose = _select_best_grounded_detection(detections, "nose")
+    mouth = _select_best_grounded_detection(detections, "mouth")
+    if nose is None or mouth is None:
+        raise LLMException(
+            message="GroundingDINO가 코 또는 입을 안정적으로 찾지 못했습니다.",
+            data={"detections": [asdict(detection) for detection in detections]},
+        )
+
+    left_eye_box, right_eye_box = _select_grounded_eye_boxes(eyes, image_width, image_height)
+    return {
+        "left_eye": left_eye_box,
+        "right_eye": right_eye_box,
+        "nose": nose.box,
+        "mouth": mouth.box,
+    }
+
+
+def _select_best_grounded_detection(
+    detections: list[_GroundedDetection],
+    role: str,
+) -> _GroundedDetection | None:
+    matches = [detection for detection in detections if detection.role == role]
+    if not matches:
+        return None
+    return max(matches, key=lambda detection: detection.score)
+
+
+def _select_grounded_eye_boxes(
+    detections: list[_GroundedDetection],
+    image_width: int,
+    image_height: int,
+) -> tuple[BoundingBox, BoundingBox]:
+    if not detections:
+        raise LLMException(message="GroundingDINO가 눈을 찾지 못했습니다.")
+
+    pairs: list[tuple[_GroundedDetection, _GroundedDetection]] = []
+    for index, left in enumerate(detections):
+        for right in detections[index + 1 :]:
+            ordered = tuple(sorted((left, right), key=lambda item: item.box.x + item.box.width / 2))
+            dx = abs(
+                (ordered[1].box.x + ordered[1].box.width / 2)
+                - (ordered[0].box.x + ordered[0].box.width / 2)
+            )
+            dy = abs(
+                (ordered[1].box.y + ordered[1].box.height / 2)
+                - (ordered[0].box.y + ordered[0].box.height / 2)
+            )
+            if dx < image_width * 0.05 or dy > image_height * 0.18:
+                continue
+            width_ratio = max(ordered[0].box.width, ordered[1].box.width) / max(
+                1,
+                min(ordered[0].box.width, ordered[1].box.width),
+            )
+            height_ratio = max(ordered[0].box.height, ordered[1].box.height) / max(
+                1,
+                min(ordered[0].box.height, ordered[1].box.height),
+            )
+            if width_ratio > 1.8 or height_ratio > 1.8:
+                continue
+            if _box_overlap_ratio(ordered[0].box, ordered[1].box) > 0.35:
+                continue
+            pairs.append(ordered)
+
+    if pairs:
+        left, right = max(pairs, key=lambda pair: pair[0].score + pair[1].score)
+        return left.box, right.box
+
+    combined = detections[0].box
+    half_width = max(1, combined.width // 2)
+    eye_width = max(1, int(round(half_width * 0.9)))
+    left_box = BoundingBox(
+        x=combined.x,
+        y=combined.y,
+        width=eye_width,
+        height=combined.height,
+    )
+    right_box = BoundingBox(
+        x=combined.x + combined.width - eye_width,
+        y=combined.y,
+        width=eye_width,
+        height=combined.height,
+    )
+    return (
+        _clamp_box(left_box, image_width, image_height),
+        _clamp_box(right_box, image_width, image_height),
+    )
+
+
+def _box_overlap_ratio(first: BoundingBox, second: BoundingBox) -> float:
+    left = max(first.x, second.x)
+    top = max(first.y, second.y)
+    right = min(first.x + first.width, second.x + second.width)
+    bottom = min(first.y + first.height, second.y + second.height)
+    if right <= left or bottom <= top:
+        return 0.0
+    overlap = (right - left) * (bottom - top)
+    smaller_area = min(first.width * first.height, second.width * second.height)
+    return overlap / max(1, smaller_area)
+
+
+def _segment_grounded_boxes_with_sam(
+    image: Image.Image,
+    boxes: dict[str, BoundingBox],
+) -> dict[str, np.ndarray]:
+    model, processor, device = _load_sam()
+    names = list(FACE_PART_NAMES)
+    input_boxes = [[_box_to_xyxy(boxes[name]) for name in names]]
+    inputs = processor(image, input_boxes=input_boxes, return_tensors="pt").to(device)
+
+    import torch
+
+    with torch.no_grad():
+        outputs = model(**inputs)
+
+    masks_tensor = processor.post_process_masks(
+        outputs.pred_masks.detach().cpu(),
+        inputs["original_sizes"].detach().cpu(),
+        inputs["reshaped_input_sizes"].detach().cpu(),
+    )[0]
+    scores = outputs.iou_scores.detach().cpu().numpy()[0]
+    masks = masks_tensor.numpy()
+
+    part_masks: dict[str, np.ndarray] = {}
+    for index, name in enumerate(names):
+        selected = _select_sam_mask(masks[index], scores[index])
+        cleaned = _clean_grounded_sam_mask(
+            selected,
+            boxes[name],
+            image_width=image.width,
+            image_height=image.height,
+        )
+        if cleaned is None:
+            raise LLMException(
+                message="SAM이 얼굴 파츠 마스크를 안정적으로 만들지 못했습니다.",
+                data={"part": name, "box": asdict(boxes[name])},
+            )
+        part_masks[name] = cleaned
+    return part_masks
+
+
+def _clean_grounded_sam_mask(
+    mask: np.ndarray,
+    box: BoundingBox,
+    image_width: int,
+    image_height: int,
+) -> np.ndarray | None:
+    # SAM 결과가 프롬프트 박스 밖으로 번지는 경우를 막고, 작은 구멍/노이즈를 정리합니다.
+    prompt_box = _expand_box(
+        box,
+        image_width=image_width,
+        image_height=image_height,
+        scale_x=1.35,
+        scale_y=1.35,
+    )
+    clipped = (mask.astype(np.uint8) * 255)
+    prompt_region = np.zeros((image_height, image_width), dtype=np.uint8)
+    prompt_region[
+        prompt_box.y : prompt_box.y + prompt_box.height,
+        prompt_box.x : prompt_box.x + prompt_box.width,
+    ] = 255
+    clipped[prompt_region == 0] = 0
+    clipped = _close_mask(clipped, size=5)
+    clipped = _open_mask(clipped, size=3)
+
+    components = _connected_components(clipped)
+    if not components:
+        return None
+
+    box_center_x = box.x + box.width / 2
+    box_center_y = box.y + box.height / 2
+    best = min(
+        components,
+        key=lambda component: (
+            -component.area,
+            abs(component.center_x - box_center_x) + abs(component.center_y - box_center_y),
+        ),
+    )
+    output = np.zeros_like(clipped)
+    region = clipped[
+        best.bbox.y : best.bbox.y + best.bbox.height,
+        best.bbox.x : best.bbox.x + best.bbox.width,
+    ]
+    output[
+        best.bbox.y : best.bbox.y + best.bbox.height,
+        best.bbox.x : best.bbox.x + best.bbox.width,
+    ][region > 0] = 255
+    if int((output > 0).sum()) < 16:
+        return None
+    return output
+
+
+def _box_to_xyxy(box: BoundingBox) -> list[int]:
+    return [box.x, box.y, box.x + box.width, box.y + box.height]
+
+
+def _connected_components(mask: np.ndarray) -> list[_Component]:
+    # OpenCV 없이 연결 요소를 찾기 위한 작은 8-neighbor flood fill입니다.
+    binary = np.asarray(mask) > 0
+    height, width = binary.shape
+    visited = np.zeros_like(binary, dtype=bool)
+    components: list[_Component] = []
+
+    for start_y, start_x in np.argwhere(binary):
+        if visited[start_y, start_x]:
+            continue
+        stack = [(int(start_x), int(start_y))]
+        visited[start_y, start_x] = True
+        xs: list[int] = []
+        ys: list[int] = []
+        while stack:
+            x, y = stack.pop()
+            xs.append(x)
+            ys.append(y)
+            for next_y in range(max(0, y - 1), min(height, y + 2)):
+                for next_x in range(max(0, x - 1), min(width, x + 2)):
+                    if visited[next_y, next_x] or not binary[next_y, next_x]:
+                        continue
+                    visited[next_y, next_x] = True
+                    stack.append((next_x, next_y))
+
+        area = len(xs)
+        min_x = min(xs)
+        min_y = min(ys)
+        max_x = max(xs) + 1
+        max_y = max(ys) + 1
+        components.append(
+            _Component(
+                bbox=BoundingBox(min_x, min_y, max_x - min_x, max_y - min_y),
+                area=area,
+                center_x=float(sum(xs) / area),
+                center_y=float(sum(ys) / area),
+            )
+        )
+    return components
+
+
+def _dilate_mask(mask: np.ndarray, size: int, iterations: int = 1) -> np.ndarray:
+    # Pillow MaxFilter로 OpenCV dilate와 같은 역할을 합니다.
+    output = Image.fromarray(_as_binary_mask(mask)).convert("L")
+    for _ in range(iterations):
+        output = output.filter(ImageFilter.MaxFilter(size))
+    return np.array(output, dtype=np.uint8)
+
+
+def _erode_mask(mask: np.ndarray, size: int, iterations: int = 1) -> np.ndarray:
+    # Pillow MinFilter로 OpenCV erode와 같은 역할을 합니다.
+    output = Image.fromarray(_as_binary_mask(mask)).convert("L")
+    for _ in range(iterations):
+        output = output.filter(ImageFilter.MinFilter(size))
+    return np.array(output, dtype=np.uint8)
+
+
+def _close_mask(mask: np.ndarray, size: int) -> np.ndarray:
+    return _erode_mask(_dilate_mask(mask, size), size)
+
+
+def _open_mask(mask: np.ndarray, size: int) -> np.ndarray:
+    return _dilate_mask(_erode_mask(mask, size), size)
+
+
+def _as_binary_mask(mask: np.ndarray) -> np.ndarray:
+    return (np.asarray(mask) > 0).astype(np.uint8) * 255
+
+
+def _expand_box(
+    box: BoundingBox,
+    image_width: int,
+    image_height: int,
+    scale_x: float,
+    scale_y: float,
+) -> BoundingBox:
+    center_x = box.x + box.width / 2
+    center_y = box.y + box.height / 2
+    width = max(8, int(round(box.width * scale_x)))
+    height = max(8, int(round(box.height * scale_y)))
+    expanded = BoundingBox(
+        x=int(round(center_x - width / 2)),
+        y=int(round(center_y - height / 2)),
+        width=width,
+        height=height,
+    )
+    return _clamp_box(expanded, image_width, image_height)
+
+
+@lru_cache(maxsize=1)
+def _load_grounding_dino():
+    import torch
+    from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
+
+    if torch.cuda.is_available():
+        device = "cuda"
+    elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+        device = "mps"
+    else:
+        device = "cpu"
+
+    try:
+        processor = AutoProcessor.from_pretrained(GROUNDING_DINO_MODEL_ID, local_files_only=True)
+        model = AutoModelForZeroShotObjectDetection.from_pretrained(
+            GROUNDING_DINO_MODEL_ID,
+            local_files_only=True,
+        ).to(device)
+    except OSError:
+        processor = AutoProcessor.from_pretrained(GROUNDING_DINO_MODEL_ID)
+        model = AutoModelForZeroShotObjectDetection.from_pretrained(
+            GROUNDING_DINO_MODEL_ID,
+        ).to(device)
+    model.eval()
+    return model, processor, device
+
+
+def _post_process_grounded_detection(
+    processor: Any,
+    outputs: Any,
+    input_ids: Any,
+    target_sizes: list[tuple[int, int]],
+    box_threshold: float,
+    text_threshold: float,
+) -> dict[str, Any]:
+    try:
+        return processor.post_process_grounded_object_detection(
+            outputs,
+            input_ids,
+            box_threshold=box_threshold,
+            text_threshold=text_threshold,
+            target_sizes=target_sizes,
+        )[0]
+    except TypeError:
+        return processor.post_process_grounded_object_detection(
+            outputs,
+            input_ids,
+            threshold=box_threshold,
+            text_threshold=text_threshold,
+            target_sizes=target_sizes,
+        )[0]
+
+
+@lru_cache(maxsize=1)
+def _load_sam():
+    import torch
+    from transformers import SamModel, SamProcessor
+
+    if torch.cuda.is_available():
+        device = "cuda"
+    elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+        device = "mps"
+    else:
+        device = "cpu"
+
+    try:
+        processor = SamProcessor.from_pretrained(SAM_MODEL_ID, local_files_only=True)
+        model = SamModel.from_pretrained(SAM_MODEL_ID, local_files_only=True).to(device)
+    except OSError:
+        processor = SamProcessor.from_pretrained(SAM_MODEL_ID)
+        model = SamModel.from_pretrained(SAM_MODEL_ID).to(device)
+    model.eval()
+    return model, processor, device
+
+
+def _select_sam_mask(candidate_masks: np.ndarray, candidate_scores: np.ndarray) -> np.ndarray:
+    masks = np.asarray(candidate_masks)
+    scores = np.asarray(candidate_scores).reshape(-1)
+    if masks.ndim == 2:
+        return masks > 0
+    if masks.ndim == 3:
+        mask_index = int(scores.argmax()) if len(scores) == masks.shape[0] else 0
+        return masks[mask_index] > 0
+    raise LLMException(message="SAM 마스크 응답 형식을 처리할 수 없습니다.")
+
+
+def _clamp_box(box: BoundingBox, image_width: int, image_height: int) -> BoundingBox:
+    x = max(0, min(box.x, image_width - 1))
+    y = max(0, min(box.y, image_height - 1))
+    right = max(x + 1, min(box.x + box.width, image_width))
+    bottom = max(y + 1, min(box.y + box.height, image_height))
+    return BoundingBox(x=x, y=y, width=right - x, height=bottom - y)
+
+
+def _to_position(
+    center: tuple[float, float],
+    box: BoundingBox,
+    image_width: int,
+    image_height: int,
+) -> FacePartPosition:
+    center_x = int(round(center[0]))
+    center_y = int(round(center[1]))
+    return FacePartPosition(
+        x=center_x,
+        y=center_y,
+        x_percent=round(center_x / image_width * 100, 2),
+        y_percent=round(center_y / image_height * 100, 2),
+        bbox=box,
+    )
+
+
+def _position_to_json(position: FacePartPosition) -> dict:
+    return {
+        "x": position.x,
+        "y": position.y,
+        "xPercent": position.x_percent,
+        "yPercent": position.y_percent,
+        "bbox": asdict(position.bbox),
+    }
+
+
+def _bbox_from_mask(mask: np.ndarray) -> BoundingBox:
+    ys, xs = np.where(mask > 0)
+    if len(xs) == 0 or len(ys) == 0:
+        raise LLMException(message="눈코입 파츠 마스크가 비어 있습니다.")
+
+    x1 = int(xs.min())
+    y1 = int(ys.min())
+    x2 = int(xs.max()) + 1
+    y2 = int(ys.max()) + 1
+    return BoundingBox(x=x1, y=y1, width=x2 - x1, height=y2 - y1)
+
+
+def _save_masked_part_crop(
+    image: Image.Image,
+    mask: np.ndarray,
+    box: BoundingBox,
+    output_path: Path,
+) -> FacePartImage:
+    # 원본 RGB crop에 SAM 마스크를 alpha 채널로 입혀 투명 배경 파츠 PNG를 저장합니다.
+    crop = image.crop((box.x, box.y, box.x + box.width, box.y + box.height)).convert("RGBA")
+    alpha = mask[box.y : box.y + box.height, box.x : box.x + box.width]
+    crop_array = np.array(crop)
+    crop_array[:, :, 3] = alpha
+    crop_array[alpha == 0, :3] = 0
+    crop = Image.fromarray(crop_array, mode="RGBA")
+    crop.save(output_path)
+    return _saved_image_from_path(output_path)
+
+
+def _save_inpainted_image(
+    rgb: np.ndarray,
+    part_masks: dict[str, np.ndarray],
+    output_dir: Path,
+    output_path: Path,
+) -> FacePartImage:
+    # 파츠 마스크를 합쳐 LaMa 입력 마스크를 만들고 디버깅용 마스크 이미지도 함께 저장합니다.
+    mask = np.zeros(rgb.shape[:2], dtype=np.uint8)
+    parts_mask = np.zeros(rgb.shape[:2], dtype=np.uint8)
+
+    for name in FACE_PART_NAMES:
+        parts_mask = np.maximum(parts_mask, _as_binary_mask(part_masks[name]))
+        expanded_part_mask = _dilate_mask(part_masks[name], size=11)
+        mask = np.maximum(mask, expanded_part_mask)
+
+    mask = _close_mask(mask, size=7)
+    mask = _dilate_mask(mask, size=13)
+    Image.fromarray(mask).convert("L").save(output_dir / "inpaint_mask.png")
+    Image.fromarray(parts_mask).convert("L").save(output_dir / "parts_mask.png")
+
+    lama_output = _try_lama_inpaint(rgb, mask)
+    if lama_output is None:
+        raise LLMException(message="LaMa 인페인팅에 실패했습니다.")
+
+    Image.fromarray(lama_output).save(output_path)
+    return _saved_image_from_path(output_path)
+
+
+def _try_lama_inpaint(rgb: np.ndarray, mask: np.ndarray) -> np.ndarray | None:
+    try:
+        lama = _load_lama()
+        image = Image.fromarray(rgb).convert("RGB")
+        mask_image = Image.fromarray(mask).convert("L")
+        output = lama(image, mask_image)
+        output_rgb = np.array(output.convert("RGB"))
+        if output_rgb.shape[:2] != rgb.shape[:2]:
+            return None
+        return output_rgb
+    except Exception:
+        logger.warning("LaMa 인페인팅에 실패했습니다.", exc_info=True)
+        return None
+
+
+@lru_cache(maxsize=1)
+def _load_lama():
+    _ensure_lama_cv2_compatibility()
+
+    from simple_lama_inpainting import SimpleLama
+
+    return SimpleLama()
+
+
+def _ensure_lama_cv2_compatibility() -> None:
+    try:
+        import cv2  # noqa: F401
+    except ImportError as error:
+        if "libGL.so.1" not in str(error):
+            raise
+        _install_lama_cv2_stub()
+
+
+def _install_lama_cv2_stub() -> None:
+    import sys
+    import types
+
+    if "cv2" in sys.modules:
+        return
+
+    cv2_stub = types.ModuleType("cv2")
+    cv2_stub.INTER_NEAREST = 0
+    cv2_stub.INTER_AREA = 3
+    cv2_stub.resize = _cv2_stub_resize
+    sys.modules["cv2"] = cv2_stub
+
+
+def _cv2_stub_resize(
+    image: np.ndarray,
+    dsize: tuple[int, int] | None = None,
+    fx: float | None = None,
+    fy: float | None = None,
+    interpolation: int | None = None,
+) -> np.ndarray:
+    source = np.asarray(image)
+    if dsize is None:
+        if fx is None or fy is None:
+            raise ValueError("dsize 또는 fx/fy가 필요합니다.")
+        target_width = max(1, int(round(source.shape[1] * fx)))
+        target_height = max(1, int(round(source.shape[0] * fy)))
+    else:
+        target_width, target_height = dsize
+
+    source_dtype = source.dtype
+    if np.issubdtype(source_dtype, np.floating):
+        pil_source = np.clip(source * 255, 0, 255).astype(np.uint8)
+    else:
+        pil_source = source
+
+    pil_image = Image.fromarray(pil_source)
+    resample = Image.Resampling.NEAREST if interpolation == 0 else Image.Resampling.BOX
+    resized = pil_image.resize((target_width, target_height), resample=resample)
+    output = np.asarray(resized)
+    if np.issubdtype(source_dtype, np.floating):
+        return (output.astype(source_dtype) / 255).astype(source_dtype, copy=False)
+    return output.astype(source_dtype, copy=False)
+
+
+def _save_animation_manifest(
+    source_path: Path,
+    image_width: int,
+    image_height: int,
+    boxes: dict[str, BoundingBox],
+    positions: dict[str, FacePartPosition],
+    inpainted_image: FacePartImage,
+    output_path: Path,
+) -> None:
+    # 프론트에서 몸통/파츠를 다시 조립하고 감정 애니메이션을 적용할 때 쓰는 manifest입니다.
+    parts = []
+    for name in FACE_PART_NAMES:
+        box = boxes[name]
+        position = positions[name]
+        parts.append(
+            {
+                "id": name,
+                "role": name,
+                "label": name,
+                "file": f"{name}.png",
+                "bbox": asdict(box),
+                "pivot": {"x": position.x, "y": position.y},
+                "z_index": ROLE_Z_INDEX[name],
+            }
+        )
+
+    face_left = min(box.x for box in boxes.values())
+    face_top = min(box.y for box in boxes.values())
+    face_right = max(box.x + box.width for box in boxes.values())
+    face_bottom = max(box.y + box.height for box in boxes.values())
+
+    def mk_emo(
+        lx=0,
+        ly=0,
+        rx=0,
+        ry=0,
+        nx=0,
+        ny=-20,
+        mx=0,
+        my=0,
+        eye_scale=1.0,
+        nose_scale=0.72,
+        mouth_scale=1.0,
+        r=0,
+    ) -> dict:
+        return {
+            "left_eye": {"offset_x": lx, "offset_y": ly, "scale": eye_scale, "rotation": r},
+            "right_eye": {"offset_x": rx or lx, "offset_y": ry or ly, "scale": eye_scale, "rotation": -r},
+            "nose": {"offset_x": nx, "offset_y": ny, "scale": nose_scale, "rotation": 0},
+            "mouth": {"offset_x": mx, "offset_y": my, "scale": mouth_scale, "rotation": 0},
+        }
+
+    manifest = {
+        "canvas": {"width": image_width, "height": image_height},
+        "source_image": source_path.name,
+        "body": {"file": inpainted_image.file_name, "z_index": ROLE_Z_INDEX["body"]},
+        "parts": parts,
+        "face": {
+            "anchor_box": {
+                "x": face_left,
+                "y": face_top,
+                "width": face_right - face_left,
+                "height": face_bottom - face_top,
+            },
+            "features": {
+                name: {
+                    "x": boxes[name].x,
+                    "y": boxes[name].y,
+                    "width": boxes[name].width,
+                    "height": boxes[name].height,
+                    "center_x": positions[name].x,
+                    "center_y": positions[name].y,
+                }
+                for name in FACE_PART_NAMES
+            },
+            "expression_assets": {},
+            "default_emotion": "original",
+            "emotions": {
+                "neutral": {"label": "neutral", **mk_emo(nose_scale=0.6, mouth_scale=0.8, my=-4)},
+                "smile": {"label": "smile", **mk_emo(ly=-4, ry=-4, my=2, nose_scale=0.65, mouth_scale=0.8)},
+                "sad": {"label": "sad", **mk_emo(ly=2, ry=2, my=4, eye_scale=1.4, nose_scale=0.6, mouth_scale=0.75, r=-5)},
+                "angry": {"label": "angry", **mk_emo(ly=-10, ry=-10, my=2, eye_scale=1.5, nose_scale=0.65, mouth_scale=0.8, r=10)},
+                "talk": {"label": "talk", **mk_emo(nose_scale=0.72, my=-4, mouth_scale=0.85)},
+                "original": {"label": "original", **mk_emo(my=-8, nose_scale=0.72, mouth_scale=0.9)},
+            },
+            "editor_defaults": mk_emo(),
+        },
+        "animations": {
+            "blink_interval_ms": 3200,
+            "mouth_interval_ms": 900,
+        },
+    }
+    output_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+
+def _saved_image_from_path(path: Path) -> FacePartImage:
+    return FacePartImage(
+        file_path=str(path),
+        file_name=path.name,
+        file_size_bytes=path.stat().st_size,
+    )

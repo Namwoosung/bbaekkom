@@ -3,6 +3,7 @@ package com.samulnori.bbaekkom.domain.report.service;
 import com.samulnori.bbaekkom.common.exception.BbaekkomException;
 import com.samulnori.bbaekkom.common.exception.ErrorCode;
 import com.samulnori.bbaekkom.common.util.OwnershipValidator;
+import com.samulnori.bbaekkom.common.util.SqidsUtils;
 import com.samulnori.bbaekkom.domain.chat.entity.ChatSession;
 import com.samulnori.bbaekkom.domain.chat.repository.ChatSessionRepository;
 import com.samulnori.bbaekkom.domain.profile.entity.Profile;
@@ -48,6 +49,7 @@ public class ReportService {
     private final ReportEmotionRepository reportEmotionRepository;
     private final ReportDevelopmentLevelRepository reportDevelopmentLevelRepository;
     private final OwnershipValidator ownershipValidator;
+    private final SqidsUtils sqidsUtils;
 
     /**
      * 월 별 리포트 생성 여부 조회 API
@@ -109,7 +111,7 @@ public class ReportService {
                     .date(date)
                     .dailyReportCount(dailySessions.size())
                     .dailyChatSessionIds(dailySessions.stream()
-                            .map(ChatSession::getId)
+                            .map(chatSession -> sqidsUtils.encode(chatSession.getId()))
                             .collect(Collectors.toList()))
                     .weeklyReportId(weeklyReportId)
                     .build());
@@ -143,7 +145,7 @@ public class ReportService {
 
         List<DailyChatSessionDto> dailyReports = chatSessions.stream()
                 .map(cs -> DailyChatSessionDto.builder()
-                        .chatSessionId(cs.getId())
+                        .chatSessionId(sqidsUtils.encode(cs.getId()))
                         .characterId(cs.getCharacter().getId())
                         .characterName(cs.getCharacter().getCharacterName())
                         .characterImageUrl(cs.getCharacter().getCharacterImageUrl())

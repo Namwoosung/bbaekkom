@@ -3,7 +3,9 @@ package com.samulnori.bbaekkom.domain.profile.controller;
 import com.samulnori.bbaekkom.common.dto.ApiResponse;
 import com.samulnori.bbaekkom.domain.profile.dto.request.CreateProfileRequest;
 import com.samulnori.bbaekkom.domain.profile.dto.request.UpdateProfileRequest;
+import com.samulnori.bbaekkom.domain.profile.dto.response.CreateProfileResponse;
 import com.samulnori.bbaekkom.domain.profile.dto.response.ProfileResponse;
+import com.samulnori.bbaekkom.domain.profile.dto.response.SelectProfileResponse;
 import com.samulnori.bbaekkom.domain.profile.service.ProfileService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -43,10 +45,10 @@ public class ProfileController {
      * 프로필 생성
      */
     @PostMapping
-    public ResponseEntity<ApiResponse<ProfileResponse>> createProfile(
+    public ResponseEntity<ApiResponse<CreateProfileResponse>> createProfile(
             @AuthenticationPrincipal Long userId,
             @RequestBody @Valid CreateProfileRequest request) {
-        ProfileResponse response = profileService.createProfile(userId, request);
+        CreateProfileResponse response = profileService.createProfile(userId, request);
         return ResponseEntity.status(201).body(ApiResponse.success(201, "프로필 생성 성공", response));
     }
 
@@ -88,10 +90,10 @@ public class ProfileController {
      * 프로필 선택
      */
     @PostMapping("/{profile_id}/select")
-    public ResponseEntity<ApiResponse<Void>> selectProfile(
+    public ResponseEntity<ApiResponse<SelectProfileResponse>> selectProfile(
             @AuthenticationPrincipal Long userId,
             @PathVariable("profile_id") Long profileId) {
-        profileService.selectProfile(userId, profileId);
-        return ResponseEntity.ok(ApiResponse.success(200, "프로필 선택 성공"));
+        SelectProfileResponse response = profileService.selectProfile(userId, profileId);
+        return ResponseEntity.ok(ApiResponse.success(200, "프로필이 선택되었습니다.", response));
     }
 }

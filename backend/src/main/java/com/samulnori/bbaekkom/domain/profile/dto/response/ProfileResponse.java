@@ -17,6 +17,8 @@ public class ProfileResponse {
     private final Gender gender;
     private final Integer developmentLevel;
     private final LocalDateTime lastSelectedAt;
+    private final LocalDateTime createdAt;
+    private final LocalDateTime updatedAt;
 
     public static ProfileResponse from(Profile profile) {
         return ProfileResponse.builder()
@@ -26,6 +28,8 @@ public class ProfileResponse {
                 .gender(profile.getGender())
                 .developmentLevel(profile.getDevelopmentLevel())
                 .lastSelectedAt(profile.getLastSelectedAt())
+                .createdAt(profile.getCreatedAt())
+                .updatedAt(profile.getUpdatedAt())
                 .build();
     }
 }

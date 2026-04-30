@@ -3,8 +3,8 @@ import Svg, { Path } from 'react-native-svg';
 import DetailHeader from '../../components/common/DetailHeader';
 import CupAvatar from '../../components/report/CupAvatar';
 import ReportStateCard from '../../components/report/ReportStateCard';
+import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useChatReport } from '../../hooks/report/useChatReport';
-import { DEFAULT_PROFILE_ID } from '../../mocks/profile';
 import { getReportErrorMessage } from '../../utils/report/getReportErrorMessage';
 import type { ChatReportDetail } from '../../types/report';
 
@@ -55,9 +55,11 @@ function ChatReportDetailScreen({
   onBack,
   onChatDetailPress,
 }: ChatReportDetailScreenProps) {
+  const selectedProfileQuery = useSelectedProfile();
+  const profileId = selectedProfileQuery.selectedProfileId;
   const targetChatSessionId = chatSessionId ?? '';
   const chatQuery = useChatReport({
-    profileId: DEFAULT_PROFILE_ID,
+    profileId: profileId ?? 0,
     chatSessionId: targetChatSessionId,
   });
   const report = normalizeChatReport(chatQuery.data, targetChatSessionId);
@@ -70,7 +72,30 @@ function ChatReportDetailScreen({
         contentContainerClassName="flex-grow"
         showsVerticalScrollIndicator={false}
       >
-        {!chatSessionId ? (
+        {selectedProfileQuery.isLoading ? (
+          <View className="px-6 pt-6">
+            <ReportStateCard
+              title="프로필 정보를 확인하고 있어요"
+              description="선택된 자녀 프로필을 불러오는 중이에요."
+            />
+          </View>
+        ) : selectedProfileQuery.isError ? (
+          <View className="px-6 pt-6">
+            <ReportStateCard
+              title="프로필을 불러오지 못했어요"
+              description={getReportErrorMessage(selectedProfileQuery.error)}
+              tone="error"
+            />
+          </View>
+        ) : !profileId ? (
+          <View className="px-6 pt-6">
+            <ReportStateCard
+              title="선택된 프로필이 없어요"
+              description="자녀 프로필을 먼저 선택한 뒤 리포트를 확인해 주세요."
+              tone="error"
+            />
+          </View>
+        ) : !chatSessionId ? (
           <View className="px-6 pt-6">
             <ReportStateCard
               title="대화 리포트를 찾을 수 없어요"

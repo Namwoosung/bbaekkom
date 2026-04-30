@@ -2,8 +2,8 @@ import { useMemo } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import DetailHeader from '../../components/common/DetailHeader';
 import ReportStateCard from '../../components/report/ReportStateCard';
+import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useChatMessages } from '../../hooks/report/useChatMessages';
-import { DEFAULT_PROFILE_ID } from '../../mocks/profile';
 import { getReportErrorMessage } from '../../utils/report/getReportErrorMessage';
 import type { ChatMessage } from '../../types/report';
 
@@ -13,8 +13,10 @@ type ChatDetailScreenProps = {
 };
 
 function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
+  const selectedProfileQuery = useSelectedProfile();
+  const profileId = selectedProfileQuery.selectedProfileId;
   const messagesQuery = useChatMessages({
-    profileId: DEFAULT_PROFILE_ID,
+    profileId: profileId ?? 0,
     chatSessionId,
   });
 
@@ -47,7 +49,30 @@ function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
     <View className="flex-1 bg-background-base">
       <DetailHeader title="대화 내역" onBack={onBack} />
 
-      {!chatSessionId ? (
+      {selectedProfileQuery.isLoading ? (
+        <View className="px-6 pt-6">
+          <ReportStateCard
+            title="프로필 정보를 확인하고 있어요"
+            description="선택된 자녀 프로필을 불러오는 중이에요."
+          />
+        </View>
+      ) : selectedProfileQuery.isError ? (
+        <View className="px-6 pt-6">
+          <ReportStateCard
+            title="프로필을 불러오지 못했어요"
+            description={getReportErrorMessage(selectedProfileQuery.error)}
+            tone="error"
+          />
+        </View>
+      ) : !profileId ? (
+        <View className="px-6 pt-6">
+          <ReportStateCard
+            title="선택된 프로필이 없어요"
+            description="자녀 프로필을 먼저 선택한 뒤 리포트를 확인해 주세요."
+            tone="error"
+          />
+        </View>
+      ) : !chatSessionId ? (
         <View className="px-6 pt-6">
           <ReportStateCard
             title="대화 내역을 찾을 수 없어요"

@@ -3,9 +3,9 @@ import { ScrollView, Text, View } from 'react-native';
 import ReportCalendar from '../../components/report/ReportCalendar';
 import ReportListSection from '../../components/report/ReportListSection';
 import ReportStateCard from '../../components/report/ReportStateCard';
+import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useDailyReports } from '../../hooks/report/useDailyReports';
 import { useReportCalendar } from '../../hooks/report/useReportCalendar';
-import { DEFAULT_PROFILE_ID } from '../../mocks/profile';
 import { getReportErrorMessage } from '../../utils/report/getReportErrorMessage';
 import type {
   DailyReports,
@@ -34,8 +34,11 @@ function ReportScreen({
   onChatReportPress,
   onWeeklyReportPress,
 }: ReportScreenProps) {
+  const selectedProfileQuery = useSelectedProfile();
+  const profileId = selectedProfileQuery.selectedProfileId;
+
   const calendarQuery = useReportCalendar({
-    profileId: DEFAULT_PROFILE_ID,
+    profileId: profileId ?? 0,
     year: visibleMonth.year,
     month: visibleMonth.month,
   });
@@ -57,7 +60,7 @@ function ReportScreen({
   }, [calendar, onChangeSelectedDate, selectedDate]);
 
   const dailyQuery = useDailyReports({
-    profileId: DEFAULT_PROFILE_ID,
+    profileId: profileId ?? 0,
     date: selectedDate,
   });
 
@@ -94,7 +97,24 @@ function ReportScreen({
             </Text>
           </View>
 
-          {calendarQuery.isLoading ? (
+          {selectedProfileQuery.isLoading ? (
+            <ReportStateCard
+              title="프로필 정보를 확인하고 있어요"
+              description="선택된 자녀 프로필을 불러오는 중이에요."
+            />
+          ) : selectedProfileQuery.isError ? (
+            <ReportStateCard
+              title="프로필을 불러오지 못했어요"
+              description={getReportErrorMessage(selectedProfileQuery.error)}
+              tone="error"
+            />
+          ) : !profileId ? (
+            <ReportStateCard
+              title="선택된 프로필이 없어요"
+              description="자녀 프로필을 먼저 선택한 뒤 리포트를 확인해 주세요."
+              tone="error"
+            />
+          ) : calendarQuery.isLoading ? (
             <ReportStateCard
               title="리포트를 불러오고 있어요"
               description="아이의 리포트 달력을 준비하는 중이에요."

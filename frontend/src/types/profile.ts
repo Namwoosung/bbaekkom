@@ -7,12 +7,11 @@ export type ProfileSummary = {
   gender: ProfileGender;
   developmentLevel: number | null;
   lastSelectedAt: string | null;
-};
-
-export type ProfileDetail = ProfileSummary & {
   createdAt: string;
   updatedAt: string;
 };
+
+export type ProfileDetail = ProfileSummary;
 
 export type SelectProfileResult = {
   profileId: number;
@@ -35,43 +34,23 @@ export type CreateProfileResult = {
   createdAt: string;
 };
 
-<<<<<<< HEAD
 export type UpdateProfilePayload = Partial<CreateProfilePayload>;
 
-export type UpdateProfileResult = {
-  profileId: number;
-  name: string;
-  birthDate: string;
-  gender: 'MALE' | 'FEMALE' | null;
-  developmentLevel: number | null;
-  updatedAt: string;
-};
+export type UpdateProfileResult = ProfileDetail;
 
 export type DeleteProfileResult = null;
-=======
+
 export type NotificationSettingsData = {
   isPushEnabled: boolean;
 };
 
-export type ProfileInfo = {
-  profileId: number;
-  name: string;
-  birthDate: string;
-  gender: ProfileGender;
-  developmentLevel: number | null;
-  lastSelectedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
+export type TogglePushNotificationData = NotificationSettingsData;
 
 export type UserInfoData = {
   email: string;
   provider: string;
   isPushEnabled: boolean;
   hasPin: boolean;
+  createdAt: string;
+  updatedAt: string;
 };
-
-export type TogglePushNotificationData = {
-  isPushEnabled: boolean;
-};
->>>>>>> develop

@@ -13,7 +13,7 @@ export function useLogout() {
 
   return useMutation({
     mutationFn: logout,
-    onSettled: async () => {
+    onSuccess: async () => {
       clearAccessToken();
       clearSelectedProfileId();
       queryClient.clear();

@@ -72,9 +72,8 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
           '로그아웃',
           getApiErrorMessage(
             error,
-            '로그아웃 요청에 실패했지만, 기기에서는 로그아웃했어요.',
+            '로그아웃에 실패했어요. 잠시 후 다시 시도해주세요.',
           ),
-          [{ text: '확인', onPress: () => navigate('Login') }],
         );
       },
     });

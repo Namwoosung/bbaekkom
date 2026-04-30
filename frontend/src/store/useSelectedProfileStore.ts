@@ -1,10 +1,5 @@
 import { create } from 'zustand';
-
-type SelectedProfileState = {
-  selectedProfileId: number | null;
-  setSelectedProfileId: (profileId: number) => void;
-  clearSelectedProfileId: () => void;
-};
+import type { SelectedProfileState } from '../types/profile';
 
 export const useSelectedProfileStore = create<SelectedProfileState>((set) => ({
   selectedProfileId: null,

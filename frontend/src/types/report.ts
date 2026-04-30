@@ -44,9 +44,21 @@ export type ReportKeyword = {
   frequency: number;
 };
 
+export type ParentingGuideStep = {
+  step: number;
+  title: string;
+  timing: string;
+  description: string;
+};
+
+export type ParentingGuideContent = {
+  observation: string;
+  guides: ParentingGuideStep[];
+};
+
 export type ParentingGuide = {
   category: 'COMMUNICATION' | 'EDUCATION' | string;
-  content: string;
+  content: string | ParentingGuideContent;
 };
 
 export type EmotionScore = {
@@ -103,4 +115,19 @@ export type ChatReportDetail = {
   summary: {
     conversationSummary: string;
   };
+};
+
+export type ChatMessage = {
+  messageId: number;
+  senderType: 'USER' | 'SYSTEM';
+  content: string;
+  isInterrupted: boolean | null;
+  createdAt: string;
+};
+
+export type ChatMessagesResponse = {
+  chatSessionId: string;
+  messages: ChatMessage[];
+  hasNext: boolean;
+  nextCursor: number | null;
 };

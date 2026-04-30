@@ -99,13 +99,13 @@ function WeeklyReportCard({
             <View className="flex-1 rounded-2xl bg-white px-3 py-3">
               <Text className="font-bold text-xs text-black/50">대화 횟수</Text>
               <Text className="mt-1 font-extrabold text-lg text-black">
-                4회
+                {formatChatSessions(report.totalChatSessions)}
               </Text>
             </View>
             <View className="flex-1 rounded-2xl bg-white px-3 py-3">
               <Text className="font-bold text-xs text-black/50">대화 시간</Text>
               <Text className="mt-1 font-extrabold text-lg text-black">
-                3시간 5분
+                {formatSeconds(report.totalChatDurationSeconds)}
               </Text>
             </View>
           </View>
@@ -176,6 +176,33 @@ function formatDuration(startedAt: string, endedAt: string) {
   const minutes = Math.max(1, Math.round((ended - started) / 1000 / 60));
 
   return `${minutes}분`;
+}
+
+function formatChatSessions(value: number | string | null | undefined) {
+  const count = Number(value ?? 0);
+
+  return `${Number.isFinite(count) ? count : 0}회`;
+}
+
+function formatSeconds(value: number | string | null | undefined) {
+  const seconds = Number(value ?? 0);
+
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    return '0분';
+  }
+
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.round((seconds % 3600) / 60);
+
+  if (hours > 0 && minutes > 0) {
+    return `${hours}시간 ${minutes}분`;
+  }
+
+  if (hours > 0) {
+    return `${hours}시간`;
+  }
+
+  return `${Math.max(1, minutes)}분`;
 }
 
 export default ReportListSection;

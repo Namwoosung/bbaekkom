@@ -54,9 +54,6 @@ services:
       - .env
     environment:
       - TZ=Asia/Seoul
-      - GOOGLE_APPLICATION_CREDENTIALS=/app/secrets/bbaekom-service-account.json
-    volumes:
-      - ./bbaekom-service-account.json:/app/secrets/bbaekom-service-account.json:ro
     restart: unless-stopped
 
 volumes:

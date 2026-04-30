@@ -1,8 +1,5 @@
 import { api, type ApiResponse } from '../api';
-
-export type TogglePushNotificationData = {
-  isPushEnabled: boolean;
-};
+import type { TogglePushNotificationData } from '../../types/profile';
 
 export async function togglePushNotification(): Promise<TogglePushNotificationData> {
   const response = await api.post<ApiResponse<TogglePushNotificationData>>(

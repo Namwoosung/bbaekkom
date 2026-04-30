@@ -35,6 +35,7 @@ export type CreateProfileResult = {
   createdAt: string;
 };
 
+<<<<<<< HEAD
 export type UpdateProfilePayload = Partial<CreateProfilePayload>;
 
 export type UpdateProfileResult = {
@@ -47,3 +48,30 @@ export type UpdateProfileResult = {
 };
 
 export type DeleteProfileResult = null;
+=======
+export type NotificationSettingsData = {
+  isPushEnabled: boolean;
+};
+
+export type ProfileInfo = {
+  profileId: number;
+  name: string;
+  birthDate: string;
+  gender: ProfileGender;
+  developmentLevel: number | null;
+  lastSelectedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type UserInfoData = {
+  email: string;
+  provider: string;
+  isPushEnabled: boolean;
+  hasPin: boolean;
+};
+
+export type TogglePushNotificationData = {
+  isPushEnabled: boolean;
+};
+>>>>>>> develop

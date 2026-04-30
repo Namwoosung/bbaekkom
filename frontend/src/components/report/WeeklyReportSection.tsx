@@ -1,8 +1,10 @@
-import { Text, View } from 'react-native';
-import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import type {
   EmotionScore,
   ParentingGuide,
+  ParentingGuideStep,
   WeeklyReportDetail,
 } from '../../types/report';
 import WordCloud from './WordCloud';
@@ -19,7 +21,14 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
   const parentingSummary = getSummaryText(
     report.parentingRecommendation.parentingRecommendationSummary,
   );
-  const parentingGuides = getParentingGuides(report);
+  const parentingGuides = Array.isArray(
+    report.parentingRecommendation.parentingGuides,
+  )
+    ? report.parentingRecommendation.parentingGuides
+    : [];
+  const emotionScores = Array.isArray(report.emotionState.emotionScores)
+    ? report.emotionState.emotionScores
+    : [];
 
   return (
     <View className="gap-5">
@@ -67,7 +76,9 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
           자주 사용하는 단어
         </Text>
         <View className="mt-4 min-h-48">
-          <WordCloud words={report.keywords.topWords} />
+          <WordCloud
+            words={Array.isArray(report.keywords.topWords) ? report.keywords.topWords : []}
+          />
         </View>
         <Text className="mt-2 text-center font-bold text-sm text-black/50">
           이번 주 총 {report.keywords.totalWordSpoken}개의 단어를 사용했어요
@@ -80,11 +91,11 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
           모든 발화를 분석한 감정 점수예요
         </Text>
         <View className="mt-4 flex-row items-center">
-          <EmotionDonut scores={report.emotionState.emotionScores} />
+          <EmotionDonut scores={emotionScores} />
           <View className="ml-5 flex-1 gap-3">
-            {report.emotionState.emotionScores.map((emotion, index) => (
+            {emotionScores.map((emotion, index) => (
               <View key={emotion.emotionName}>
-                <View className="mb-1 flex-row items-center justify-between">
+                <View className="mb-1 flex-row items-center">
                   <View className="flex-row items-center">
                     <View
                       className={`mr-2 h-3 w-3 rounded-full ${
@@ -97,14 +108,18 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
                       {emotion.emotionName}
                     </Text>
                   </View>
-                  <Text className="font-bold text-sm text-black/50">
+                </View>
+                <View className="flex-row items-center">
+                  <View className="flex-1">
+                    <EmotionBar
+                      color={EMOTION_COLORS[index % EMOTION_COLORS.length]}
+                      score={emotion.score}
+                    />
+                  </View>
+                  <Text className="ml-3 min-w-10 -translate-x-2 text-right font-bold text-sm text-black/50">
                     {formatEmotionPercent(emotion.score)}
                   </Text>
                 </View>
-                <EmotionBar
-                  color={EMOTION_COLORS[index % EMOTION_COLORS.length]}
-                  score={emotion.score}
-                />
               </View>
             ))}
           </View>
@@ -118,32 +133,47 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
 
       <View className="rounded-3xl bg-white px-5 py-5 shadow-sm">
         <Text className="font-extrabold text-lg text-black">
-          아이 발달 정도
+          아이 발달 분석
+        </Text>
+        <Text className="mt-1 font-bold text-sm text-black/50">
+          전문적인 언어 발달 지표를 기준으로 측정했어요
         </Text>
         <DevelopmentBars report={report} />
-        <Text className="mt-4 font-regular text-base leading-6 text-black/70">
+        <View className="mt-6 rounded-2xl bg-background-base px-4 py-4">
+          <Text className="font-regular text-base leading-6 text-black/70">
           {getSummaryText(report.developmentStatus.developmentSummary)}
-        </Text>
+          </Text>
+        </View>
       </View>
 
       <View className="rounded-3xl bg-white px-5 py-5 shadow-sm">
-        <Text className="font-extrabold text-lg text-black">육아 가이드</Text>
-        <Text className="mt-3 font-bold text-base leading-6 text-black">
-          {parentingSummary}
-        </Text>
-        <View className="mt-4 gap-3">
-          {parentingGuides.map((guide, index) => (
-            <View
-              key={`${guide.category}-${guide.content}-${index}`}
-              className="rounded-2xl bg-background-base p-4"
-            >
-              <Text className="font-extrabold text-sm text-secondary">
-                {getGuideLabel(guide.category)}
-              </Text>
-              <Text className="mt-2 font-regular text-base leading-6 text-black/70">
-                {guide.content}
+        <View className="mb-4">
+          <Text className="font-extrabold text-lg text-black">육아 가이드</Text>
+          <Text className="mt-1 font-bold text-sm text-black/50">
+            우리 아이를 위한 맞춤 가이드예요
+          </Text>
+        </View>
+
+        {parentingSummary ? (
+          <View className="mb-6 rounded-2xl bg-background-base px-4 py-4">
+            <View className="mb-2 flex-row items-center gap-1.5">
+              <View className="h-1.5 w-1.5 rounded-full bg-primary" />
+              <Text className="font-extrabold text-xs text-black/40">
+                가이드 요약
               </Text>
             </View>
+            <Text className="font-regular text-base leading-6 text-black/70">
+              {parentingSummary}
+            </Text>
+          </View>
+        ) : null}
+
+        <View className="gap-4">
+          {parentingGuides.map((guide, index) => (
+            <ParentingGuideCard
+              key={`${guide.category}-${index}`}
+              guide={guide}
+            />
           ))}
         </View>
       </View>
@@ -151,7 +181,95 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
   );
 }
 
+function ParentingGuideCard({ guide }: { guide: ParentingGuide }) {
+  const content = normalizeGuideContent(guide.content);
+  const [expandedStep, setExpandedStep] = useState<number | null>(null);
+
+  const isEducation = guide.category === 'EDUCATION';
+  const badgeBg = isEducation ? 'bg-button-pink' : 'bg-button-blue';
+
+  const toggleStep = (stepNumber: number) => {
+    setExpandedStep((prev) => (prev === stepNumber ? null : stepNumber));
+  };
+
+  return (
+    <View className="rounded-3xl bg-background-base p-5">
+      <View className="mb-5 flex-row items-center gap-2">
+        <View className={`h-5 w-1.5 rounded-full ${badgeBg}`} />
+        <Text className="font-extrabold text-[17px] text-black">
+          {getGuideLabel(guide.category)} 솔루션
+        </Text>
+      </View>
+
+      {content.observation ? (
+        <View className="mb-5 rounded-2xl bg-white px-4 py-3.5 shadow-sm">
+          <View className="mb-2 flex-row items-center">
+            <View className="mr-1.5 h-1.5 w-1.5 rounded-full bg-primary" />
+            <Text className="font-extrabold text-xs text-black/40">
+              관찰된 모습
+            </Text>
+          </View>
+          <Text className="font-bold text-sm leading-6 text-black/80">
+            {content.observation}
+          </Text>
+        </View>
+      ) : null}
+
+      {content.guides.length > 0 ? (
+        <View className="gap-3 px-1">
+          {content.guides.map((step) => {
+            const isExpanded = expandedStep === step.step;
+            return (
+              <View
+                key={`${guide.category}-${step.step}-${step.title}`}
+                className="overflow-hidden rounded-2xl bg-white shadow-sm"
+              >
+                <Pressable
+                  onPress={() => toggleStep(step.step)}
+                  className="flex-row items-center px-4 py-4"
+                >
+                  <View className="mr-3 h-6 w-6 items-center justify-center rounded-full bg-primary">
+                    <Text className="font-extrabold text-xs text-black">
+                      {step.step}
+                    </Text>
+                  </View>
+                  <View className="flex-1 flex-row flex-wrap items-center gap-x-2 gap-y-1">
+                    <Text className="font-extrabold text-[15px] text-black">
+                      {step.title}
+                    </Text>
+                    {step.timing ? (
+                      <View className="rounded-md bg-black/5 px-1.5 py-0.5">
+                        <Text className="font-extrabold text-[10px] text-black/50">
+                          {step.timing}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <View className="ml-2">
+                    <Text className="font-bold text-[10px] text-black/30">
+                      {isExpanded ? '▲' : '▼'}
+                    </Text>
+                  </View>
+                </Pressable>
+
+                {isExpanded ? (
+                  <View className="border-t border-black/5 bg-background-base/20 px-4 pb-4 pt-3">
+                    <Text className="font-regular text-sm leading-6 text-black/70">
+                      {step.description}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function EmotionDonut({ scores }: { scores: EmotionScore[] }) {
+  const validScores = scores.filter((score) => Number.isFinite(score.score));
   const radius = 40;
   const strokeWidth = 18;
   const circumference = 2 * Math.PI * radius;
@@ -168,7 +286,7 @@ function EmotionDonut({ scores }: { scores: EmotionScore[] }) {
         fill="none"
       />
       <G rotation="-90" origin="56, 56">
-        {scores.map((score, index) => {
+        {validScores.map((score, index) => {
           const dashLength = circumference * score.score;
           const dashOffset = -offset;
           offset += dashLength;
@@ -207,105 +325,86 @@ function EmotionDonut({ scores }: { scores: EmotionScore[] }) {
 }
 
 function EmotionBar({ color, score }: { color: string; score: number }) {
-  const width = Math.max(8, Math.round(score * 140));
+  const normalizedScore = Number.isFinite(score) ? score : 0;
+  const width = Math.max(8, Math.round(normalizedScore * 140));
 
   return (
     <Svg width="100%" height={8} viewBox="0 0 140 8">
       <Rect width="140" height="8" rx="4" fill="#EAEAEB" />
-      <Rect width={width} height="8" rx="4" fill={color} />
+      <Rect width={width} height={8} rx="4" fill={color} />
     </Svg>
   );
 }
 
 function DevelopmentBars({ report }: { report: WeeklyReportDetail }) {
-  const bars = [
+  const { mluScore, sentenceCompletenessPct, contextUnderstandingScore } =
+    report.developmentStatus;
+
+  const formatMlu = (val: number) => (val >= 10 ? '10+' : val.toFixed(1));
+  const formatPct = (val: number) => val.toFixed(1) + '%';
+  const formatScore = (val: number) => val.toFixed(1) + ' / 5.0';
+
+  const metrics = [
     {
-      label: '표현',
-      value: report.developmentStatus.mluScore,
-      max: 6,
-      color: '#FFD21E',
+      id: 'mlu',
+      title: '표현력 지수 (MLU)',
+      desc: '한 번 말할 때 평균적으로 사용하는 단어의 개수',
+      valueStr: formatMlu(mluScore) + ' 단어',
+      percent: Math.min(100, (mluScore / 10) * 100),
+      barColor: 'bg-button-yellow',
     },
     {
-      label: '문장',
-      value: report.developmentStatus.sentenceCompletenessPct,
-      max: 100,
-      color: '#66D4FF',
+      id: 'completeness',
+      title: '문장 완성도',
+      desc: '대화 중 문법적으로 완전한 형태의 문장을 구사한 비율',
+      valueStr: formatPct(sentenceCompletenessPct),
+      percent: Math.min(100, sentenceCompletenessPct),
+      barColor: 'bg-button-blue',
     },
     {
-      label: '이해',
-      value: report.developmentStatus.contextUnderstandingScore,
-      max: 5,
-      color: '#A9E241',
-    },
-    {
-      label: '단계',
-      value: report.developmentLevelSnapshot,
-      max: 5,
-      color: '#FF859F',
+      id: 'context',
+      title: '맥락 이해도',
+      desc: '대화의 맥락을 정확하게 파악하고 반응한 점수',
+      valueStr: formatScore(contextUnderstandingScore),
+      percent: Math.min(100, (contextUnderstandingScore / 5) * 100),
+      barColor: 'bg-button-green',
     },
   ];
 
   return (
-    <View className="mt-4">
-      <Svg width="100%" height={170} viewBox="0 0 320 170">
-        {[0, 1, 2].map((index) => (
-          <Path
-            key={index}
-            d={`M20 ${32 + index * 45}H300`}
-            stroke="#EAEAEB"
-            strokeDasharray="4 6"
-            strokeWidth="1"
-          />
-        ))}
-        {bars.map((bar, index) => {
-          const barHeight = Math.max(14, (bar.value / bar.max) * 108);
-          const x = 42 + index * 72;
-          const y = 128 - barHeight;
-
-          return (
-            <G key={bar.label}>
-              <Rect
-                x={x}
-                y={y}
-                width="34"
-                height={barHeight}
-                rx="17"
-                fill={bar.color}
-              />
-              <SvgText
-                x={x + 17}
-                y="153"
-                fill="#111111"
-                fontSize="13"
-                fontWeight="700"
-                textAnchor="middle"
-              >
-                {bar.label}
-              </SvgText>
-              <SvgText
-                x={x + 17}
-                y={Math.max(18, y - 8)}
-                fill="#555555"
-                fontSize="11"
-                fontWeight="700"
-                textAnchor="middle"
-              >
-                {formatBarValue(bar.value)}
-              </SvgText>
-            </G>
-          );
-        })}
-      </Svg>
+    <View className="mt-6 gap-6">
+      {metrics.map((m) => (
+        <View key={m.id}>
+          <View className="mb-2.5 flex-row items-end justify-between">
+            <View className="flex-1 pr-4">
+              <View className="mb-1 flex-row items-center gap-1.5">
+                <View className={`h-2 w-2 rounded-full ${m.barColor}`} />
+                <Text className="font-extrabold text-[15px] text-black">
+                  {m.title}
+                </Text>
+              </View>
+              <Text className="font-regular text-sm leading-5 text-black/50">
+                {m.desc}
+              </Text>
+            </View>
+            <Text className="font-extrabold text-lg text-black">
+              {m.valueStr}
+            </Text>
+          </View>
+          <View className="h-3.5 w-full overflow-hidden rounded-full bg-background-gray">
+            <View
+              className={`h-full rounded-full ${m.barColor}`}
+              style={{ width: `${m.percent}%` }}
+            />
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
 
 function formatPeriod(start: string, end: string) {
   return `${start.replace(/-/g, '.')} - ${end.replace(/-/g, '.')}`;
-}
-
-function formatBarValue(value: number) {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
 function formatEmotionPercent(score: number) {
@@ -325,8 +424,9 @@ function getGuideLabel(category: string) {
 }
 
 function formatDuration(seconds: number) {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
+  const totalSeconds = Number.isFinite(Number(seconds)) ? Number(seconds) : 0;
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
   if (hours > 0) return `${hours}시간 ${minutes}분`;
   return `${Math.max(1, minutes)}분`;
 }
@@ -337,72 +437,9 @@ function getSummaryText(value: unknown) {
   }
 
   if (isSummaryObject(value)) {
-    return value.observation ?? value.guides?.map(getGuideContent).join('\n') ?? '';
-  }
-
-  return '';
-}
-
-function getParentingGuides(report: WeeklyReportDetail): ParentingGuide[] {
-  const rawGuides = report.parentingRecommendation.parentingGuides;
-
-  if (Array.isArray(rawGuides) && rawGuides.length > 0) {
-    return rawGuides.map(normalizeGuide);
-  }
-
-  const rawSummary = report.parentingRecommendation.parentingRecommendationSummary;
-
-  if (isSummaryObject(rawSummary) && Array.isArray(rawSummary.guides)) {
-    return rawSummary.guides.map((guide, index) =>
-      normalizeGuide({
-        category: index === 0 ? 'COMMUNICATION' : 'EDUCATION',
-        content: getGuideContent(guide),
-      }),
+    return (
+      value.observation ?? value.guides?.map(getGuideDescription).join('\n') ?? ''
     );
-  }
-
-  return [];
-}
-
-function normalizeGuide(guide: unknown): ParentingGuide {
-  if (typeof guide === 'string') {
-    return {
-      category: 'GUIDE',
-      content: guide,
-    };
-  }
-
-  if (guide && typeof guide === 'object') {
-    const guideRecord = guide as Record<string, unknown>;
-
-    return {
-      category:
-        typeof guideRecord.category === 'string' ? guideRecord.category : 'GUIDE',
-      content: getGuideContent(guide),
-    };
-  }
-
-  return {
-    category: 'GUIDE',
-    content: '',
-  };
-}
-
-function getGuideContent(guide: unknown) {
-  if (typeof guide === 'string') {
-    return guide;
-  }
-
-  if (guide && typeof guide === 'object') {
-    const guideRecord = guide as Record<string, unknown>;
-
-    if (typeof guideRecord.content === 'string') {
-      return guideRecord.content;
-    }
-
-    if (typeof guideRecord.guide === 'string') {
-      return guideRecord.guide;
-    }
   }
 
   return '';
@@ -412,6 +449,59 @@ function isSummaryObject(
   value: unknown,
 ): value is { observation?: string; guides?: unknown[] } {
   return Boolean(value && typeof value === 'object');
+}
+
+function normalizeGuideContent(content: ParentingGuide['content'] | null | undefined) {
+  if (typeof content === 'string') {
+    return {
+      observation: content,
+      guides: [],
+    };
+  }
+
+  if (!content || typeof content !== 'object') {
+    return {
+      observation: '',
+      guides: [],
+    };
+  }
+
+  return {
+    observation: typeof content.observation === 'string' ? content.observation : '',
+    guides: Array.isArray(content.guides)
+      ? content.guides.map(normalizeGuideStep)
+      : [],
+  };
+}
+
+function normalizeGuideStep(step: ParentingGuideStep | Record<string, unknown>): ParentingGuideStep {
+  return {
+    step: Number.isFinite(Number(step.step)) ? Number(step.step) : 0,
+    title: typeof step.title === 'string' ? step.title : '',
+    timing: typeof step.timing === 'string' ? step.timing : '',
+    description:
+      typeof step.description === 'string' ? step.description : '',
+  };
+}
+
+function getGuideDescription(guide: unknown) {
+  if (typeof guide === 'string') {
+    return guide;
+  }
+
+  if (guide && typeof guide === 'object') {
+    const guideRecord = guide as Record<string, unknown>;
+
+    if (typeof guideRecord.description === 'string') {
+      return guideRecord.description;
+    }
+
+    if (typeof guideRecord.content === 'string') {
+      return guideRecord.content;
+    }
+  }
+
+  return '';
 }
 
 export default WeeklyReportSection;

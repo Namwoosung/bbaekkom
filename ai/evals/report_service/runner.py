@@ -188,21 +188,6 @@ def write_summary_csv(all_results: List[Dict[str, Any]], run_dir: Path) -> None:
 def write_summary_md(all_results: List[Dict[str, Any]], run_dir: Path) -> None:
     total = len(all_results)
     success_rows = [r for r in all_results if r.get("success")]
-    deepeval_rows = [
-        r for r in success_rows
-        if r.get("features", {}).get("guide_generator", {}).get("deepeval")
-    ]
-    if not deepeval_rows:
-        return
-
-    # guide_generator deterministic 집계
-    det_rows = [
-        r for r in success_rows
-        if r.get("features", {}).get("guide_generator", {}).get("deterministic")
-    ]
-    det_pass_count = sum(
-        1 for r in det_rows if r["features"]["guide_generator"]["deterministic"]["passed"]
-    )
 
     # operational 집계
     op_rows = [
@@ -210,14 +195,6 @@ def write_summary_md(all_results: List[Dict[str, Any]], run_dir: Path) -> None:
         if r.get("common", {}).get("operational")
     ]
     avg_latency = int(sum(o["measured_latency_ms"] for o in op_rows) / len(op_rows)) if op_rows else None
-
-    # deepeval 집계
-    metric_names = list(deepeval_rows[0]["features"]["guide_generator"]["deepeval"]["metrics"].keys())
-    metric_averages = {
-        m: sum(r["features"]["guide_generator"]["deepeval"]["metrics"][m]["score"] for r in deepeval_rows) / len(deepeval_rows)
-        for m in metric_names
-    }
-    final_average = sum(r["features"]["guide_generator"]["deepeval"]["final_score"] for r in deepeval_rows) / len(deepeval_rows)
 
     lines = [
         "# Report Service Eval Summary",
@@ -232,36 +209,96 @@ def write_summary_md(all_results: List[Dict[str, Any]], run_dir: Path) -> None:
     if avg_latency is not None:
         lines.append(f"- avg_measured_latency_ms: {avg_latency}")
 
-    lines.extend([
-        "",
-        "## guide_generator",
-        "",
-        "### Deterministic",
-        "",
-        f"- passed: {det_pass_count} / {len(det_rows)}",
-        "",
-        "### LLM Judge (GEval)",
-        "",
-        f"- evaluated_cases: {len(deepeval_rows)}",
-        f"- final_score_average: {final_average:.4f}",
-        "",
-        "#### Metric Averages",
-        "",
-    ])
-    for m, avg in metric_averages.items():
-        lines.append(f"- {m}: {avg:.4f}")
+    # guide_generator 섹션
+    deepeval_rows = [
+        r for r in success_rows
+        if r.get("features", {}).get("guide_generator", {}).get("deepeval")
+    ]
+    if deepeval_rows:
+        det_rows = [
+            r for r in success_rows
+            if r.get("features", {}).get("guide_generator", {}).get("deterministic")
+        ]
+        det_pass_count = sum(
+            1 for r in det_rows if r["features"]["guide_generator"]["deterministic"]["passed"]
+        )
+        metric_names = list(deepeval_rows[0]["features"]["guide_generator"]["deepeval"]["metrics"].keys())
+        metric_averages = {
+            m: sum(r["features"]["guide_generator"]["deepeval"]["metrics"][m]["score"] for r in deepeval_rows) / len(deepeval_rows)
+            for m in metric_names
+        }
+        final_average = sum(r["features"]["guide_generator"]["deepeval"]["final_score"] for r in deepeval_rows) / len(deepeval_rows)
 
-    lines.extend([
-        "",
-        "#### Case Scores",
-        "",
-        "| case_id | det | final_score |",
-        "| --- | :---: | ---: |",
-    ])
-    for row in deepeval_rows:
-        det = row.get("features", {}).get("guide_generator", {}).get("deterministic", {})
-        det_mark = "OK" if det.get("passed") else "FAIL"
-        lines.append(f"| {row['case_id']} | {det_mark} | {row['features']['guide_generator']['deepeval']['final_score']:.4f} |")
+        lines.extend([
+            "",
+            "## guide_generator",
+            "",
+            "### Deterministic",
+            "",
+            f"- passed: {det_pass_count} / {len(det_rows)}",
+            "",
+            "### LLM Judge (GEval)",
+            "",
+            f"- evaluated_cases: {len(deepeval_rows)}",
+            f"- final_score_average: {final_average:.4f}",
+            "",
+            "#### Metric Averages",
+            "",
+        ])
+        for m, avg in metric_averages.items():
+            lines.append(f"- {m}: {avg:.4f}")
+
+        lines.extend([
+            "",
+            "#### Case Scores",
+            "",
+            "| case_id | det | final_score |",
+            "| --- | :---: | ---: |",
+        ])
+        for row in deepeval_rows:
+            det = row.get("features", {}).get("guide_generator", {}).get("deterministic", {})
+            det_mark = "OK" if det.get("passed") else "FAIL"
+            lines.append(f"| {row['case_id']} | {det_mark} | {row['features']['guide_generator']['deepeval']['final_score']:.4f} |")
+
+    # development_analyzer 섹션
+    dev_rows = [
+        r for r in success_rows
+        if r.get("features", {}).get("development_analyzer", {}).get("deterministic")
+    ]
+    if dev_rows:
+        mlu_rows = [
+            r["features"]["development_analyzer"]["deterministic"]["mlu_m_range"]
+            for r in dev_rows
+        ]
+        evaluated = [m for m in mlu_rows if not m.get("skipped")]
+        passed_count = sum(1 for m in evaluated if m.get("passed"))
+        scores = [m["mlu_score"] for m in evaluated if m.get("mlu_score") is not None]
+        avg_mlu = sum(scores) / len(scores) if scores else None
+
+        lines.extend([
+            "",
+            "## development_analyzer",
+            "",
+            "### Deterministic",
+            "",
+            f"- mlu_m_range: {passed_count} / {len(evaluated)} passed",
+        ])
+        if avg_mlu is not None:
+            lines.append(f"- avg_mlu_score: {avg_mlu:.2f}")
+
+        lines.extend([
+            "",
+            "#### Case MLU Scores",
+            "",
+            "| case_id | mlu_score | passed |",
+            "| --- | ---: | :---: |",
+        ])
+        for row, mlu in zip(dev_rows, mlu_rows):
+            if mlu.get("skipped"):
+                lines.append(f"| {row['case_id']} | - | SKIP |")
+            else:
+                mark = "OK" if mlu.get("passed") else "FAIL"
+                lines.append(f"| {row['case_id']} | {mlu.get('mlu_score', '-')} | {mark} |")
 
     (run_dir / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 

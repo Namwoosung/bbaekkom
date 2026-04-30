@@ -11,7 +11,7 @@ def check_mlu_m_range(response: Dict[str, Any]) -> Dict[str, Any]:
     if mlu_m is None:
         return {"passed": True, "skipped": True, "reason": "development_analysis not in response yet"}
     passed = _MLU_M_MIN <= mlu_m <= _MLU_M_MAX
-    return {"passed": passed, "mlu_m": mlu_m, "skipped": False}
+    return {"passed": passed, "mlu_score": mlu_m, "skipped": False}
 
 
 def run_development_analyzer_checks(response: Dict[str, Any]) -> Dict[str, Any]:

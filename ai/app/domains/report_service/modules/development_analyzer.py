@@ -39,7 +39,7 @@ def calculate_mlu_m(utterances: list[str]) -> float:
         len(_kiwi.tokenize(utterance)) for utterance in valid_utterances
     )
 
-    return min(total_morphemes / len(valid_utterances), _MLU_CAP)
+    return round(min(total_morphemes / len(valid_utterances), _MLU_CAP), 1)
 
 # TODO: 문장 완성도 계산 구현
 # TODO: 문맥 이해도 계산 구현

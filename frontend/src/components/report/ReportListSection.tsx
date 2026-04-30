@@ -42,7 +42,7 @@ function ReportListSection({
             <ChatReportCard
               key={item.chatSessionId}
               item={item}
-              onPress={() => onChatReportPress(String(item.chatSessionId))}
+              onPress={() => onChatReportPress(item.chatSessionId)}
             />
           ))}
         </View>

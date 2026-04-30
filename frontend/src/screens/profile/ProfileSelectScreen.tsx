@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image, Pressable, ScrollView, Text, View, Modal } from 'react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { deleteProfile } from '../../api/profile/deleteProfile';
 import { getProfiles } from '../../api/profile/getProfiles';
 import { selectProfile } from '../../api/profile/selectProfile';
@@ -28,10 +28,32 @@ export default function ProfileSelectScreen({
     queryFn: getProfiles,
   });
 
+  const latestSelectedProfileId = useMemo(() => {
+    const latestProfile = profiles
+      .filter((profile) => profile.lastSelectedAt)
+      .sort((a, b) =>
+        String(b.lastSelectedAt).localeCompare(String(a.lastSelectedAt)),
+      )[0];
+
+    return latestProfile?.profileId ?? null;
+  }, [profiles]);
+
   const { mutate: selectProfileMutation, isPending: isSelecting } = useMutation(
     {
       mutationFn: selectProfile,
-      onSuccess: () => {
+      onSuccess: (selectedProfile) => {
+        queryClient.setQueryData<ProfileSummary[]>(
+          ['profiles'],
+          (currentProfiles) =>
+            currentProfiles?.map((profile) =>
+              profile.profileId === selectedProfile.profileId
+                ? {
+                    ...profile,
+                    lastSelectedAt: selectedProfile.lastSelectedAt,
+                  }
+                : profile,
+            ),
+        );
         queryClient.invalidateQueries({ queryKey: ['profiles'] });
         navigate('Home');
       },
@@ -89,6 +111,9 @@ export default function ProfileSelectScreen({
                 profile={profile}
                 colorTone={getCardTone(index)}
                 disabled={isSelecting}
+                isRecentlySelected={
+                  profile.profileId === latestSelectedProfileId
+                }
                 onPress={() => selectProfileMutation(profile.profileId)}
                 onDelete={() => setProfileToDelete(profile)}
               />
@@ -156,15 +181,17 @@ function ProfileCard({
   onDelete,
   disabled,
   colorTone,
+  isRecentlySelected,
 }: {
   profile: ProfileSummary;
   onPress: () => void;
   onDelete: () => void;
   disabled: boolean;
   colorTone: 'blue' | 'yellow' | 'pink' | 'green';
+  isRecentlySelected: boolean;
 }) {
   const ageInMonths = getAgeInMonths(profile.birthDate);
-  const selectedLabel = profile.lastSelectedAt ? '최근 선택됨' : '';
+  const selectedLabel = isRecentlySelected ? '최근 선택됨' : '';
 
   return (
     <Pressable

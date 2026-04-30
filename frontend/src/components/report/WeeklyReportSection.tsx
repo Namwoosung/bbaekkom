@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import type {
   EmotionScore,
   ParentingGuide,
@@ -401,10 +401,6 @@ function DevelopmentBars({ report }: { report: WeeklyReportDetail }) {
 
 function formatPeriod(start: string, end: string) {
   return `${start.replace(/-/g, '.')} - ${end.replace(/-/g, '.')}`;
-}
-
-function formatBarValue(value: number) {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
 function formatEmotionPercent(score: number) {

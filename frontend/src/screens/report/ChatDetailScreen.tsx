@@ -1,73 +1,29 @@
 import { useMemo } from 'react';
 import { FlatList, Text, View } from 'react-native';
-import { useInfiniteQuery } from '@tanstack/react-query';
 import DetailHeader from '../../components/common/DetailHeader';
-import { getChatMessages } from '../../api/chat/getChatMessages';
+import ReportStateCard from '../../components/report/ReportStateCard';
+import { useChatMessages } from '../../hooks/report/useChatMessages';
 import { DEFAULT_PROFILE_ID } from '../../mocks/profile';
-import type { ChatMessage } from '../../api/chat/getChatMessages';
+import { getReportErrorMessage } from '../../utils/report/getReportErrorMessage';
+import type { ChatMessage } from '../../types/report';
 
 type ChatDetailScreenProps = {
   chatSessionId: string | null;
   onBack: () => void;
 };
 
-const MOCK_MESSAGES: ChatMessage[] = [
-  {
-    messageId: 1,
-    senderType: 'SYSTEM',
-    content: '안녕! 오늘은 뭐 하고 놀까?',
-    isInterrupted: false,
-    createdAt: '2026-04-27T14:20:00',
-  },
-  {
-    messageId: 2,
-    senderType: 'USER',
-    content: '나 오늘 유치원에서 그림 그렸어.',
-    isInterrupted: false,
-    createdAt: '2026-04-27T14:20:30',
-  },
-  {
-    messageId: 3,
-    senderType: 'SYSTEM',
-    content:
-      '우와, 정말? 어떤 그림 그렸는지 궁금하다! 멋진 자동차를 그렸을까, 아니면 예쁜 꽃을 그렸을까?',
-    isInterrupted: false,
-    createdAt: '2026-04-27T14:21:00',
-  },
-  {
-    messageId: 4,
-    senderType: 'USER',
-    content: '크고 빨간 소방차 그렸어. 부릉부릉!',
-    isInterrupted: false,
-    createdAt: '2026-04-27T14:21:40',
-  },
-  {
-    messageId: 5,
-    senderType: 'SYSTEM',
-    content:
-      '빨간 소방차! 불이 나면 씩씩하게 출동해서 불을 꺼주는 소방차구나. 정말 멋지고 든든해. 나도 그 그림 꼭 보고 싶어.',
-    isInterrupted: false,
-    createdAt: '2026-04-27T14:22:10',
-  },
-];
-
 function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
-  useInfiniteQuery({
-    queryKey: ['chatMessages', DEFAULT_PROFILE_ID, chatSessionId],
-    queryFn: ({ pageParam }) =>
-      getChatMessages({
-        profileId: DEFAULT_PROFILE_ID,
-        chatSessionId: chatSessionId as string,
-        cursor: pageParam ?? undefined,
-      }),
-    initialPageParam: null as number | null,
-    getNextPageParam: (lastPage) => lastPage.nextCursor,
-    enabled: Boolean(chatSessionId),
+  const messagesQuery = useChatMessages({
+    profileId: DEFAULT_PROFILE_ID,
+    chatSessionId,
   });
 
   const messages = useMemo(() => {
-    return MOCK_MESSAGES.slice().reverse();
-  }, []);
+    const apiMessages =
+      messagesQuery.data?.pages.flatMap((page) => page.messages ?? []) ?? [];
+
+    return apiMessages.slice().reverse();
+  }, [messagesQuery.data]);
 
   const renderItem = ({ item }: { item: ChatMessage }) => {
     const isUser = item.senderType === 'USER';
@@ -91,15 +47,56 @@ function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
     <View className="flex-1 bg-background-base">
       <DetailHeader title="대화 내역" onBack={onBack} />
 
-      <FlatList
-        inverted
-        data={messages}
-        keyExtractor={(item) => String(item.messageId)}
-        renderItem={renderItem}
-        className="flex-1 px-6"
-        contentContainerClassName="py-6"
-        showsVerticalScrollIndicator={false}
-      />
+      {!chatSessionId ? (
+        <View className="px-6 pt-6">
+          <ReportStateCard
+            title="대화 내역을 찾을 수 없어요"
+            description="선택한 대화 정보가 올바르지 않아요."
+            tone="error"
+          />
+        </View>
+      ) : messagesQuery.isLoading ? (
+        <View className="px-6 pt-6">
+          <ReportStateCard
+            title="대화 내역을 불러오고 있어요"
+            description="아이와 캐릭터의 대화 내용을 준비하는 중이에요."
+          />
+        </View>
+      ) : messagesQuery.isError ? (
+        <View className="px-6 pt-6">
+          <ReportStateCard
+            title="대화 내역을 불러오지 못했어요"
+            description={getReportErrorMessage(messagesQuery.error)}
+            tone="error"
+          />
+        </View>
+      ) : messages.length === 0 ? (
+        <View className="px-6 pt-6">
+          <ReportStateCard
+            title="대화 내역이 없어요"
+            description="아직 표시할 수 있는 메시지가 없어요."
+          />
+        </View>
+      ) : (
+        <FlatList
+          inverted
+          data={messages}
+          keyExtractor={(item) => String(item.messageId)}
+          renderItem={renderItem}
+          className="flex-1 px-6"
+          contentContainerClassName="py-6"
+          showsVerticalScrollIndicator={false}
+          onEndReached={() => {
+            if (
+              messagesQuery.hasNextPage &&
+              !messagesQuery.isFetchingNextPage
+            ) {
+              messagesQuery.fetchNextPage();
+            }
+          }}
+          onEndReachedThreshold={0.4}
+        />
+      )}
     </View>
   );
 }

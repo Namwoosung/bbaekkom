@@ -9,7 +9,7 @@ export async function getChatReport({
   chatSessionId: string;
 }): Promise<ChatReportDetail> {
   const response = await api.get<ApiResponse<ChatReportDetail>>(
-    `/profiles/${profileId}/chats/${chatSessionId}/report`,
+    `/profiles/${profileId}/chats/${chatSessionId}/reports`,
   );
 
   return response.data.data;

@@ -116,3 +116,18 @@ export type ChatReportDetail = {
     conversationSummary: string;
   };
 };
+
+export type ChatMessage = {
+  messageId: number;
+  senderType: 'USER' | 'SYSTEM';
+  content: string;
+  isInterrupted: boolean | null;
+  createdAt: string;
+};
+
+export type ChatMessagesResponse = {
+  chatSessionId: string;
+  messages: ChatMessage[];
+  hasNext: boolean;
+  nextCursor: number | null;
+};

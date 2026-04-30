@@ -29,3 +29,29 @@ export type CreateProfileResult = {
   developmentLevel: number | null;
   createdAt: string;
 };
+
+export type NotificationSettingsData = {
+  isPushEnabled: boolean;
+};
+
+export type ProfileInfo = {
+  profileId: number;
+  name: string;
+  birthDate: string;
+  gender: ProfileGender;
+  developmentLevel: number | null;
+  lastSelectedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type UserInfoData = {
+  email: string;
+  provider: string;
+  isPushEnabled: boolean;
+  hasPin: boolean;
+};
+
+export type TogglePushNotificationData = {
+  isPushEnabled: boolean;
+};

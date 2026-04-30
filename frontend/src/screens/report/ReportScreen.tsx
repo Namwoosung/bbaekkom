@@ -1,16 +1,12 @@
 import { useEffect } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
-import { getDailyReports } from '../../api/report/getDailyReports';
-import { getReportCalendar } from '../../api/report/getReportCalendar';
 import ReportCalendar from '../../components/report/ReportCalendar';
 import ReportListSection from '../../components/report/ReportListSection';
-import {
-  MOCK_DAILY_REPORTS,
-  MOCK_REPORT_CALENDAR,
-  MOCK_WEEKLY_REPORT,
-} from '../../mocks/report';
+import ReportStateCard from '../../components/report/ReportStateCard';
+import { useDailyReports } from '../../hooks/report/useDailyReports';
+import { useReportCalendar } from '../../hooks/report/useReportCalendar';
 import { DEFAULT_PROFILE_ID } from '../../mocks/profile';
+import { getReportErrorMessage } from '../../utils/report/getReportErrorMessage';
 import type {
   DailyReports,
   ReportCalendar as ReportCalendarType,
@@ -38,24 +34,19 @@ function ReportScreen({
   onChatReportPress,
   onWeeklyReportPress,
 }: ReportScreenProps) {
-  const calendarQuery = useQuery({
-    queryKey: [
-      'reportCalendar',
-      DEFAULT_PROFILE_ID,
-      visibleMonth.year,
-      visibleMonth.month,
-    ],
-    queryFn: () =>
-      getReportCalendar({
-        profileId: DEFAULT_PROFILE_ID,
-        year: visibleMonth.year,
-        month: visibleMonth.month,
-      }),
+  const calendarQuery = useReportCalendar({
+    profileId: DEFAULT_PROFILE_ID,
+    year: visibleMonth.year,
+    month: visibleMonth.month,
   });
 
-  const calendar = calendarQuery.data ?? getMockCalendar(visibleMonth);
+  const calendar = normalizeCalendar(calendarQuery.data);
 
   useEffect(() => {
+    if (!calendar) {
+      return;
+    }
+
     const hasSelectedDate = calendar.days.some(
       (day) => day.date === selectedDate,
     );
@@ -63,19 +54,14 @@ function ReportScreen({
     if (!hasSelectedDate && calendar.days[0]) {
       onChangeSelectedDate(calendar.days[0].date);
     }
-  }, [calendar.days, onChangeSelectedDate, selectedDate]);
+  }, [calendar, onChangeSelectedDate, selectedDate]);
 
-  const dailyQuery = useQuery({
-    queryKey: ['dailyReports', DEFAULT_PROFILE_ID, selectedDate],
-    queryFn: () =>
-      getDailyReports({
-        profileId: DEFAULT_PROFILE_ID,
-        date: selectedDate,
-      }),
-    enabled: Boolean(selectedDate),
+  const dailyQuery = useDailyReports({
+    profileId: DEFAULT_PROFILE_ID,
+    date: selectedDate,
   });
 
-  const dailyReport = dailyQuery.data ?? getMockDailyReport(selectedDate);
+  const dailyReport = normalizeDailyReport(dailyQuery.data, selectedDate);
 
   const handleChangeMonth = (offset: number) => {
     const nextDate = new Date(
@@ -108,79 +94,97 @@ function ReportScreen({
             </Text>
           </View>
 
-          <ReportCalendar
-            days={calendar.days}
-            month={calendar.month}
-            selectedDate={selectedDate}
-            year={calendar.year}
-            onChangeMonth={handleChangeMonth}
-            onSelectDate={onChangeSelectedDate}
-          />
+          {calendarQuery.isLoading ? (
+            <ReportStateCard
+              title="리포트를 불러오고 있어요"
+              description="아이의 리포트 달력을 준비하는 중이에요."
+            />
+          ) : calendarQuery.isError ? (
+            <ReportStateCard
+              title="리포트를 불러오지 못했어요"
+              description={getReportErrorMessage(calendarQuery.error)}
+              tone="error"
+            />
+          ) : !calendar ? (
+            <ReportStateCard
+              title="달력 정보를 표시할 수 없어요"
+              description="월별 리포트 응답 형식이 올바르지 않아요."
+              tone="error"
+            />
+          ) : (
+            <>
+              <ReportCalendar
+                days={calendar.days}
+                month={calendar.month}
+                selectedDate={selectedDate}
+                year={calendar.year}
+                onChangeMonth={handleChangeMonth}
+                onSelectDate={onChangeSelectedDate}
+              />
 
-          <ReportListSection
-            report={dailyReport}
-            onChatReportPress={onChatReportPress}
-            onWeeklyReportPress={onWeeklyReportPress}
-          />
+              {dailyQuery.isLoading ? (
+                <ReportStateCard
+                  title="선택한 날짜를 확인하고 있어요"
+                  description="대화 리포트와 주간 리포트를 불러오는 중이에요."
+                />
+              ) : dailyQuery.isError ? (
+                <ReportStateCard
+                  title="날짜별 리포트를 불러오지 못했어요"
+                  description={getReportErrorMessage(dailyQuery.error)}
+                  tone="error"
+                />
+              ) : (
+                <ReportListSection
+                  report={dailyReport}
+                  onChatReportPress={onChatReportPress}
+                  onWeeklyReportPress={onWeeklyReportPress}
+                />
+              )}
+            </>
+          )}
         </View>
       </ScrollView>
     </View>
   );
 }
 
-function getMockCalendar(visibleMonth: { year: number; month: number }) {
-  if (
-    visibleMonth.year === MOCK_REPORT_CALENDAR.year &&
-    visibleMonth.month === MOCK_REPORT_CALENDAR.month
-  ) {
-    return MOCK_REPORT_CALENDAR;
+function normalizeCalendar(
+  calendar: ReportCalendarType | null | undefined,
+): ReportCalendarType | null {
+  if (!calendar || !Array.isArray(calendar.days)) {
+    return null;
   }
 
-  return createEmptyCalendar(visibleMonth.year, visibleMonth.month);
-}
-
-function createEmptyCalendar(year: number, month: number): ReportCalendarType {
-  const lastDay = new Date(year, month, 0).getDate();
-
   return {
-    year,
-    month,
-    days: Array.from({ length: lastDay }, (_, index) => {
-      const day = index + 1;
-
-      return {
-        date: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
-        dailyReportCount: 0,
-        dailyChatSessionIds: [],
-        weeklyReportId: null,
-      };
-    }),
+    year: calendar.year,
+    month: calendar.month,
+    days: calendar.days.map((day) => ({
+      date: day.date,
+      dailyReportCount: day.dailyReportCount ?? 0,
+      dailyChatSessionIds: Array.isArray(day.dailyChatSessionIds)
+        ? day.dailyChatSessionIds
+        : [],
+      weeklyReportId: day.weeklyReportId ?? null,
+    })),
   };
 }
 
-function getMockDailyReport(date: string): DailyReports {
-  if (date === MOCK_DAILY_REPORTS.date) {
-    return MOCK_DAILY_REPORTS;
+function normalizeDailyReport(
+  report: DailyReports | null | undefined,
+  date: string,
+): DailyReports {
+  if (!report) {
+    return {
+      date,
+      dailyReports: [],
+      weeklyReport: null,
+    };
   }
 
   return {
-    date,
-    dailyReports: [],
-    weeklyReport:
-      date >= MOCK_WEEKLY_REPORT.periodStartDate &&
-      date <= MOCK_WEEKLY_REPORT.periodEndDate
-        ? {
-            reportId: MOCK_WEEKLY_REPORT.reportId,
-            periodStartDate: MOCK_WEEKLY_REPORT.periodStartDate,
-            periodEndDate: MOCK_WEEKLY_REPORT.periodEndDate,
-            totalChatSessions: MOCK_WEEKLY_REPORT.totalChatSessions,
-            totalChatDurationSeconds:
-              MOCK_WEEKLY_REPORT.totalChatDurationSeconds,
-            createdAt: MOCK_WEEKLY_REPORT.createdAt,
-            reportYear: Number(MOCK_WEEKLY_REPORT.periodStartDate.slice(0, 4)),
-            reportWeek: 17,
-          }
-        : null,
+    date: report.date ?? date,
+    dailyReports: Array.isArray(report.dailyReports) ? report.dailyReports : [],
+    weeklyReport: report.weeklyReport ?? null,
   };
 }
 

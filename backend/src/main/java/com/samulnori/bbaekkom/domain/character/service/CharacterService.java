@@ -52,7 +52,7 @@ public class CharacterService {
     public PageResponse<CharacterSummaryResponse> getCharacterList(Long userId, Long profileId, Pageable pageable) {
         ownershipValidator.validateProfileOwner(profileId, userId);
 
-        Page<Character> characterPage = characterRepository.findAllByProfileId(profileId, pageable);
+        Page<Character> characterPage = characterRepository.findAllByProfileIdCustomSort(profileId, pageable);
         
         // 도메인 유틸리티 클래스를 통해 공통 PageResponse 생성
         return CharacterListResponse.from(characterPage);

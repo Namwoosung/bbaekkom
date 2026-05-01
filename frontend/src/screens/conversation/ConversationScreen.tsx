@@ -156,16 +156,17 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     setErrorMessage(null);
 
     try {
-      if (recorder.isMonitoring) {
-        await recorder.stopMonitoring();
-      }
-
-      await stopConversationTts();
       await endConversation({
         profileId,
         chatSessionId,
         accessToken,
       });
+
+      if (recorder.isMonitoring) {
+        recorder.stopMonitoring().catch(() => undefined);
+      }
+
+      stopConversationTts().catch(() => undefined);
       navigate('Home');
     } catch (error) {
       setErrorMessage(

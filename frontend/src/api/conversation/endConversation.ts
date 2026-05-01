@@ -11,7 +11,7 @@ export async function endConversation({
 }: EndConversationParams): Promise<EndConversationResponse> {
   const response = await api.patch<ApiResponse<EndConversationResponse>>(
     `/profiles/${profileId}/chats/${chatSessionId}`,
-    undefined,
+    {},
     { accessToken: accessToken ?? undefined },
   );
 

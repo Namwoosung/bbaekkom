@@ -1,39 +1,252 @@
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { sendConversationMessage } from '../../api/conversation/sendConversationMessage';
+import { subscribeConversation } from '../../api/conversation/subscribeConversation';
+import {
+  deleteTempWavFile,
+  writeTempWavFile,
+} from '../../ai/tempWavFile';
+import {
+  playConversationTts,
+  stopConversationTts,
+} from '../../ai/ttsAudioPlayback';
+import { useVADRecorder } from '../../hooks/useVADRecorder';
+import { useAuthStore } from '../../store/useAuthStore';
 import { useConversationStore } from '../../store/useConversationStore';
+import type { ChatConversationCompletedEvent } from '../../types/conversation';
 import type { ScreenName } from '../../types/navigation';
+import {
+  getConversationStatusText,
+  getVoiceButtonText,
+} from '../../utils/conversation/conversationDisplay';
 
 type ConversationScreenProps = {
   navigate: (screen: ScreenName) => void;
 };
 
 function ConversationScreen({ navigate }: ConversationScreenProps) {
+  const [isSendingVoice, setIsSendingVoice] = useState(false);
+  const [isAwaitingAiResponse, setIsAwaitingAiResponse] = useState(false);
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const profileId = useConversationStore((state) => state.profileId);
   const chatSessionId = useConversationStore((state) => state.chatSessionId);
+  const recorder = useVADRecorder();
+  const connectionStatus = useConversationStore(
+    (state) => state.connectionStatus,
+  );
+  const messages = useConversationStore((state) => state.messages);
+  const errorMessage = useConversationStore((state) => state.errorMessage);
+  const addConversationPair = useConversationStore(
+    (state) => state.addConversationPair,
+  );
+  const setConnectionStatus = useConversationStore(
+    (state) => state.setConnectionStatus,
+  );
+  const setErrorMessage = useConversationStore(
+    (state) => state.setErrorMessage,
+  );
+
+  useEffect(() => {
+    if (!profileId || !chatSessionId) {
+      return;
+    }
+
+    setConnectionStatus('connecting');
+    setErrorMessage(null);
+
+    const subscription = subscribeConversation({
+      profileId,
+      chatSessionId,
+      accessToken,
+      onInit: () => {
+        setConnectionStatus('connected');
+      },
+      onConversation: (event) => {
+        if (event.type === 'AI_MESSAGE_FAILED') {
+          setConnectionStatus('error');
+          setErrorMessage(event.message);
+          setIsAwaitingAiResponse(false);
+          return;
+        }
+
+        const completedEvent = event as ChatConversationCompletedEvent;
+        addConversationPair(completedEvent.user, completedEvent.system);
+        playConversationTts(completedEvent.system.tts).catch(() => {
+          setErrorMessage('음성 재생에 실패했습니다.');
+        });
+        setIsAwaitingAiResponse(false);
+      },
+      onEnd: () => {
+        setConnectionStatus('disconnected');
+      },
+      onError: (error) => {
+        setConnectionStatus('error');
+        setErrorMessage(error.message);
+      },
+    });
+
+    return () => {
+      subscription.close();
+      stopConversationTts().catch(() => undefined);
+    };
+  }, [
+    accessToken,
+    addConversationPair,
+    chatSessionId,
+    profileId,
+    setConnectionStatus,
+    setErrorMessage,
+  ]);
+
+  async function handleVoiceButtonPress() {
+    if (!profileId || !chatSessionId || isSendingVoice) {
+      return;
+    }
+
+    if (!recorder.isMonitoring) {
+      setErrorMessage(null);
+      await recorder.startMonitoring();
+      return;
+    }
+
+    let tempWavPath: string | null = null;
+
+    try {
+      await recorder.stopMonitoring();
+
+      const wavBytes = recorder.getRecordedWavBytes();
+      if (wavBytes.byteLength <= 44) {
+        setErrorMessage('녹음된 음성이 없습니다.');
+        return;
+      }
+
+      setIsSendingVoice(true);
+      tempWavPath = await writeTempWavFile(wavBytes);
+
+      await sendConversationMessage({
+        profileId,
+        chatSessionId,
+        audioUri: tempWavPath,
+        isInterrupted: isAwaitingAiResponse,
+        accessToken,
+      });
+      setIsAwaitingAiResponse(true);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : '음성 메시지 전송에 실패했습니다.',
+      );
+    } finally {
+      if (tempWavPath) {
+        await deleteTempWavFile(tempWavPath);
+      }
+      setIsSendingVoice(false);
+    }
+  }
 
   return (
     <View className="flex-1 bg-background-base px-6 py-8">
-      <View className="flex-1 justify-center">
-        <Text className="text-center font-extrabold text-3xl text-black">
-          대화가 시작됐어요
+      <View className="rounded-2xl bg-white px-5 py-4">
+        <Text className="font-extrabold text-2xl text-black">대화 중</Text>
+        <Text className="mt-2 font-bold text-base text-black/50">
+          {getConversationStatusText(connectionStatus)}
         </Text>
-        <Text className="mt-6 text-center font-bold text-lg text-black/60">
-          chatSessionId
-        </Text>
-        <Text className="mt-2 text-center font-extrabold text-2xl text-black">
+        <Text className="mt-1 font-bold text-sm text-black/35">
           {chatSessionId ?? '세션 없음'}
         </Text>
       </View>
+
+      {errorMessage ? (
+        <View className="mt-4 rounded-2xl bg-white px-5 py-4">
+          <Text className="font-extrabold text-base text-error">
+            {errorMessage}
+          </Text>
+        </View>
+      ) : null}
+
+      <ScrollView
+        className="mt-5 flex-1"
+        contentContainerClassName="gap-3 pb-6"
+      >
+        {messages.length === 0 ? (
+          <View className="rounded-2xl bg-white px-5 py-8">
+            <Text className="text-center font-bold text-lg text-black/45">
+              응답을 기다리고 있어요.
+            </Text>
+          </View>
+        ) : (
+          messages.map((message) => (
+            <View
+              className={`max-w-full rounded-2xl px-5 py-4 ${
+                message.senderType === 'USER'
+                  ? 'self-end bg-primary'
+                  : 'self-start bg-white'
+              }`}
+              key={message.messageId}
+            >
+              <Text
+                className={`font-bold text-lg leading-7 ${
+                  message.senderType === 'USER' ? 'text-white' : 'text-black'
+                }`}
+              >
+                {message.displayText ?? message.content}
+              </Text>
+              {message.senderType === 'SYSTEM' && message.emotion ? (
+                <Text className="mt-2 font-bold text-sm text-black/35">
+                  {message.emotion} · {message.animation}
+                </Text>
+              ) : null}
+            </View>
+          ))
+        )}
+      </ScrollView>
+
+      {recorder.error ? (
+        <Text className="mb-3 text-center font-bold text-sm text-error">
+          {recorder.error}
+        </Text>
+      ) : null}
+
+      {isAwaitingAiResponse ? (
+        <Text className="mb-3 text-center font-bold text-sm text-black/45">
+          AI 응답을 기다리고 있어요.
+        </Text>
+      ) : null}
+
+      <Pressable
+        accessibilityRole="button"
+        className={`mb-3 rounded-2xl py-4 ${
+          recorder.isMonitoring ? 'bg-error' : 'bg-primary'
+        }`}
+        disabled={!profileId || !chatSessionId || isSendingVoice}
+        onPress={handleVoiceButtonPress}
+      >
+        {({ pressed }) => (
+          <Text
+            className={`text-center font-extrabold text-xl text-white ${
+              pressed || isSendingVoice ? 'opacity-80' : 'opacity-100'
+            }`}
+          >
+            {getVoiceButtonText(recorder.isMonitoring, isSendingVoice)}
+          </Text>
+        )}
+      </Pressable>
 
       <Pressable
         accessibilityRole="button"
         className="rounded-2xl bg-black py-4"
         onPress={() => navigate('Home')}
-        style={({ pressed }) => ({
-          opacity: pressed ? 0.84 : 1,
-        })}
       >
-        <Text className="text-center font-extrabold text-xl text-white">
-          홈으로 가기
-        </Text>
+        {({ pressed }) => (
+          <Text
+            className={`text-center font-extrabold text-xl text-white ${
+              pressed ? 'opacity-80' : 'opacity-100'
+            }`}
+          >
+            홈으로 가기
+          </Text>
+        )}
       </Pressable>
     </View>
   );

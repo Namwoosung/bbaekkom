@@ -20,7 +20,6 @@ type HomeScreenProps = {
 type RecentObjectCardProps = {
   recentCharacter: CharacterDetail;
   isStartingConversation: boolean;
-  onCollectionPress: () => void;
   onStartConversationPress: () => void;
 };
 
@@ -33,8 +32,8 @@ type PressableButtonProps = {
 
 function HomeScreen({ navigate }: HomeScreenProps) {
   const openImageUploadModal = useImageUploadModalStore((state) => state.open);
-  const setChatSessionId = useConversationStore(
-    (state) => state.setChatSessionId,
+  const setConversation = useConversationStore(
+    (state) => state.setConversation,
   );
   const { selectedProfile, selectedProfileId } = useSelectedProfile();
 
@@ -66,7 +65,7 @@ function HomeScreen({ navigate }: HomeScreenProps) {
     },
     onSuccess: (data) => {
       console.log('대화 시작 성공:', data.chatSessionId);
-      setChatSessionId(data.chatSessionId);
+      setConversation(selectedProfileId as number, data.chatSessionId);
       navigate('Conversation');
     },
   });
@@ -96,7 +95,6 @@ function HomeScreen({ navigate }: HomeScreenProps) {
             isStartingConversation={
               startConversationMutation.isPending || !selectedProfileId
             }
-            onCollectionPress={() => navigate('Collection')}
             onStartConversationPress={() => startConversationMutation.mutate()}
           />
         ) : (
@@ -140,7 +138,6 @@ function AvatarMark() {
 function RecentObjectCard({
   recentCharacter,
   isStartingConversation,
-  onCollectionPress,
   onStartConversationPress,
 }: RecentObjectCardProps) {
   return (

@@ -2,7 +2,7 @@ name: bbaekkom
 
 services:
   bbaekkom-ai:
-    container_name: bbaekkom-ai-local
+    container_name: bbaekkom-ai
     build:
       context: .
       dockerfile: Dockerfile

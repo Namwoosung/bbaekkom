@@ -6,6 +6,10 @@ import {
   deleteTempWavFile,
   writeTempWavFile,
 } from '../../ai/tempWavFile';
+import {
+  playConversationTts,
+  stopConversationTts,
+} from '../../ai/ttsAudioPlayback';
 import { useVADRecorder } from '../../hooks/useVADRecorder';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useConversationStore } from '../../store/useConversationStore';
@@ -67,6 +71,9 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
 
         const completedEvent = event as ChatConversationCompletedEvent;
         addConversationPair(completedEvent.user, completedEvent.system);
+        playConversationTts(completedEvent.system.tts).catch(() => {
+          setErrorMessage('음성 재생에 실패했습니다.');
+        });
         setIsAwaitingAiResponse(false);
       },
       onEnd: () => {
@@ -80,6 +87,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
 
     return () => {
       subscription.close();
+      stopConversationTts().catch(() => undefined);
     };
   }, [
     accessToken,

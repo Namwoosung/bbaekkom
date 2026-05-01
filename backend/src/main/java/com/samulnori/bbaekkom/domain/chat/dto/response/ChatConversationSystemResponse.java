@@ -1,0 +1,41 @@
+package com.samulnori.bbaekkom.domain.chat.dto.response;
+
+import com.samulnori.bbaekkom.common.enums.SenderType;
+import com.samulnori.bbaekkom.domain.chat.entity.ChatMessage;
+import java.time.LocalDateTime;
+import lombok.Builder;
+import lombok.Getter;
+
+@Getter
+@Builder
+public class ChatConversationSystemResponse {
+
+    private final Long messageId;
+    private final SenderType senderType;
+    private final String content;
+    private final boolean isInterrupted;
+    private final LocalDateTime createdAt;
+    private final String displayText;
+    private final String ttsText;
+    private final String emotion;
+    private final String animation;
+    private final ChatConversationTtsResponse tts;
+
+    public static ChatConversationSystemResponse from(
+            ChatMessage systemMessage,
+            ChatConversationSystemExtraResponse systemExtra) {
+
+        return ChatConversationSystemResponse.builder()
+                .messageId(systemMessage.getId())
+                .senderType(systemMessage.getSenderType())
+                .content(systemMessage.getContent())
+                .isInterrupted(systemMessage.getIsInterrupted())
+                .createdAt(systemMessage.getCreatedAt())
+                .displayText(systemExtra.getDisplayText())
+                .ttsText(systemExtra.getTtsText())
+                .emotion(systemExtra.getEmotion())
+                .animation(systemExtra.getAnimation())
+                .tts(systemExtra.getTts())
+                .build();
+    }
+}

@@ -10,11 +10,12 @@ export interface StartConversationResponse {
 }
 
 export async function startConversation(
+  profileId: number,
   request: StartConversationRequest,
   accessToken?: string,
 ): Promise<StartConversationResponse> {
   const response = await api.post<ApiResponse<StartConversationResponse>>(
-    '/chats',
+    `/profiles/${profileId}/chats`,
     request,
     { accessToken },
   );

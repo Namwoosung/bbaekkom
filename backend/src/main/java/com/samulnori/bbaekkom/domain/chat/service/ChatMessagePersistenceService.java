@@ -23,7 +23,7 @@ public class ChatMessagePersistenceService {
     private final ChatMessageRepository chatMessageRepository;
 
     @Transactional
-    public void saveAiProcessedMessages(
+    public ChatPersistedMessageResult saveAiProcessedMessages(
             @NonNull Long chatSessionId,
             @NonNull Boolean isInterrupted,
             @NonNull ChatAiMessageResponse response) {
@@ -46,8 +46,13 @@ public class ChatMessagePersistenceService {
                         assistantText,
                         extractResponseLatencyMs(response)));
 
-        chatMessageRepository.save(userMessage);
-        chatMessageRepository.save(systemMessage);
+        ChatMessage savedUserMessage = chatMessageRepository.save(userMessage);
+        ChatMessage savedSystemMessage = chatMessageRepository.save(systemMessage);
+
+        return ChatPersistedMessageResult.builder()
+                .userMessage(savedUserMessage)
+                .systemMessage(savedSystemMessage)
+                .build();
     }
 
     private String extractUserText(ChatAiMessageResponse response) {

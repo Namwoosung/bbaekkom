@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
   Dimensions,
@@ -25,11 +25,19 @@ import {
 } from '../../store/usePinModalStore';
 
 type PinEditModalProps = {
+  isVerifying: boolean;
   isSaving: boolean;
-  onSubmit: (currentPin: string, nextPin: string) => Promise<void>;
+  onVerify: (currentPin: string) => Promise<void>;
+  onSubmit: (nextPin: string) => Promise<void>;
 };
 
-function PinEditModal({ isSaving, onSubmit }: PinEditModalProps) {
+function PinEditModal({
+  isVerifying,
+  isSaving,
+  onVerify,
+  onSubmit,
+}: PinEditModalProps) {
+  const [step, setStep] = useState<'verify' | 'update'>('verify');
   const isOpen = usePinModalStore((state) => state.isOpen);
   const shouldRender = usePinModalStore((state) => state.shouldRender);
   const currentPin = usePinModalStore((state) => state.currentPin);
@@ -85,6 +93,7 @@ function PinEditModal({ isSaving, onSubmit }: PinEditModalProps) {
       const timeoutId = setTimeout(() => {
         setShouldRender(false);
         reset();
+        setStep('verify');
       }, 210);
 
       return () => clearTimeout(timeoutId);
@@ -103,6 +112,8 @@ function PinEditModal({ isSaving, onSubmit }: PinEditModalProps) {
     () => getPinModalValidation({ currentPin, newPin, confirmPin }),
     [confirmPin, currentPin, newPin],
   );
+  const isCurrentPinValid = !validation.errors.current;
+  const isNewPinValid = !validation.errors.new && !validation.errors.confirm;
 
   const clearFocusedInput = useCallback(() => {
     currentInputRef.current?.blur();
@@ -241,17 +252,35 @@ function PinEditModal({ isSaving, onSubmit }: PinEditModalProps) {
     };
   }, [clearFocusedInput, focusedField, resetAndClose, shouldRender]);
 
-  const handleSubmit = async () => {
-    if (!validation.isValid) {
-      setAllFieldsTouched();
-      setErrorMessage('PIN 정보를 다시 확인해 주세요.');
+  const handleVerify = async () => {
+    if (!isCurrentPinValid) {
+      setFieldTouched('current');
+      setErrorMessage('현재 PIN을 다시 확인해 주세요.');
       return;
     }
 
     setErrorMessage(null);
 
     try {
-      await onSubmit(currentPin, newPin);
+      await onVerify(currentPin);
+      setStep('update');
+      requestAnimationFrame(() => focusPinField('new'));
+    } catch {
+      // Parent mutation owns the API error message
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!isNewPinValid) {
+      setAllFieldsTouched();
+      setErrorMessage('새 PIN 정보를 다시 확인해 주세요.');
+      return;
+    }
+
+    setErrorMessage(null);
+
+    try {
+      await onSubmit(newPin);
     } catch {
       // Parent mutation owns the API error message
     }
@@ -301,10 +330,12 @@ function PinEditModal({ isSaving, onSubmit }: PinEditModalProps) {
               <View className="mb-6 flex-row items-start justify-between">
                 <View className="flex-1">
                   <Text className="font-extrabold text-2xl text-black">
-                    PIN 번호 수정
+                    {step === 'verify' ? '현재 PIN 확인' : '새 PIN 설정'}
                   </Text>
                   <Text className="mt-1 font-bold text-base leading-6 text-black/50">
-                    현재 PIN을 확인한 뒤 새 PIN으로 바꿔요.
+                    {step === 'verify'
+                      ? '사용 중인 PIN을 먼저 확인할게요.'
+                      : '앞으로 사용할 새 PIN을 입력해 주세요.'}
                   </Text>
                 </View>
                 <Pressable
@@ -318,66 +349,73 @@ function PinEditModal({ isSaving, onSubmit }: PinEditModalProps) {
               </View>
 
               <View className="gap-4">
-                <ModernPinInput
-                  label="현재 PIN"
-                  inputRef={currentInputRef}
-                  value={currentPin}
-                  onChangeText={(value) => {
-                    setCurrentPin(value);
-                    markTouched('current');
-                  }}
-                  placeholder="현재 PIN 4자리"
-                  isActive={focusedField === 'current'}
-                  errorMessage={
-                    touchedFields.current ? validation.errors.current : null
-                  }
-                  onBlur={() => {
-                    blurField('current');
-                    markTouched('current');
-                  }}
-                  onFocus={() => focusField('current')}
-                  onPress={() => focusPinField('current')}
-                />
-                <ModernPinInput
-                  label="새 PIN"
-                  inputRef={newInputRef}
-                  value={newPin}
-                  onChangeText={(value) => {
-                    setNewPin(value);
-                    markTouched('new');
-                  }}
-                  placeholder="새 PIN 4자리"
-                  isActive={focusedField === 'new'}
-                  errorMessage={
-                    touchedFields.new ? validation.errors.new : null
-                  }
-                  onBlur={() => {
-                    blurField('new');
-                    markTouched('new');
-                  }}
-                  onFocus={() => focusField('new')}
-                  onPress={() => focusPinField('new')}
-                />
-                <ModernPinInput
-                  label="새 PIN 확인"
-                  inputRef={confirmInputRef}
-                  value={confirmPin}
-                  onChangeText={(value) => {
-                    setConfirmPin(value);
-                    markTouched('confirm');
-                  }}
-                  placeholder="한 번 더 입력"
-                  isActive={focusedField === 'confirm'}
-                  errorMessage={
-                    touchedFields.confirm ? validation.errors.confirm : null
-                  }
-                  onBlur={() => {
-                    blurField('confirm');
-                    markTouched('confirm');
-                  }}
-                  onFocus={() => focusField('confirm')}
-                  onPress={() => focusPinField('confirm')}
-                />
+                {step === 'verify' ? (
+                  <ModernPinInput
+                    label="현재 PIN"
+                    inputRef={currentInputRef}
+                    value={currentPin}
+                    onChangeText={(value) => {
+                      setCurrentPin(value);
+                      markTouched('current');
+                    }}
+                    placeholder="현재 PIN 4자리"
+                    isActive={focusedField === 'current'}
+                    errorMessage={
+                      touchedFields.current ? validation.errors.current : null
+                    }
+                    onBlur={() => {
+                      blurField('current');
+                      markTouched('current');
+                    }}
+                    onFocus={() => focusField('current')}
+                    onPress={() => focusPinField('current')}
+                  />
+                ) : (
+                  <>
+                    <ModernPinInput
+                      label="새 PIN"
+                      inputRef={newInputRef}
+                      value={newPin}
+                      onChangeText={(value) => {
+                        setNewPin(value);
+                        markTouched('new');
+                      }}
+                      placeholder="새 PIN 4자리"
+                      isActive={focusedField === 'new'}
+                      errorMessage={
+                        touchedFields.new ? validation.errors.new : null
+                      }
+                      onBlur={() => {
+                        blurField('new');
+                        markTouched('new');
+                      }}
+                      onFocus={() => focusField('new')}
+                      onPress={() => focusPinField('new')}
+                    />
+                    <ModernPinInput
+                      label="새 PIN 확인"
+                      inputRef={confirmInputRef}
+                      value={confirmPin}
+                      onChangeText={(value) => {
+                        setConfirmPin(value);
+                        markTouched('confirm');
+                      }}
+                      placeholder="한 번 더 입력"
+                      isActive={focusedField === 'confirm'}
+                      errorMessage={
+                        touchedFields.confirm
+                          ? validation.errors.confirm
+                          : null
+                      }
+                      onBlur={() => {
+                        blurField('confirm');
+                        markTouched('confirm');
+                      }}
+                      onFocus={() => focusField('confirm')}
+                      onPress={() => focusPinField('confirm')}
+                    />
+                  </>
+                )}
               </View>
 
               {errorMessage ? (
@@ -390,9 +428,21 @@ function PinEditModal({ isSaving, onSubmit }: PinEditModalProps) {
 
               <View className="mt-8">
                 <Button
-                  disabled={!validation.isValid || isSaving}
-                  label={isSaving ? '저장 중' : '변경 완료'}
-                  onPress={handleSubmit}
+                  disabled={
+                    step === 'verify'
+                      ? !isCurrentPinValid || isVerifying
+                      : !isNewPinValid || isSaving
+                  }
+                  label={
+                    step === 'verify'
+                      ? isVerifying
+                        ? '확인 중'
+                        : 'PIN 확인'
+                      : isSaving
+                        ? '저장 중'
+                        : '저장하기'
+                  }
+                  onPress={step === 'verify' ? handleVerify : handleSubmit}
                 />
               </View>
             </View>

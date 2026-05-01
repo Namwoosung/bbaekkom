@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from 'react';
 import {
   VoiceProcessor,
   type VoiceProcessorErrorListener,
@@ -21,6 +27,7 @@ type VADRecorderState = {
   error: string | null;
   getLastUtteranceSamples: () => number[];
   getLastUtteranceWavBytes: () => Uint8Array;
+  getRecordedWavBytes: () => Uint8Array;
   startMonitoring: () => Promise<void>;
   stopMonitoring: () => Promise<void>;
 };
@@ -58,7 +65,10 @@ function appendPreRollFrame(
   preRollBuffer.push(frame);
   sampleCountRef.current += frame.length;
 
-  while (sampleCountRef.current > PRE_ROLL_MAX_SAMPLES && preRollBuffer.length > 0) {
+  while (
+    sampleCountRef.current > PRE_ROLL_MAX_SAMPLES &&
+    preRollBuffer.length > 0
+  ) {
     const overflow = sampleCountRef.current - PRE_ROLL_MAX_SAMPLES;
     const firstFrame = preRollBuffer[0];
 
@@ -77,8 +87,8 @@ function flattenFrames(frames: readonly number[][]): number[] {
   const samples = new Array<number>(totalLength);
   let offset = 0;
 
-  frames.forEach(frame => {
-    frame.forEach(sample => {
+  frames.forEach((frame) => {
+    frame.forEach((sample) => {
       samples[offset] = sample;
       offset += 1;
     });
@@ -88,7 +98,7 @@ function flattenFrames(frames: readonly number[][]): number[] {
 }
 
 function normalizeFrame(rawFrame: readonly number[]): number[] {
-  return rawFrame.map(sample =>
+  return rawFrame.map((sample) =>
     Math.max(-32768, Math.min(32767, Math.trunc(sample))),
   );
 }
@@ -120,6 +130,8 @@ export function useVADRecorder(): VADRecorderState {
   const voiceProcessorRef = useRef(VoiceProcessor.instance);
   const preRollBufferRef = useRef<number[][]>([]);
   const preRollSampleCountRef = useRef(0);
+  // TODO: 정식 음성 플로우에서 버튼 녹음 전체 파일 업로드를 쓰지 않게 되면 제거합니다.
+  const recordingBufferRef = useRef<number[]>([]);
   const speechBufferRef = useRef<number[]>([]);
   const lastUtteranceSamplesRef = useRef<number[]>([]);
   const silenceTimerRef = useRef<TimeoutHandle | null>(null);
@@ -208,7 +220,7 @@ export function useVADRecorder(): VADRecorderState {
     if (isMountedRef.current) {
       setLastUtteranceSampleCount(pcmSamples.length);
       setLastUtteranceDurationMs(samplesToDurationMs(pcmSamples.length));
-      setUtteranceCount(previous => previous + 1);
+      setUtteranceCount((previous) => previous + 1);
     }
 
     resetSpeechState();
@@ -224,6 +236,7 @@ export function useVADRecorder(): VADRecorderState {
       }
 
       const frame = normalizeFrame(rawFrame);
+      recordingBufferRef.current.push(...frame);
       const db = calculateRmsDb(frame);
       const isVoice = db >= VOICE_THRESHOLD_DB;
       frameCountRef.current += 1;
@@ -317,6 +330,7 @@ export function useVADRecorder(): VADRecorderState {
 
     preRollBufferRef.current = [];
     preRollSampleCountRef.current = 0;
+    recordingBufferRef.current = [];
     frameCountRef.current = 0;
     lastDebugUpdateRef.current = 0;
     if (isMountedRef.current) {
@@ -327,7 +341,7 @@ export function useVADRecorder(): VADRecorderState {
     resetSpeechState();
 
     frameListenerRef.current = handleFrame;
-    errorListenerRef.current = voiceError => {
+    errorListenerRef.current = (voiceError) => {
       if (isMountedRef.current) {
         setError(getErrorMessage(voiceError));
       }
@@ -391,6 +405,16 @@ export function useVADRecorder(): VADRecorderState {
     });
   }, []);
 
+  // TODO: 추후 삭제 예정
+  const getRecordedWavBytes = useCallback(() => {
+    // TODO: 정식 오디오 캡처 소스로 대체한 뒤 getRecordedWavBytes를 제거합니다.
+    return encodePcmToWav(recordingBufferRef.current, {
+      sampleRate: SAMPLE_RATE,
+      channels: 1,
+      bitsPerSample: 16,
+    });
+  }, []);
+
   useEffect(() => {
     const voiceProcessor = voiceProcessorRef.current;
 
@@ -417,6 +441,7 @@ export function useVADRecorder(): VADRecorderState {
     error,
     getLastUtteranceSamples,
     getLastUtteranceWavBytes,
+    getRecordedWavBytes,
     startMonitoring,
     stopMonitoring,
   };

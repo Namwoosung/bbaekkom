@@ -17,6 +17,7 @@ public class ChatAiMessageProcessor {
 
     private final ChatAiClient chatAiClient;
     private final ChatMessagePersistenceService chatMessagePersistenceService;
+    private final ChatConversationSseService chatConversationSseService;
 
     public Mono<Void> process(Long chatSessionId, ChatAiMessageRequest request, Boolean isInterrupted) {
         return chatAiClient.processMessage(chatSessionId, request, isInterrupted)
@@ -30,14 +31,18 @@ public class ChatAiMessageProcessor {
                         e.getMessage()))
                 .doOnError(e -> !(e instanceof BbaekkomException),
                         e -> log.error("Unexpected AI chat message delivery error - chatSessionId: {}", chatSessionId, e))
-                .onErrorResume(e -> Mono.empty())
+                .onErrorResume(e -> {
+                    chatConversationSseService.sendFailed(chatSessionId, e);
+                    return Mono.empty();
+                })
                 .then();
     }
 
     private void persistAndLogSuccess(Long chatSessionId, Boolean isInterrupted, ChatAiMessageResponse response) {
-        chatMessagePersistenceService.saveAiProcessedMessages(chatSessionId, isInterrupted, response);
+        ChatPersistedMessageResult persistedMessages =
+                chatMessagePersistenceService.saveAiProcessedMessages(chatSessionId, isInterrupted, response);
 
-        // TODO. Send SSE conversation event in a follow-up ticket.
+        chatConversationSseService.sendCompleted(chatSessionId, persistedMessages, response);
         // TODO. Apply chatSessionId FIFO queue and interrupt policy in a follow-up ticket.
         log.info(
                 "AI chat message delivered - chatSessionId: {}, isInterrupted: {}, userTextExists: {}, aiTextExists: {}",

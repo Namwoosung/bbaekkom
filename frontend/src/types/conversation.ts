@@ -100,3 +100,15 @@ export type SendConversationMessageParams = {
   isInterrupted: boolean;
   accessToken?: string | null;
 };
+
+export type EndConversationParams = {
+  profileId: number;
+  chatSessionId: string;
+  accessToken?: string | null;
+};
+
+export type EndConversationResponse = {
+  chatSessionId: string;
+  actualDurationSeconds: number;
+  endedAt: string;
+};

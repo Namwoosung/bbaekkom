@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { endConversation } from '../../api/conversation/endConversation';
 import { sendConversationMessage } from '../../api/conversation/sendConversationMessage';
 import { subscribeConversation } from '../../api/conversation/subscribeConversation';
 import {
@@ -25,6 +26,7 @@ type ConversationScreenProps = {
 };
 
 function ConversationScreen({ navigate }: ConversationScreenProps) {
+  const [isEndingConversation, setIsEndingConversation] = useState(false);
   const [isSendingVoice, setIsSendingVoice] = useState(false);
   const [isAwaitingAiResponse, setIsAwaitingAiResponse] = useState(false);
   const accessToken = useAuthStore((state) => state.accessToken);
@@ -99,7 +101,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   ]);
 
   async function handleVoiceButtonPress() {
-    if (!profileId || !chatSessionId || isSendingVoice) {
+    if (!profileId || !chatSessionId || isSendingVoice || isEndingConversation) {
       return;
     }
 
@@ -142,6 +144,37 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         await deleteTempWavFile(tempWavPath);
       }
       setIsSendingVoice(false);
+    }
+  }
+
+  async function handleEndConversationPress() {
+    if (!profileId || !chatSessionId || isEndingConversation) {
+      return;
+    }
+
+    setIsEndingConversation(true);
+    setErrorMessage(null);
+
+    try {
+      if (recorder.isMonitoring) {
+        await recorder.stopMonitoring();
+      }
+
+      await stopConversationTts();
+      await endConversation({
+        profileId,
+        chatSessionId,
+        accessToken,
+      });
+      navigate('Home');
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : '대화 세션 종료에 실패했습니다.',
+      );
+    } finally {
+      setIsEndingConversation(false);
     }
   }
 
@@ -219,7 +252,9 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         className={`mb-3 rounded-2xl py-4 ${
           recorder.isMonitoring ? 'bg-error' : 'bg-primary'
         }`}
-        disabled={!profileId || !chatSessionId || isSendingVoice}
+        disabled={
+          !profileId || !chatSessionId || isSendingVoice || isEndingConversation
+        }
         onPress={handleVoiceButtonPress}
       >
         {({ pressed }) => (
@@ -236,15 +271,16 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       <Pressable
         accessibilityRole="button"
         className="rounded-2xl bg-black py-4"
-        onPress={() => navigate('Home')}
+        disabled={!profileId || !chatSessionId || isEndingConversation}
+        onPress={handleEndConversationPress}
       >
         {({ pressed }) => (
           <Text
             className={`text-center font-extrabold text-xl text-white ${
-              pressed ? 'opacity-80' : 'opacity-100'
+              pressed || isEndingConversation ? 'opacity-80' : 'opacity-100'
             }`}
           >
-            홈으로 가기
+            {isEndingConversation ? '대화 종료 중' : '대화 종료'}
           </Text>
         )}
       </Pressable>

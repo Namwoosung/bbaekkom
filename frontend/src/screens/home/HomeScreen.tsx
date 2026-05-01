@@ -1,12 +1,16 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
+
+import { getRecentCharacter } from '../../api/character/getRecentCharacter';
 import { startConversation } from '../../api/conversation/startConversation';
+import CharacterArtwork from '../../components/collection/CharacterArtwork';
+import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useConversationStore } from '../../store/useConversationStore';
 import { useImageUploadModalStore } from '../../store/useImageUploadModalStore';
+import type { CharacterDetail } from '../../types/character';
 import type { ScreenName } from '../../types/navigation';
 
-const RECENT_CHARACTER_ID = 1;
 const DEFAULT_CONVERSATION_MINUTES = 10;
 
 type HomeScreenProps = {
@@ -14,6 +18,7 @@ type HomeScreenProps = {
 };
 
 type RecentObjectCardProps = {
+  recentCharacter: CharacterDetail;
   isStartingConversation: boolean;
   onCollectionPress: () => void;
   onStartConversationPress: () => void;
@@ -27,18 +32,35 @@ type PressableButtonProps = {
 };
 
 function HomeScreen({ navigate }: HomeScreenProps) {
-  const hasRecentObject = true; // TODO: API 연동 후 최근 대화한 사물/친구 여부로 변경
   const openImageUploadModal = useImageUploadModalStore((state) => state.open);
   const setChatSessionId = useConversationStore(
     (state) => state.setChatSessionId,
   );
+  const { selectedProfile, selectedProfileId } = useSelectedProfile();
+
+  const recentCharacterQuery = useQuery({
+    queryKey: ['recentCharacter', selectedProfileId],
+    queryFn: () => getRecentCharacter(selectedProfileId as number),
+    enabled: selectedProfileId !== null,
+  });
+
+  const recentCharacter = recentCharacterQuery.data ?? null;
+  const requestedTimerMinutes =
+    recentCharacter?.lastTimerMinutes ?? DEFAULT_CONVERSATION_MINUTES;
 
   const startConversationMutation = useMutation({
-    mutationFn: () =>
-      startConversation({
-        characterId: RECENT_CHARACTER_ID,
-        requestedTimerMinutes: DEFAULT_CONVERSATION_MINUTES,
-      }),
+    mutationFn: () => {
+      if (!selectedProfileId || !recentCharacter) {
+        throw new Error(
+          'Selected profile and recent character are required to start conversation.',
+        );
+      }
+
+      return startConversation(selectedProfileId, {
+        characterId: recentCharacter.characterId,
+        requestedTimerMinutes,
+      });
+    },
     onError: (error) => {
       console.log('대화 시작 실패:', error);
     },
@@ -51,16 +73,29 @@ function HomeScreen({ navigate }: HomeScreenProps) {
 
   return (
     <View className="flex-1 bg-background-base px-8 pt-6">
-      <ProfileChip />
+      <ProfileChip profileName={selectedProfile?.name ?? '아이'} />
 
       <View className="mt-10 flex-1">
         <Text className="p-3 font-extrabold text-3xl leading-10 text-black">
-          최근 대화한 {hasRecentObject ? '사물' : '친구'}
+          최근 대화한 캐릭터
         </Text>
 
-        {hasRecentObject ? (
+        {recentCharacterQuery.isLoading ? (
+          <RecentCharacterStateCard
+            description="최근 대화한 친구를 확인하고 있어요."
+            title="잠시만 기다려주세요"
+          />
+        ) : recentCharacterQuery.isError ? (
+          <RecentCharacterStateCard
+            description="잠시 후 다시 시도해주세요."
+            title="최근 대화한 친구를 불러오지 못했어요"
+          />
+        ) : recentCharacter ? (
           <RecentObjectCard
-            isStartingConversation={startConversationMutation.isPending}
+            recentCharacter={recentCharacter}
+            isStartingConversation={
+              startConversationMutation.isPending || !selectedProfileId
+            }
             onCollectionPress={() => navigate('Collection')}
             onStartConversationPress={() => startConversationMutation.mutate()}
           />
@@ -74,12 +109,14 @@ function HomeScreen({ navigate }: HomeScreenProps) {
   );
 }
 
-function ProfileChip() {
+function ProfileChip({ profileName }: { profileName: string }) {
   return (
     <View className="self-start rounded-3xl bg-white px-3 py-2">
       <View className="flex-row items-center">
         <AvatarMark />
-        <Text className="ml-3 font-extrabold text-2xl text-black">아이1</Text>
+        <Text className="ml-3 font-extrabold text-2xl text-black">
+          {profileName}
+        </Text>
       </View>
     </View>
   );
@@ -101,21 +138,39 @@ function AvatarMark() {
 }
 
 function RecentObjectCard({
+  recentCharacter,
   isStartingConversation,
   onCollectionPress,
   onStartConversationPress,
 }: RecentObjectCardProps) {
   return (
     <View className="mt-3 rounded-2xl border-2 border-zinc-300 bg-white px-4 pb-6 pt-7">
-      <HomeActionButton
-        label="오늘은 무슨 얘기를 해볼까?"
-        onPress={onCollectionPress}
-        variant="primary"
-      />
+      <View className="mb-5 items-center">
+        <View className="h-48 w-48 items-center justify-center overflow-hidden rounded-3xl bg-background-base">
+          <CharacterArtwork
+            imageUrl={recentCharacter.characterImageUrl}
+            sizeClassName="h-40 w-40"
+          />
+        </View>
+        <Text
+          className="mt-4 text-center font-extrabold text-3xl text-black"
+          numberOfLines={1}
+        >
+          {recentCharacter.characterName}
+        </Text>
+        <Text
+          className="mt-1 text-center font-bold text-base text-black/45"
+          numberOfLines={1}
+        >
+          {recentCharacter.objectName
+            ? `${recentCharacter.objectName} 친구`
+            : '최근 대화한 친구'}
+        </Text>
+      </View>
 
       <HomeActionButton
         disabled={isStartingConversation}
-        label={isStartingConversation ? '시작 중...' : '놀러 가기'}
+        label={isStartingConversation ? '시작 중...' : '대화 가기'}
         onPress={onStartConversationPress}
         variant="secondary"
       />
@@ -166,13 +221,32 @@ function HomeActionButton({
   );
 }
 
+function RecentCharacterStateCard({
+  description,
+  title,
+}: {
+  description: string;
+  title: string;
+}) {
+  return (
+    <View className="mt-5 rounded-2xl border-2 border-zinc-300 bg-white px-5 py-8">
+      <Text className="font-extrabold text-2xl leading-9 text-black">
+        {title}
+      </Text>
+      <Text className="mt-3 font-bold text-base leading-6 text-black/45">
+        {description}
+      </Text>
+    </View>
+  );
+}
+
 function EmptyFriendCard() {
   return (
     <View className="mt-5 h-96 rounded-2xl bg-white px-5 py-8 shadow-md">
       <Text className="font-extrabold text-2xl leading-9 text-black">
-        아직 친구가 없어요...
+        아직 친구가 없어요..
         {'\n'}물건을 찍어서 친구를 만들어
-        {'\n'}보아요
+        {'\n'}보아요!
       </Text>
 
       <View className="flex-1 items-center justify-end pb-1">

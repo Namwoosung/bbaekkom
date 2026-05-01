@@ -98,7 +98,7 @@ docker logs -f bbaekkom-frontend-local
 docker logs -f bbaekkom-ai-local
 ```
 
-아래의 CUDA 설치 내용을 확인해주세요.
+아래의 CUDA 사용 내용이 출력되는지 확인해주세요.
 ```
 CUDA Version 12.2.2
 ```

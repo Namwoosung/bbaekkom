@@ -20,8 +20,7 @@ pipeline {
         stage('1. Git Checkout') {
             steps {
                 echo "🚀 깃랩에서 소스 코드를 가져오는 중..."
-                // TODO: 테스트 시 'test/ci-cd'로 변경, 완료 후 'master'로 복원
-                git branch: 'test/ci-cd', credentialsId: "${GIT_CREDENTIAL_ID}", url: "${GIT_URL}"
+                git branch: 'master', credentialsId: "${GIT_CREDENTIAL_ID}", url: "${GIT_URL}"
             }
         }
 
@@ -50,8 +49,7 @@ pipeline {
 
         stage('4. Deploy AI to PROD Server') {
             when {
-                // TODO: 테스트 완료 후 'test/ci-cd' 브랜치 조건 제거
-                anyOf { branch 'master'; branch 'main'; branch 'test/ci-cd' }
+                anyOf { branch 'master'; branch 'main' }
             }
             steps {
                 echo "============================================="

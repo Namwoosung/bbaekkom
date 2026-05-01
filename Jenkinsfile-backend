@@ -7,8 +7,8 @@ pipeline {
         GIT_URL = "https://lab.ssafy.com/s14-final/S14P31B108.git"
         GIT_CREDENTIAL_ID = "gitlab-clone-token"
 
-        DOCKER_HUB_USERNAME = "parkjeonghun"
-        REGISTRY_CREDENTIAL_ID = "dockerhub-token"
+        // dockerhub-token Credential에서 username(_USR)과 password(_PSW)를 자동으로 분리
+        DOCKER_HUB_CREDS = credentials('dockerhub-token')
 
         BACKEND_SSH_CREDENTIAL_ID = "backend-server-ssh-key"
         BACKEND_SERVER_USER = "ubuntu"
@@ -28,9 +28,7 @@ pipeline {
         stage('2. Docker Registry Login') {
             steps {
                 echo "🔑 Docker Hub에 로그인합니다..."
-                withCredentials([usernamePassword(credentialsId: env.REGISTRY_CREDENTIAL_ID, passwordVariable: 'DOCKER_PASS', usernameVariable: 'DOCKER_USER')]) {
-                    sh "echo \$DOCKER_PASS | docker login -u \$DOCKER_USER --password-stdin"
-                }
+                sh "echo \$DOCKER_HUB_CREDS_PSW | docker login -u \$DOCKER_HUB_CREDS_USR --password-stdin"
             }
         }
 
@@ -46,8 +44,8 @@ pipeline {
                         echo "📦 [Backend] Docker 이미지 빌드 및 푸시 시작 (latest)"
                         echo "============================================="
                         sh 'chmod +x ./gradlew'
-                        sh "docker build --progress=plain -t ${DOCKER_HUB_USERNAME}/bbaekkom-backend:latest ."
-                        sh "docker push ${DOCKER_HUB_USERNAME}/bbaekkom-backend:latest"
+                        sh "docker build --progress=plain -t ${DOCKER_HUB_CREDS_USR}/bbaekkom-backend:latest ."
+                        sh "docker push ${DOCKER_HUB_CREDS_USR}/bbaekkom-backend:latest"
                     }
                 }
             }
@@ -84,8 +82,8 @@ pipeline {
                         # 4. 최신 이미지 Pull 및 컨테이너 재실행
                         ssh -o StrictHostKeyChecking=no ${BACKEND_SERVER_USER}@${BACKEND_SERVER_IP} '
                             cd ${DEPLOY_PATH}
-                            export DOCKER_HUB_USERNAME=${DOCKER_HUB_USERNAME}
-                            docker pull ${DOCKER_HUB_USERNAME}/bbaekkom-backend:latest
+                            export DOCKER_HUB_USERNAME=${DOCKER_HUB_CREDS_USR}
+                            docker pull ${DOCKER_HUB_CREDS_USR}/bbaekkom-backend:latest
                             docker-compose -f infra/docker-compose-backend.yml up -d
                             docker image prune -f
                         '

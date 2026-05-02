@@ -97,6 +97,38 @@ pipeline {
                 }
             }
         }
+
+        stage('5. Health Check') {
+            steps {
+                echo "🔍 배포 후 서버 상태 확인 중..."
+                sshagent(credentials: [BACKEND_SSH_CREDENTIAL_ID]) {
+                    sh """
+                    # 최대 60초 동안 확인 (5초 간격으로 12번 시도)
+                    for i in {1..12}; do
+                        echo "Checking server status... (시도 \$i/12)"
+                        
+                        # 1. Nginx 자체 헬스체크 확인
+                        NGINX_STATUS=\$(ssh -o StrictHostKeyChecking=no ${BACKEND_SERVER_USER}@${BACKEND_SERVER_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost/health")
+                        
+                        # 2. 백엔드 API 응답 확인 (Nginx를 통해 백엔드에 도달하는지 확인)
+                        # 백엔드가 아직 안 떴으면 Nginx가 502(Bad Gateway)를 반환함
+                        BACKEND_STATUS=\$(ssh -o StrictHostKeyChecking=no ${BACKEND_SERVER_USER}@${BACKEND_SERVER_IP} "curl -s -o /dev/null -w '%{http_code}' http://localhost/api/actuator/health || echo '000'")
+
+                        if [ "\$NGINX_STATUS" = "200" ] && [ "\$BACKEND_STATUS" = "200" ]; then
+                            echo "✅ 서버 및 백엔드 정상 작동 확인!"
+                            exit 0
+                        fi
+                        
+                        echo "⚠️ 대기 중... (Nginx: \$NGINX_STATUS, Backend: \$BACKEND_STATUS)"
+                        sleep 5
+                    done
+                    
+                    echo "❌ Health Check 실패: 서버가 정상적으로 응답하지 않습니다."
+                    exit 1
+                    """
+                }
+            }
+        }
     }
 
     post {

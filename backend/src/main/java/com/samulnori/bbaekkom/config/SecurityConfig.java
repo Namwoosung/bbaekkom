@@ -75,6 +75,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/profiles/**").permitAll()
                         // 캐릭터(Character) API
                         .requestMatchers("/api/v1/characters/**").permitAll()
+                        // Actuator Health Check
+                        .requestMatchers("/api/actuator/health").permitAll()
                         // 위에 명시되지 않은 나머지 요청은 인증 필요
                         .anyRequest().authenticated())
                 // JWT 필터를 UsernamePasswordAuthenticationFilter 앞에 삽입

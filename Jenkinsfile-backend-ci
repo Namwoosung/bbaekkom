@@ -1,6 +1,11 @@
 // MR(Merge Request) 빌드 검증 전용 파이프라인
+// Docker 이미지 빌드/푸시 및 배포는 수행하지 않습니다.
 pipeline {
     agent any
+
+    options {
+        gitLabConnection('bbaekkom-gitlab')
+    }
 
     environment {
         GIT_URL = "https://lab.ssafy.com/s14-final/S14P31B108.git"
@@ -10,6 +15,8 @@ pipeline {
     stages {
         stage('1. Git Checkout') {
             steps {
+                // 파이프라인 시작을 GitLab에 알림 → MR에 "실행 중" 표시
+                updateGitlabCommitStatus name: 'jenkins-ci', state: 'running'
                 echo "🚀 MR 소스 브랜치 체크아웃: ${env.gitlabSourceBranch}"
                 git branch: env.gitlabSourceBranch ?: 'develop',
                     credentialsId: "${GIT_CREDENTIAL_ID}",
@@ -35,7 +42,6 @@ pipeline {
         always {
             echo "🧹 워크스페이스 정리"
             cleanWs()
-            updateGitlabCommitStatus name: 'jenkins-ci', state: 'running'
         }
         success {
             echo "🎉 [SUCCESS] MR 빌드 검증 통과!"

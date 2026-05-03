@@ -12,10 +12,10 @@
 
 import asyncio
 import logging
-import re
 
 from kiwipiepy import Kiwi
 from openai import AsyncOpenAI
+from pydantic import BaseModel, field_validator
 
 from app.core.config import settings
 from app.core.exceptions import LLMException
@@ -31,6 +31,17 @@ _client = AsyncOpenAI(
     api_key=settings.gms_key,
     base_url=settings.gms_base_url,
 )
+
+
+class _SentenceCompletenessResponse(BaseModel):
+    sentence_completeness_pct: float
+
+    @field_validator("sentence_completeness_pct")
+    @classmethod
+    def check_range(cls, v: float) -> float:
+        if not (0.0 <= v <= 100.0):
+            raise ValueError(f"sentence_completeness_pct 범위 초과: {v}")
+        return v
 
 
 def calculate_mlu_m(utterances: list[str]) -> float:
@@ -101,22 +112,20 @@ async def _call_sentence_completeness_llm(utterances: list[str]) -> float:
             model=settings.gms_model,
             messages=[{"role": "user", "content": prompt}],
             max_completion_tokens=1000,
+            response_format={"type": "json_object"},
         )
         content = response.choices[0].message.content or ""
         content = content.strip()
 
-        pct_match = re.search(r'"?sentence_completeness_pct"?\s*:\s*([0-9]+(?:\.[0-9]+)?)', content)
-        if not pct_match:
-            logger.error(f"Sentence completeness value not found | raw: {content[:200]}")
+        try:
+            parsed = _SentenceCompletenessResponse.model_validate_json(content)
+        except Exception:
+            logger.error(f"Sentence completeness parse error | raw: {content[:200]}")
             raise LLMException(
-                message="문장 완성도 LLM 응답에서 값을 찾을 수 없습니다.",
+                message="문장 완성도 LLM 응답 파싱 실패.",
                 data={"raw": content[:200]},
             )
-
-        pct = float(pct_match.group(1))
-        if not (0.0 <= pct <= 100.0):
-            raise ValueError(f"sentence_completeness_pct 범위 초과: {pct}")
-        return pct
+        return parsed.sentence_completeness_pct
 
     except (LLMException, ValueError):
         raise
@@ -177,13 +186,15 @@ async def analyze_development_status(utterances: list[str]) -> dict:
         try:
             llm_pct_retry = await _call_sentence_completeness_llm(utterances)
             if abs(rule_pct - llm_pct_retry) >= _CROSS_VALIDATION_THRESHOLD:
-                logger.warning("재호출 후에도 차이 큼, rule 우선 적용")
-                llm_pct = rule_pct
+                logger.warning(
+                    f"재호출 후에도 차이 큼 (rule={rule_pct:.1f}, llm1={llm_pct:.1f}, llm2={llm_pct_retry:.1f}), LLM 두 결과 평균 사용"
+                )
+                llm_pct = (llm_pct + llm_pct_retry) / 2
             else:
                 llm_pct = llm_pct_retry
         except (LLMException, ValueError):
-            logger.warning("재호출 실패, rule 우선 적용")
-            llm_pct = rule_pct
+            logger.warning("재호출 실패, 첫 번째 LLM 결과 유지")
+            pass
 
     sentence_completeness_pct = _apply_cross_validation_and_weight(rule_pct, llm_pct)
 

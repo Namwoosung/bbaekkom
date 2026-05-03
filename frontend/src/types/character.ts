@@ -147,6 +147,15 @@ export type CreateCharacterRequest = {
   candidateId: string;
 };
 
+export type UpdateCharacterNameRequest = {
+  characterName: string;
+};
+
+export type UpdateCharacterNameResult = {
+  characterId: number;
+  characterName: string;
+};
+
 export type CreateCharacterResult = {
   profileId: number;
   characterId: number;

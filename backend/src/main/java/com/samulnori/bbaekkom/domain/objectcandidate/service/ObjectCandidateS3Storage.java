@@ -4,9 +4,11 @@ import com.amazonaws.HttpMethod;
 import com.amazonaws.services.s3.AmazonS3;
 import com.amazonaws.services.s3.model.ObjectMetadata;
 import com.amazonaws.services.s3.model.PutObjectRequest;
+import com.amazonaws.services.s3.model.S3Object;
 import com.samulnori.bbaekkom.common.exception.BbaekkomException;
 import com.samulnori.bbaekkom.common.exception.ErrorCode;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
@@ -56,6 +58,16 @@ public class ObjectCandidateS3Storage {
             return amazonS3.generatePresignedUrl(bucket, objectKey, expiration, HttpMethod.GET).toString();
         } catch (RuntimeException e) {
             throw new BbaekkomException(ErrorCode.OBJECT_CANDIDATE_STORAGE_FAILED);
+        }
+    }
+
+    public byte[] downloadImage(String objectKey) {
+        try (S3Object s3Object = amazonS3.getObject(bucket, objectKey)) {
+            return s3Object.getObjectContent().readAllBytes();
+        } catch (IOException e) {
+            throw new BbaekkomException(ErrorCode.OBJECT_CANDIDATE_IMAGE_NOT_FOUND);
+        } catch (RuntimeException e) {
+            throw new BbaekkomException(ErrorCode.OBJECT_CANDIDATE_IMAGE_NOT_FOUND);
         }
     }
 

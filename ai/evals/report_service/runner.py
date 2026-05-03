@@ -1,6 +1,7 @@
 import argparse
 import csv
 import json
+import logging
 import sys
 import time
 from datetime import datetime
@@ -13,6 +14,11 @@ from fastapi.testclient import TestClient
 AI_ROOT = Path(__file__).resolve().parents[2]
 if str(AI_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_ROOT))
+
+logging.basicConfig(
+    level=logging.WARNING,
+    format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
+)
 
 from evals.report_service.deterministic_metrics import run_common_checks
 from evals.report_service.features.guide_generator.deepeval_metrics import build_geval_metrics, score_case

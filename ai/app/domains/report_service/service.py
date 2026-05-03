@@ -29,16 +29,17 @@ def _analyze_emotions(request: ReportRequest) -> EmotionState:
 
 
 async def _analyze_development(request: ReportRequest) -> DevelopmentStatus:
-    child_utterances = [
-        msg.content
+    conversation = [
+        {"role": "child" if msg.sender_type == "USER" else "ai", "message": msg.content}
         for session in request.chat_history
         for msg in session.messages
-        if msg.sender_type == "USER"
     ]
-    result = await analyze_development_status(child_utterances)
+    result = await analyze_development_status(conversation)
     return DevelopmentStatus(
-        mlu_score=result["mlu_score"],
-        sentence_completeness_pct=result["sentence_completeness_pct"],
+        mlu_score=result.mlu_score,
+        sentence_completeness_pct=result.sentence_completeness_pct,
+        context_understanding_score=result.context_understanding_score,
+        development_summary=result.development_summary,
     )
 
 

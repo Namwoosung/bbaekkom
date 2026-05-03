@@ -2,12 +2,10 @@
 언어 발달 지표 분석 모듈.
 
 현재 구현:
-  - MLU-m (형태소 단위 평균 발화 길이)
+  - MLU-m (형태소 단위 평균 발화 길이) - Rule-based
   - 문장 완성도 % (Rule-based Kiwi + LLM 교차 검증)
-
-추후 구현:
-  - 맥락 이해도 (context_understanding_score)
-  - 발달 요약 (development_summary)
+  - 맥락 이해도 (context_understanding_score) - LLM
+  - 발달 요약 (development_summary) - LLM
 """
 
 import asyncio
@@ -19,7 +17,7 @@ from pydantic import BaseModel, field_validator
 
 from app.core.config import settings
 from app.core.exceptions import LLMException
-from app.domains.report_service.prompts import SENTENCE_COMPLETENESS_PROMPT
+from app.domains.report_service.prompts import DEVELOPMENT_ANALYSIS_PROMPT
 
 logger = logging.getLogger(__name__)
 
@@ -33,15 +31,31 @@ _client = AsyncOpenAI(
 )
 
 
-class _SentenceCompletenessResponse(BaseModel):
+class _DevelopmentLLMResponse(BaseModel):
     sentence_completeness_pct: float
+    context_understanding_score: float
+    development_summary: str
 
     @field_validator("sentence_completeness_pct")
     @classmethod
-    def check_range(cls, v: float) -> float:
+    def check_sentence_completeness_range(cls, v: float) -> float:
         if not (0.0 <= v <= 100.0):
             raise ValueError(f"sentence_completeness_pct 범위 초과: {v}")
         return v
+
+    @field_validator("context_understanding_score")
+    @classmethod
+    def check_context_understanding_range(cls, v: float) -> float:
+        if not (0.0 <= v <= 5.0):
+            raise ValueError(f"context_understanding_score 범위 초과: {v}")
+        return v
+
+
+class DevelopmentStatusResult(BaseModel):
+    mlu_score: float
+    sentence_completeness_pct: float
+    context_understanding_score: float
+    development_summary: str
 
 
 def calculate_mlu_m(utterances: list[str]) -> float:
@@ -64,6 +78,18 @@ def calculate_mlu_m(utterances: list[str]) -> float:
         len(_kiwi.tokenize(utterance)) for utterance in valid_utterances
     )
     return round(min(total_morphemes / len(valid_utterances), _MLU_CAP), 2)
+
+
+def _extract_utterances(conversation: list[dict]) -> list[str]:
+    return [turn["message"] for turn in conversation if turn["role"] == "child"]
+
+
+def _format_conversation(conversation: list[dict]) -> str:
+    lines = []
+    for turn in conversation:
+        role = "아이" if turn["role"] == "child" else "AI"
+        lines.append(f"{role}: {turn['message']}")
+    return "\n".join(lines)
 
 
 def _compute_rule_metrics(utterances: list[str]) -> tuple[float, float]:
@@ -93,77 +119,75 @@ def _compute_rule_metrics(utterances: list[str]) -> tuple[float, float]:
     return mlu, rule_pct
 
 
-async def _call_sentence_completeness_llm(utterances: list[str]) -> float:
+async def _call_development_llm(conversation: list[dict]) -> _DevelopmentLLMResponse:
     """
-    아이 발화 목록을 LLM으로 평가해 문장 완성도 %를 반환합니다.
+    전체 대화를 단일 LLM 호출로 평가합니다.
 
     Returns:
-        sentence_completeness_pct (0.0 ~ 100.0).
+        _DevelopmentLLMResponse
 
     Raises:
         LLMException: LLM 호출 또는 파싱 실패 시.
-        ValueError: 반환값이 유효 범위(0~100)를 벗어날 시.
+        ValueError: 반환값이 유효 범위를 벗어날 시.
     """
-    utterances_text = "\n".join(f"- {u}" for u in utterances if u and len(u.strip()) >= 2)
-    prompt = SENTENCE_COMPLETENESS_PROMPT.format(utterances_text=utterances_text)
+    conversation_text = _format_conversation(conversation)
+    prompt = DEVELOPMENT_ANALYSIS_PROMPT.format(conversation_text=conversation_text)
 
     try:
         response = await _client.chat.completions.create(
             model=settings.gms_model,
             messages=[{"role": "user", "content": prompt}],
-            max_completion_tokens=1000,
+            max_completion_tokens=3000,
             response_format={"type": "json_object"},
         )
         content = response.choices[0].message.content or ""
         content = content.strip()
 
         try:
-            parsed = _SentenceCompletenessResponse.model_validate_json(content)
+            parsed = _DevelopmentLLMResponse.model_validate_json(content)
         except Exception:
-            logger.error(f"Sentence completeness parse error | raw: {content[:200]}")
+            logger.error(f"Development LLM parse error | raw: {content[:200]}")
             raise LLMException(
-                message="문장 완성도 LLM 응답 파싱 실패.",
+                message="언어 발달 LLM 응답 파싱 실패.",
                 data={"raw": content[:200]},
             )
-        return parsed.sentence_completeness_pct
+        return parsed
 
     except (LLMException, ValueError):
         raise
     except Exception as e:
-        logger.exception(f"Sentence completeness LLM error: {e}")
+        logger.exception(f"Development LLM error: {e}")
         raise LLMException(
-            message="문장 완성도 LLM 호출 중 오류가 발생했습니다.",
+            message="언어 발달 LLM 호출 중 오류가 발생했습니다.",
             data={"detail": str(e)},
         )
 
 
 def _apply_cross_validation_and_weight(rule_pct: float, llm_pct: float) -> float:
-    """
-    교차 검증 없이 가중 평균만 계산합니다.
-    재호출 여부는 orchestration 함수에서 결정합니다.
-    """
+    """가중 평균으로 최종 문장 완성도를 산출합니다."""
     final = rule_pct * 0.4 + llm_pct * 0.6
     return min(round(final, 1), 100.0)
 
 
-async def analyze_development_status(utterances: list[str]) -> dict:
+async def analyze_development_status(conversation: list[dict]) -> DevelopmentStatusResult:
     """
-    MLU-m과 문장 완성도를 병렬 계산합니다.
+    전체 대화를 분석하여 언어 발달 지표를 반환합니다.
 
-    Rule(Kiwi) + LLM 교차 검증 후 가중 평균으로 최종값을 산출합니다.
-    맥락 이해도와 발달 요약은 추후 브랜치에서 추가됩니다.
+    Rule(Kiwi) + LLM 교차 검증으로 문장 완성도를 산출하고,
+    맥락 이해도와 발달 요약은 LLM 단일 호출로 획득합니다.
 
     Args:
-        utterances: 아이의 발화 텍스트 리스트.
+        conversation: 전체 대화 [{"role": "child"|"ai", "message": str}, ...]
 
     Returns:
-        {"mlu_score": float, "sentence_completeness_pct": float}
+        DevelopmentStatusResult
     """
+    utterances = _extract_utterances(conversation)
     loop = asyncio.get_running_loop()
 
     rule_result, llm_result = await asyncio.gather(
         loop.run_in_executor(None, _compute_rule_metrics, utterances),
-        _call_sentence_completeness_llm(utterances),
+        _call_development_llm(conversation),
         return_exceptions=True,
     )
 
@@ -174,34 +198,36 @@ async def analyze_development_status(utterances: list[str]) -> dict:
 
     if isinstance(llm_result, BaseException):
         raw = getattr(llm_result, "data", {}).get("raw", "") if hasattr(llm_result, "data") else ""
-        logger.warning(f"문장 완성도 LLM 호출 실패, sentence_completeness_pct 생략: {llm_result} | raw: {raw!r}")
-        return {"mlu_score": mlu, "sentence_completeness_pct": None}
+        logger.warning(f"언어 발달 LLM 호출 실패: {llm_result} | raw: {raw!r}")
+        raise llm_result
 
-    llm_pct = llm_result
+    llm_pct = llm_result.sentence_completeness_pct
 
     if abs(rule_pct - llm_pct) >= _CROSS_VALIDATION_THRESHOLD:
         logger.warning(
             f"문장 완성도 교차 검증 차이 큼 (rule={rule_pct:.1f}, llm={llm_pct:.1f}), LLM 재호출"
         )
         try:
-            llm_pct_retry = await _call_sentence_completeness_llm(utterances)
+            llm_retry = await _call_development_llm(conversation)
+            llm_pct_retry = llm_retry.sentence_completeness_pct
             if abs(rule_pct - llm_pct_retry) >= _CROSS_VALIDATION_THRESHOLD:
                 logger.warning(
-                    f"재호출 후에도 차이 큼 (rule={rule_pct:.1f}, llm1={llm_pct:.1f}, llm2={llm_pct_retry:.1f}), LLM 두 결과 평균 사용"
+                    f"재호출 후에도 차이 큼 (rule={rule_pct:.1f}, llm={llm_pct_retry:.1f}), rule 우선 적용"
                 )
-                llm_pct = (llm_pct + llm_pct_retry) / 2
+                llm_pct = rule_pct
             else:
                 llm_pct = llm_pct_retry
+                llm_result = llm_retry
         except (LLMException, ValueError):
-            logger.warning("재호출 실패, 첫 번째 LLM 결과 유지")
-            pass
+            logger.warning("재호출 실패, rule 우선 적용")
+            llm_pct = rule_pct
 
     sentence_completeness_pct = _apply_cross_validation_and_weight(rule_pct, llm_pct)
+    context_understanding_score = round(llm_result.context_understanding_score, 1)
 
-    return {
-        "mlu_score": mlu,
-        "sentence_completeness_pct": sentence_completeness_pct,
-    }
-
-# TODO: 문맥 이해도 계산 구현
-# TODO: 발달 요약 구현
+    return DevelopmentStatusResult(
+        mlu_score=mlu,
+        sentence_completeness_pct=sentence_completeness_pct,
+        context_understanding_score=context_understanding_score,
+        development_summary=llm_result.development_summary,
+    )

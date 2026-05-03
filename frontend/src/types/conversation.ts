@@ -14,7 +14,7 @@ export type ChatConversationMessage = {
   messageId: number;
   senderType: 'USER' | 'SYSTEM' | string;
   content: string;
-  isInterrupted: boolean;
+  isInterrupted: boolean | null;
   createdAt: string;
 };
 
@@ -118,4 +118,19 @@ export type EndConversationResponse = {
   chatSessionId: string;
   actualDurationSeconds: number;
   endedAt: string;
+};
+
+export type GetConversationMessagesParams = {
+  profileId: number;
+  chatSessionId: string;
+  cursor?: number | null;
+  size?: number;
+  accessToken?: string | null;
+};
+
+export type ConversationMessagesPage = {
+  chatSessionId: string;
+  messages: ChatConversationMessage[];
+  hasNext: boolean;
+  nextCursor: number | null;
 };

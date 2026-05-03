@@ -1,6 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import {
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
+
 import { endConversation } from '../../api/conversation/endConversation';
+import { getConversationMessages } from '../../api/conversation/getConversationMessages';
 import { sendConversationMessage } from '../../api/conversation/sendConversationMessage';
 import { subscribeConversation } from '../../api/conversation/subscribeConversation';
 import {
@@ -15,12 +26,18 @@ import AnimatedCharacterPreview from '../../components/conversation/AnimatedChar
 import { useVADRecorder } from '../../hooks/useVADRecorder';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useConversationStore } from '../../store/useConversationStore';
-import type { ChatConversationCompletedEvent } from '../../types/conversation';
+import type {
+  ChatConversationCompletedEvent,
+  ChatConversationMessage,
+  ConversationMessage,
+} from '../../types/conversation';
 import type { ScreenName } from '../../types/navigation';
 import {
   getConversationStatusText,
   getVoiceButtonText,
 } from '../../utils/conversation/conversationDisplay';
+
+const HISTORY_PAGE_SIZE = 20;
 
 type ConversationScreenProps = {
   navigate: (screen: ScreenName) => void;
@@ -50,6 +67,35 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const setErrorMessage = useConversationStore(
     (state) => state.setErrorMessage,
   );
+
+  const historyQuery = useInfiniteQuery({
+    queryKey: ['conversationMessages', profileId, chatSessionId],
+    queryFn: ({ pageParam }) => {
+      if (!profileId || !chatSessionId) {
+        throw new Error('대화 세션 정보가 없습니다.');
+      }
+
+      return getConversationMessages({
+        profileId,
+        chatSessionId,
+        cursor: pageParam,
+        size: HISTORY_PAGE_SIZE,
+        accessToken,
+      });
+    },
+    enabled: isHistoryVisible && Boolean(profileId && chatSessionId),
+    initialPageParam: null as number | null,
+    getNextPageParam: (lastPage) =>
+      lastPage.hasNext ? lastPage.nextCursor : undefined,
+  });
+
+  const apiHistoryMessages = historyQuery.data
+    ? historyQuery.data.pages
+        .slice()
+        .reverse()
+        .flatMap((page) => page.messages)
+    : [];
+  const historyMessages = mergeMessages(apiHistoryMessages, messages);
 
   useEffect(() => {
     if (!profileId || !chatSessionId) {
@@ -213,10 +259,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         </View>
       ) : null}
 
-      <ScrollView
-        className="mt-5 flex-1"
-        contentContainerClassName="pb-6"
-      >
+      <ScrollView className="mt-5 flex-1" contentContainerClassName="pb-6">
         <AnimatedCharacterPreview character={character} />
       </ScrollView>
 
@@ -228,7 +271,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
 
       {isAwaitingAiResponse ? (
         <Text className="mb-3 text-center font-bold text-sm text-black/45">
-          AI 응답을 기다리고 있어요.
+          AI 응답을 기다리고 있어요
         </Text>
       ) : null}
 
@@ -271,8 +314,19 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       </Pressable>
 
       <ConversationHistoryModal
-        messages={messages}
+        errorMessage={
+          historyQuery.isError
+            ? historyQuery.error instanceof Error
+              ? historyQuery.error.message
+              : '대화 기록을 불러오지 못했습니다.'
+            : null
+        }
+        hasNextPage={Boolean(historyQuery.hasNextPage)}
+        isFetchingNextPage={historyQuery.isFetchingNextPage}
+        isLoading={historyQuery.isLoading}
+        messages={historyMessages}
         onClose={() => setIsHistoryVisible(false)}
+        onLoadMore={() => historyQuery.fetchNextPage()}
         visible={isHistoryVisible}
       />
     </View>
@@ -280,16 +334,39 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
 }
 
 function ConversationHistoryModal({
+  errorMessage,
+  hasNextPage,
+  isFetchingNextPage,
+  isLoading,
   messages,
   onClose,
+  onLoadMore,
   visible,
 }: {
-  messages: ReturnType<typeof useConversationStore.getState>['messages'];
+  errorMessage: string | null;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  isLoading: boolean;
+  messages: ConversationMessage[];
   onClose: () => void;
+  onLoadMore: () => void;
   visible: boolean;
 }) {
+  function handleHistoryScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    const offsetY = event.nativeEvent.contentOffset.y;
+
+    if (offsetY <= 24 && hasNextPage && !isFetchingNextPage && !isLoading) {
+      onLoadMore();
+    }
+  }
+
   return (
-    <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
+    <Modal
+      animationType="fade"
+      onRequestClose={onClose}
+      transparent
+      visible={visible}
+    >
       <View className="flex-1 bg-black/45 px-5 py-10">
         <View className="flex-1 rounded-2xl bg-background-base px-4 py-4">
           <View className="mb-4 flex-row items-center justify-between">
@@ -303,13 +380,23 @@ function ConversationHistoryModal({
             </Pressable>
           </View>
 
-          <ScrollView contentContainerClassName="gap-3 pb-3">
-            {messages.length === 0 ? (
-              <View className="rounded-2xl bg-white px-5 py-8">
-                <Text className="text-center font-bold text-lg text-black/45">
-                  아직 대화 기록이 없어요.
-                </Text>
-              </View>
+          <ScrollView
+            contentContainerClassName="gap-3 pb-3"
+            onScroll={handleHistoryScroll}
+            scrollEventThrottle={80}
+          >
+            {isFetchingNextPage ? (
+              <Text className="self-center rounded-xl bg-white px-5 py-3 font-extrabold text-sm text-black">
+                이전 기록을 불러오는 중...
+              </Text>
+            ) : null}
+
+            {isLoading ? (
+              <HistoryStateText text="대화 기록을 불러오고 있어요" />
+            ) : errorMessage ? (
+              <HistoryStateText isError text={errorMessage} />
+            ) : messages.length === 0 ? (
+              <HistoryStateText text="아직 대화 기록이 없어요" />
             ) : (
               messages.map((message) => (
                 <View
@@ -341,6 +428,41 @@ function ConversationHistoryModal({
         </View>
       </View>
     </Modal>
+  );
+}
+
+function HistoryStateText({
+  isError = false,
+  text,
+}: {
+  isError?: boolean;
+  text: string;
+}) {
+  return (
+    <View className="rounded-2xl bg-white px-5 py-8">
+      <Text
+        className={`text-center font-bold text-lg ${
+          isError ? 'text-error' : 'text-black/45'
+        }`}
+      >
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+function mergeMessages(
+  apiMessages: ChatConversationMessage[],
+  liveMessages: ConversationMessage[],
+): ConversationMessage[] {
+  const messageById = new Map<number, ConversationMessage>();
+
+  [...apiMessages, ...liveMessages].forEach((message) => {
+    messageById.set(message.messageId, message);
+  });
+
+  return Array.from(messageById.values()).sort(
+    (left, right) => left.messageId - right.messageId,
   );
 }
 

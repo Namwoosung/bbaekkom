@@ -33,6 +33,7 @@ ALLOWED_IMAGE_CONTENT_TYPES = {
     "image/webp",
 }
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
+MAX_IMAGE_PIXELS = 4096 * 4096
 LLM_IMAGE_MAX_SIDE = 768
 LLM_IMAGE_JPEG_QUALITY = 85
 MAX_GMS_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -52,8 +53,35 @@ async def generate_character_persona(
     request: CharacterPersonaGenerateRequest,
     image: UploadFile,
 ) -> CharacterPersonaGenerateResponse:
-    _validate_request(request)
     uploaded_image = await _read_required_cutout_image(image)
+    data = await generate_character_persona_data(request, uploaded_image)
+
+    return CharacterPersonaGenerateResponse(
+        status=200,
+        message="캐릭터 성격 정보 생성 성공",
+        data=data,
+    )
+
+
+async def generate_character_persona_from_bytes(
+    request: CharacterPersonaGenerateRequest,
+    image_bytes: bytes,
+    mime_type: str,
+    file_name: str = "cutout-image.png",
+) -> CharacterPersonaData:
+    uploaded_image = _prepare_required_cutout_image(
+        content=image_bytes,
+        mime_type=mime_type,
+        file_name=file_name,
+    )
+    return await generate_character_persona_data(request, uploaded_image)
+
+
+async def generate_character_persona_data(
+    request: CharacterPersonaGenerateRequest,
+    uploaded_image: UploadedCutoutImage,
+) -> CharacterPersonaData:
+    _validate_request(request)
 
     available_voice_types = sorted(VOICE_PROFILES.keys())
     llm_json = await _request_character_persona(
@@ -61,13 +89,7 @@ async def generate_character_persona(
         image=uploaded_image,
         available_voice_types=available_voice_types,
     )
-    data = _parse_character_persona(llm_json, request, available_voice_types)
-
-    return CharacterPersonaGenerateResponse(
-        status=200,
-        message="캐릭터 성격 정보 생성 성공",
-        data=data,
-    )
+    return _parse_character_persona(llm_json, request, available_voice_types)
 
 
 def _validate_request(request: CharacterPersonaGenerateRequest) -> None:
@@ -100,19 +122,31 @@ async def _read_required_cutout_image(file: UploadFile | None) -> UploadedCutout
             data={"field": "image"},
         )
 
-    if file.content_type not in ALLOWED_IMAGE_CONTENT_TYPES:
-        raise ValidationException(
-            message="Unsupported image content type.",
-            data={
-                "contentType": file.content_type,
-                "supportedContentTypes": sorted(ALLOWED_IMAGE_CONTENT_TYPES),
-            },
-        )
-
     try:
         content = await file.read()
     finally:
         await file.close()
+
+    return _prepare_required_cutout_image(
+        content=content,
+        mime_type=file.content_type or "",
+        file_name=file.filename or "cutout-image.png",
+    )
+
+
+def _prepare_required_cutout_image(
+    content: bytes,
+    mime_type: str,
+    file_name: str,
+) -> UploadedCutoutImage:
+    if mime_type not in ALLOWED_IMAGE_CONTENT_TYPES:
+        raise ValidationException(
+            message="Unsupported image content type.",
+            data={
+                "contentType": mime_type,
+                "supportedContentTypes": sorted(ALLOWED_IMAGE_CONTENT_TYPES),
+            },
+        )
 
     if not content:
         raise ValidationException(message="Uploaded image file is empty.")
@@ -124,8 +158,8 @@ async def _read_required_cutout_image(file: UploadFile | None) -> UploadedCutout
 
     return _prepare_llm_image(
         content=content,
-        mime_type=file.content_type,
-        file_name=file.filename or "cutout-image.png",
+        mime_type=mime_type,
+        file_name=file_name,
     )
 
 
@@ -205,6 +239,17 @@ def _build_gemini_persona_payload(
 def _prepare_llm_image(content: bytes, mime_type: str, file_name: str) -> UploadedCutoutImage:
     try:
         image = Image.open(io.BytesIO(content))
+        width, height = image.size
+        if width * height > MAX_IMAGE_PIXELS:
+            raise ValidationException(
+                message="Uploaded image pixel count is too large.",
+                data={
+                    "maxPixels": MAX_IMAGE_PIXELS,
+                    "actualPixels": width * height,
+                    "width": width,
+                    "height": height,
+                },
+            )
         image.load()
     except (UnidentifiedImageError, OSError) as exc:
         raise ValidationException(

@@ -15,6 +15,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from fastapi import UploadFile
+from PIL import Image
 
 from app.core.config import settings
 from app.core.exceptions import LLMException, ValidationException
@@ -23,6 +24,10 @@ from app.domains.vision_generator.prompts import DEFAULT_CHARACTER_PROMPT
 from app.domains.vision_generator.schemas import (
     CharacterGenerationData,
     CharacterGenerationResponse,
+    CharacterImageResponse,
+    FacePositionPartResponse,
+    FacePositionPartsResponse,
+    FacePositionResponse,
     FacePartBoundingBox,
     FacePartImage,
     FacePartPosition,
@@ -42,6 +47,10 @@ GEMINI_IMAGE_MODEL = "gemini-2.5-flash-image"
 GPT_IMAGE_PROVIDER = "gpt-image-1-mini"
 GPT_IMAGE_SIZE = "1024x1024"
 DEFAULT_IMAGE_PROVIDER = GPT_IMAGE_PROVIDER
+GPT_IMAGE_RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+GPT_IMAGE_MAX_ATTEMPTS = 2
+GPT_IMAGE_MAX_RETRY_DELAY_SECONDS = 60
+GPT_IMAGE_DEFAULT_RETRY_DELAY_SECONDS = 5
 
 
 @dataclass(frozen=True)
@@ -62,7 +71,7 @@ async def generate_character(
     file: UploadFile | None,
 ) -> CharacterGenerationResponse:
     uploaded_image = await _read_required_upload_image(file)
-    generated_image, final_prompt = await _generate_image_by_provider(
+    generated_image, _final_prompt = await _generate_image_by_provider(
         provider=DEFAULT_IMAGE_PROVIDER,
         image=uploaded_image,
     )
@@ -70,10 +79,7 @@ async def generate_character(
     return CharacterGenerationResponse(
         status=200,
         message="캐릭터 이미지 생성 성공",
-        data=CharacterGenerationData(
-            image=generated_image,
-            prompt=final_prompt,
-        ),
+        data=_build_character_generation_data(generated_image),
     )
 
 
@@ -84,13 +90,37 @@ async def generate_gpt_character_image(
         raise ValidationException(message="GMS_KEY가 설정되어 있지 않습니다.")
 
     final_prompt = _build_prompt()
-    response_json = await asyncio.to_thread(
-        _post_to_gpt_image_edit,
-        image,
-        final_prompt,
-    )
+    response_json = await _post_to_gpt_image_edit_with_retry(image, final_prompt)
     image = _extract_gpt_generated_image(response_json)
     return _attach_saved_image_metadata(image), final_prompt
+
+
+async def _post_to_gpt_image_edit_with_retry(
+    image: UploadedImage,
+    prompt: str,
+) -> dict:
+    for attempt in range(1, GPT_IMAGE_MAX_ATTEMPTS + 1):
+        try:
+            return await asyncio.to_thread(_post_to_gpt_image_edit, image, prompt)
+        except LLMException as error:
+            status_code = (error.data or {}).get("status_code")
+            if (
+                attempt >= GPT_IMAGE_MAX_ATTEMPTS
+                or status_code not in GPT_IMAGE_RETRYABLE_STATUS_CODES
+            ):
+                raise
+
+            delay_seconds = _retry_delay_from_llm_error(error)
+            logger.warning(
+                "Retrying GPT image edit after transient error. attempt=%s/%s status=%s delay=%ss",
+                attempt,
+                GPT_IMAGE_MAX_ATTEMPTS,
+                status_code,
+                delay_seconds,
+            )
+            await asyncio.sleep(delay_seconds)
+
+    raise LLMException(message="gpt-image-1-mini edit API 호출 재시도에 실패했습니다.")
 
 
 async def generate_character_image(
@@ -138,6 +168,67 @@ def _build_prompt() -> str:
     return DEFAULT_CHARACTER_PROMPT
 
 
+def _build_character_generation_data(
+    image: GeneratedCharacterImage,
+) -> CharacterGenerationData:
+    if image.inpainted_image is None or image.face_position is None:
+        raise LLMException(message="캐릭터 얼굴 위치 정보를 생성할 수 없습니다.")
+
+    inpainted_path = Path(image.inpainted_image.file_path)
+    if not inpainted_path.exists():
+        raise LLMException(
+            message="캐릭터 body_inpainted 이미지를 찾을 수 없습니다.",
+            data={"image_path": str(inpainted_path)},
+        )
+
+    image_bytes = inpainted_path.read_bytes()
+    with Image.open(inpainted_path) as inpainted:
+        width, height = inpainted.size
+
+    return CharacterGenerationData(
+        image=CharacterImageResponse(
+            mime_type="image/png",
+            width=width,
+            height=height,
+            base64=base64.b64encode(image_bytes).decode("utf-8"),
+        ),
+        face_position=_build_face_position_response(
+            face_position=image.face_position,
+            image_width=width,
+            image_height=height,
+        ),
+    )
+
+
+def _build_face_position_response(
+    face_position: dict[str, FacePartPosition],
+    image_width: int,
+    image_height: int,
+) -> FacePositionResponse:
+    return FacePositionResponse(
+        parts=FacePositionPartsResponse(
+            left_eye=_build_face_position_part(face_position["left_eye"], image_width, image_height),
+            right_eye=_build_face_position_part(face_position["right_eye"], image_width, image_height),
+            nose=_build_face_position_part(face_position["nose"], image_width, image_height),
+            mouth=_build_face_position_part(face_position["mouth"], image_width, image_height),
+        )
+    )
+
+
+def _build_face_position_part(
+    position: FacePartPosition,
+    image_width: int,
+    image_height: int,
+) -> FacePositionPartResponse:
+    return FacePositionPartResponse(
+        center_x=round(position.x / image_width, 4),
+        center_y=round(position.y / image_height, 4),
+        width=round(position.bbox.width / image_width, 4),
+        height=round(position.bbox.height / image_height, 4),
+        rotation=0,
+    )
+
+
 def _attach_saved_image_metadata(
     image: GeneratedCharacterImage,
 ) -> GeneratedCharacterImage:
@@ -159,12 +250,12 @@ def _attach_face_assets(
             image_path=saved_image.file_path,
             output_root=GENERATED_DIR,
         )
-    except Exception:
+    except Exception as error:
         logger.exception(
             "Failed to extract face assets from generated image. image_path=%s",
             saved_image.file_path,
         )
-        return
+        raise LLMException(message="캐릭터 얼굴 파츠 추출에 실패했습니다.") from error
 
     image.face_position = {
         name: FacePartPosition(
@@ -396,7 +487,7 @@ def _post_to_gpt_image_edit(image: UploadedImage, prompt: str) -> dict:
             try:
                 return json.loads(body_text)
             except json.JSONDecodeError as error:
-                image = _extract_gpt_raw_base64_image(body_text)
+                image = _extract_gpt_raw_base64_image(body_text) or _extract_raw_base64_image(body_text)
                 if image:
                     return {"data": [{"b64_json": image.base64_data}]}
 
@@ -432,6 +523,39 @@ def _build_gpt_image_edit_url() -> str:
 
 def _build_gemini_image_generation_url() -> str:
     return f"{settings.gms_gemini_base_url.rstrip('/')}/{GEMINI_IMAGE_MODEL}:generateContent"
+
+
+def _retry_delay_from_llm_error(error: LLMException) -> int:
+    data = error.data or {}
+    retry_after = _parse_retry_after_value(data.get("retry_after"))
+    if retry_after is None:
+        retry_after = _parse_retry_after_from_body(data.get("body"))
+    if retry_after is None:
+        retry_after = GPT_IMAGE_DEFAULT_RETRY_DELAY_SECONDS
+    return min(max(0, retry_after), GPT_IMAGE_MAX_RETRY_DELAY_SECONDS)
+
+
+def _parse_retry_after_from_body(body_text: object) -> int | None:
+    if not isinstance(body_text, str) or not body_text.strip():
+        return None
+    try:
+        body = json.loads(body_text)
+    except json.JSONDecodeError:
+        return None
+
+    retry_after = body.get("retry_after")
+    if retry_after is None and isinstance(body.get("error"), dict):
+        retry_after = body["error"].get("retry_after")
+    return _parse_retry_after_value(retry_after)
+
+
+def _parse_retry_after_value(value: object) -> int | None:
+    if value is None:
+        return None
+    try:
+        return int(float(str(value).strip()))
+    except ValueError:
+        return None
 
 
 def _read_response_text(response) -> str:

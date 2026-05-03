@@ -1,6 +1,6 @@
 import { Text, View } from 'react-native';
 
-import CharacterArtwork from '../collection/CharacterArtwork';
+import CompositedCharacterArtwork from '../character/CompositedCharacterArtwork';
 import type { CharacterDetail } from '../../types/character';
 
 type AnimatedCharacterPreviewProps = {
@@ -12,14 +12,18 @@ function AnimatedCharacterPreview({ character }: AnimatedCharacterPreviewProps) 
     <View className="rounded-2xl bg-white px-4 pb-4 pt-5">
       <View className="items-center">
         <View className="h-72 w-72 items-center justify-center overflow-hidden rounded-2xl bg-background-base">
-          <CharacterArtwork
-            imageUrl={character?.characterImageUrl ?? null}
-            sizeClassName="h-56 w-56"
+          <CompositedCharacterArtwork
+            baseImageUrl={
+              character?.baseImage?.imageUrl ?? character?.characterImageUrl
+            }
+            faceAssets={character?.faceAssets}
+            facePosition={character?.facePosition}
+            size={224}
           />
         </View>
 
         <Text className="mt-4 text-center font-extrabold text-2xl text-black">
-          {character?.characterName ?? '캐릭터'}
+          {character?.characterName ?? character?.objectName ?? '캐릭터'}
         </Text>
       </View>
     </View>

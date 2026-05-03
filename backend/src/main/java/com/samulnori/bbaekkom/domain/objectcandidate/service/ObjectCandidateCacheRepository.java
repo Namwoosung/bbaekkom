@@ -6,6 +6,7 @@ import com.samulnori.bbaekkom.common.exception.BbaekkomException;
 import com.samulnori.bbaekkom.common.exception.ErrorCode;
 import com.samulnori.bbaekkom.domain.objectcandidate.cache.ObjectCandidateCacheValue;
 import java.time.Duration;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
@@ -27,6 +28,28 @@ public class ObjectCandidateCacheRepository {
                     ttl);
         } catch (JsonProcessingException e) {
             throw new BbaekkomException(ErrorCode.OBJECT_CANDIDATE_STORAGE_FAILED);
+        } catch (RuntimeException e) {
+            throw new BbaekkomException(ErrorCode.OBJECT_CANDIDATE_STORAGE_FAILED);
+        }
+    }
+
+    public Optional<ObjectCandidateCacheValue> findByProfileIdAndCandidateId(Long profileId, String candidateId) {
+        try {
+            String value = redisTemplate.opsForValue().get(createKey(profileId, candidateId));
+            if (value == null || value.isBlank()) {
+                return Optional.empty();
+            }
+            return Optional.of(objectMapper.readValue(value, ObjectCandidateCacheValue.class));
+        } catch (JsonProcessingException e) {
+            throw new BbaekkomException(ErrorCode.OBJECT_CANDIDATE_STORAGE_FAILED);
+        } catch (RuntimeException e) {
+            throw new BbaekkomException(ErrorCode.OBJECT_CANDIDATE_STORAGE_FAILED);
+        }
+    }
+
+    public void delete(Long profileId, String candidateId) {
+        try {
+            redisTemplate.delete(createKey(profileId, candidateId));
         } catch (RuntimeException e) {
             throw new BbaekkomException(ErrorCode.OBJECT_CANDIDATE_STORAGE_FAILED);
         }

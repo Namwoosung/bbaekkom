@@ -3,9 +3,11 @@ package com.samulnori.bbaekkom.domain.objectcandidate.dto.response;
 import com.samulnori.bbaekkom.domain.objectcandidate.client.dto.response.ObjectCandidateAiBoundingBoxResponse;
 import lombok.Builder;
 import lombok.Getter;
+import lombok.extern.jackson.Jacksonized;
 
 @Getter
 @Builder
+@Jacksonized
 public class ObjectCandidateBoundingBoxResponse {
 
     private final Integer x;

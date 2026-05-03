@@ -42,6 +42,7 @@ ALLOWED_IMAGE_CONTENT_TYPES = {
     "image/png",
     "image/webp",
 }
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
 GEMINI_PROVIDER = "gemini"
 GEMINI_IMAGE_MODEL = "gemini-2.5-flash-image"
 GPT_IMAGE_PROVIDER = "gpt-image-1-mini"
@@ -71,16 +72,36 @@ async def generate_character(
     file: UploadFile | None,
 ) -> CharacterGenerationResponse:
     uploaded_image = await _read_required_upload_image(file)
-    generated_image, _final_prompt = await _generate_image_by_provider(
-        provider=DEFAULT_IMAGE_PROVIDER,
-        image=uploaded_image,
-    )
+    data = await generate_character_image_data(uploaded_image)
 
     return CharacterGenerationResponse(
         status=200,
         message="캐릭터 이미지 생성 성공",
-        data=_build_character_generation_data(generated_image),
+        data=data,
     )
+
+
+async def generate_character_image_data_from_bytes(
+    image_bytes: bytes,
+    mime_type: str,
+    file_name: str = "source-image.png",
+) -> CharacterGenerationData:
+    uploaded_image = _build_required_uploaded_image(
+        image_bytes=image_bytes,
+        mime_type=mime_type,
+        file_name=file_name,
+    )
+    return await generate_character_image_data(uploaded_image)
+
+
+async def generate_character_image_data(
+    uploaded_image: UploadedImage,
+) -> CharacterGenerationData:
+    generated_image, _final_prompt = await _generate_image_by_provider(
+        provider=DEFAULT_IMAGE_PROVIDER,
+        image=uploaded_image,
+    )
+    return _build_character_generation_data(generated_image)
 
 
 async def generate_gpt_character_image(
@@ -296,24 +317,42 @@ async def _read_required_upload_image(file: UploadFile | None) -> UploadedImage:
             data={"field": "file"},
         )
 
-    if file.content_type not in ALLOWED_IMAGE_CONTENT_TYPES:
-        raise ValidationException(
-            message="지원하지 않는 이미지 형식입니다. jpg, png, webp 이미지만 업로드해주세요.",
-            data={"content_type": file.content_type},
-        )
-
     try:
         image_bytes = await file.read()
     finally:
         await file.close()
 
+    return _build_required_uploaded_image(
+        image_bytes=image_bytes,
+        mime_type=file.content_type or "",
+        file_name=file.filename or "source-image.png",
+    )
+
+
+def _build_required_uploaded_image(
+    image_bytes: bytes,
+    mime_type: str,
+    file_name: str,
+) -> UploadedImage:
+    if mime_type not in ALLOWED_IMAGE_CONTENT_TYPES:
+        raise ValidationException(
+            message="지원하지 않는 이미지 형식입니다. jpg, png, webp 이미지만 업로드해주세요.",
+            data={"content_type": mime_type},
+        )
+
     if not image_bytes:
         raise ValidationException(message="업로드된 이미지 파일이 비어 있습니다.")
 
+    if len(image_bytes) > MAX_IMAGE_BYTES:
+        raise ValidationException(
+            message="업로드된 이미지 파일 크기가 허용 범위를 초과했습니다.",
+            data={"maxBytes": MAX_IMAGE_BYTES, "actualBytes": len(image_bytes)},
+        )
+
     return UploadedImage(
         content=image_bytes,
-        mime_type=file.content_type,
-        file_name=file.filename or "source-image.png",
+        mime_type=mime_type,
+        file_name=file_name,
     )
 
 

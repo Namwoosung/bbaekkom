@@ -19,6 +19,7 @@ from openai import AsyncOpenAI
 
 from app.core.config import settings
 from app.core.exceptions import LLMException
+from app.domains.report_service.prompts import SENTENCE_COMPLETENESS_PROMPT
 
 logger = logging.getLogger(__name__)
 
@@ -29,18 +30,6 @@ _CROSS_VALIDATION_THRESHOLD: float = 30.0
 _client = AsyncOpenAI(
     api_key=settings.gms_key,
     base_url=settings.gms_base_url,
-)
-
-_SENTENCE_COMPLETENESS_PROMPT = (
-    "아이의 발화 목록을 보고 의미 전달이 완전한 발화의 비율을 평가해줘.\n\n"
-    "## 아이 발화 목록\n"
-    "{utterances_text}\n\n"
-    "## 판단 기준\n"
-    "- 완성: 주어·서술어 또는 의도가 명확히 전달되는 발화\n"
-    "- 미완성: 단어 나열, 감탄사만으로 의도를 알 수 없는 발화\n\n"
-    "sentence_completeness_pct = (완성 발화 수 / 전체 발화 수) * 100\n\n"
-    "반드시 아래 JSON 형식으로만 출력하라. 다른 텍스트는 절대 포함하지 마라.\n"
-    '{{"sentence_completeness_pct": 75.0}}'
 )
 
 
@@ -105,13 +94,13 @@ async def _call_sentence_completeness_llm(utterances: list[str]) -> float:
         ValueError: 반환값이 유효 범위(0~100)를 벗어날 시.
     """
     utterances_text = "\n".join(f"- {u}" for u in utterances if u and len(u.strip()) >= 2)
-    prompt = _SENTENCE_COMPLETENESS_PROMPT.format(utterances_text=utterances_text)
+    prompt = SENTENCE_COMPLETENESS_PROMPT.format(utterances_text=utterances_text)
 
     try:
         response = await _client.chat.completions.create(
             model=settings.gms_model,
             messages=[{"role": "user", "content": prompt}],
-            max_completion_tokens=200,
+            max_completion_tokens=1000,
         )
         content = response.choices[0].message.content or ""
         content = content.strip()
@@ -175,7 +164,8 @@ async def analyze_development_status(utterances: list[str]) -> dict:
     mlu, rule_pct = rule_result
 
     if isinstance(llm_result, BaseException):
-        logger.warning(f"문장 완성도 LLM 호출 실패, sentence_completeness_pct 생략: {llm_result}")
+        raw = getattr(llm_result, "data", {}).get("raw", "") if hasattr(llm_result, "data") else ""
+        logger.warning(f"문장 완성도 LLM 호출 실패, sentence_completeness_pct 생략: {llm_result} | raw: {raw!r}")
         return {"mlu_score": mlu, "sentence_completeness_pct": None}
 
     llm_pct = llm_result

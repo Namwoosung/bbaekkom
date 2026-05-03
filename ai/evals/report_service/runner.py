@@ -55,19 +55,22 @@ def compute_development_direct(request_body: Dict[str, Any]) -> tuple[Dict[str, 
 
     Returns:
         (eval_response, raw_response) 튜플.
-        eval_response: mlu_score + sentence_completeness_pct 포함 — eval 지표 계산에 사용.
+        eval_response: development_status dict — eval 지표 계산에 사용.
         raw_response: utterance_tokens 포함 — raw_results.json 저장용.
     """
     import asyncio
     from app.domains.report_service.modules.development_analyzer import _kiwi, analyze_development_status
 
-    utterances = [
-        msg["content"]
+    conversation = [
+        {
+            "role": "child" if msg.get("sender_type") == "USER" else "ai",
+            "message": msg["content"],
+        }
         for session in request_body.get("chat_history", [])
         for msg in session.get("messages", [])
-        if msg.get("sender_type") == "USER"
     ]
 
+    utterances = [turn["message"] for turn in conversation if turn["role"] == "child"]
     utterance_tokens = []
     for utt in utterances:
         if not utt or not utt.strip():
@@ -79,7 +82,8 @@ def compute_development_direct(request_body: Dict[str, Any]) -> tuple[Dict[str, 
             "count": len(tokens),
         })
 
-    development_result = asyncio.run(analyze_development_status(utterances))
+    result = asyncio.run(analyze_development_status(conversation))
+    development_result = result.model_dump()
 
     eval_response = {"development_status": development_result}
     raw_response = {"development_status": {**development_result, "utterance_tokens": utterance_tokens}}

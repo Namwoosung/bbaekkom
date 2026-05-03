@@ -4,6 +4,8 @@ export type ChatSseEventName = 'init' | 'conversation' | 'end';
 
 export type ChatSseInitEvent = {
   status: 'CONNECTED' | string;
+  chatSessionId?: string;
+  character?: ConversationCharacterResource;
 };
 
 export type ChatSseEndEvent = {
@@ -67,6 +69,7 @@ export type ConversationState = {
   profileId: number | null;
   chatSessionId: string | null;
   character: CharacterDetail | null;
+  currentEmotion: string | null;
   connectionStatus: ConversationConnectionStatus;
   messages: ConversationMessage[];
   errorMessage: string | null;
@@ -82,8 +85,14 @@ export type ConversationState = {
     chatSessionId: string,
     character?: CharacterDetail | null,
   ) => void;
+  setConversationCharacter: (character: CharacterDetail | null) => void;
+  setCurrentEmotion: (emotion: string | null) => void;
   setChatSessionId: (chatSessionId: string) => void;
   setErrorMessage: (errorMessage: string | null) => void;
+};
+
+export type ConversationCharacterResource = CharacterDetail & {
+  baseImageUrl: string;
 };
 
 export type SubscribeConversationParams = {

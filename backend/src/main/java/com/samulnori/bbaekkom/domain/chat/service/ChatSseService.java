@@ -6,6 +6,7 @@ import com.samulnori.bbaekkom.common.exception.BbaekkomException;
 import com.samulnori.bbaekkom.common.exception.ErrorCode;
 import com.samulnori.bbaekkom.common.util.OwnershipValidator;
 import com.samulnori.bbaekkom.common.util.SqidsUtils;
+import com.samulnori.bbaekkom.domain.character.service.CharacterRenderResourceService;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatSubscribeResponse;
 import com.samulnori.bbaekkom.domain.chat.entity.ChatSession;
 import java.io.IOException;
@@ -24,6 +25,7 @@ public class ChatSseService {
 
     private final SqidsUtils sqidsUtils;
     private final OwnershipValidator ownershipValidator;
+    private final CharacterRenderResourceService characterRenderResourceService;
 
     private final Map<Long, SseEmitter> emitters = new ConcurrentHashMap<>();
 
@@ -41,6 +43,11 @@ public class ChatSseService {
 
         long timeoutMs = (chatSession.getRequestedTimerMinutes() + 5) * 60 * 1000L;
         SseEmitter emitter = new SseEmitter(timeoutMs);
+        ChatSubscribeResponse initData = ChatSubscribeResponse.builder()
+                .status(ChatSseStatus.CONNECTED)
+                .chatSessionId(encodedSessionId)
+                .character(characterRenderResourceService.getRenderResource(chatSession.getCharacter()))
+                .build();
 
         emitter.onCompletion(() -> {
             log.info("SSE connection completed - chatSessionId: {}", chatSessionId);
@@ -64,9 +71,6 @@ public class ChatSseService {
 
         log.info("SSE connection created - chatSessionId: {}, timeout: {}ms", chatSessionId, timeoutMs);
 
-        ChatSubscribeResponse initData = ChatSubscribeResponse.builder()
-                .status(ChatSseStatus.CONNECTED)
-                .build();
         sendToClient(chatSessionId, ChatSseEventType.INIT, initData);
 
         return emitter;
@@ -98,6 +102,7 @@ public class ChatSseService {
 
         ChatSubscribeResponse endData = ChatSubscribeResponse.builder()
                 .status(ChatSseStatus.DISCONNECTED)
+                .chatSessionId(sqidsUtils.encode(chatSessionId))
                 .build();
 
         try {

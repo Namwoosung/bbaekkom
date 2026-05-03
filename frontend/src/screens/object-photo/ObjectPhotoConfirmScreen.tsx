@@ -1,8 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { Alert, Image, Pressable, Text, View } from 'react-native';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import axios from 'axios';
 
+import { createCharacter } from '../../api/character/createCharacter';
 import { createObjectCandidate } from '../../api/character/createObjectCandidate';
+import type { ApiResponse } from '../../api/api';
+import CompositedCharacterArtwork from '../../components/character/CompositedCharacterArtwork';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useImageUploadModalStore } from '../../store/useImageUploadModalStore';
 import { useObjectPhotoStore } from '../../store/useObjectPhotoStore';
@@ -14,10 +18,17 @@ type ObjectPhotoConfirmScreenProps = {
 
 function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
   const requestedImageKeyRef = useRef<string | null>(null);
+  const queryClient = useQueryClient();
   const openImageUploadModal = useImageUploadModalStore((state) => state.open);
   const candidate = useObjectPhotoStore((state) => state.candidate);
+  const createdCharacter = useObjectPhotoStore(
+    (state) => state.createdCharacter,
+  );
   const selectedImage = useObjectPhotoStore((state) => state.selectedImage);
   const setCandidate = useObjectPhotoStore((state) => state.setCandidate);
+  const setCreatedCharacter = useObjectPhotoStore(
+    (state) => state.setCreatedCharacter,
+  );
   const clearSelectedImage = useObjectPhotoStore(
     (state) => state.clearSelectedImage,
   );
@@ -45,15 +56,49 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
       setCandidate(null);
       Alert.alert(
         '이미지 확인 실패',
-        error instanceof Error
-          ? error.message
-          : '이미지를 확인하지 못했습니다. 다시 시도해주세요.',
+        getApiErrorMessage(
+          error,
+          '이미지를 확인하지 못했습니다. 다시 시도해 주세요.',
+        ),
       );
     },
     onSuccess: (data) => {
       setCandidate(data.candidate);
+      setCreatedCharacter(null);
     },
   });
+
+  const characterMutation = useMutation({
+    mutationFn: () => {
+      if (!selectedProfileId) {
+        throw new Error('선택된 프로필이 없습니다.');
+      }
+      if (!candidate?.candidateId) {
+        throw new Error('확정할 객체 후보가 없습니다.');
+      }
+
+      return createCharacter({
+        profileId: selectedProfileId,
+        candidateId: candidate.candidateId,
+      });
+    },
+    onError: (error) => {
+      Alert.alert(
+        '캐릭터 생성 실패',
+        getApiErrorMessage(
+          error,
+          '캐릭터를 생성하지 못했습니다. 다시 시도해 주세요.',
+        ),
+      );
+    },
+    onSuccess: (character) => {
+      setCreatedCharacter(character);
+      queryClient.invalidateQueries({
+        queryKey: ['recentCharacter', selectedProfileId],
+      });
+    },
+  });
+
   const requestCandidate = candidateMutation.mutate;
 
   useEffect(() => {
@@ -70,19 +115,19 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
     requestCandidate();
   }, [requestCandidate, selectedImage?.uri, selectedProfileId]);
 
-  const isLoading = candidateMutation.isPending;
+  const isCheckingCandidate = candidateMutation.isPending;
+  const isCreatingCharacter = characterMutation.isPending;
+  const isBusy = isCheckingCandidate || isCreatingCharacter;
   const displayImageUri = candidate?.previewImageUrl ?? selectedImage?.uri;
   const hasCandidate = Boolean(candidate);
+  const hasCreatedCharacter = Boolean(createdCharacter);
 
   function handleConfirmPress() {
-    if (!candidate) {
+    if (!candidate || isBusy) {
       return;
     }
 
-    Alert.alert(
-      '후보 확인 완료',
-      `candidateId: ${candidate.candidateId}\n캐릭터 생성 API는 나중에 연결할게요.`,
-    );
+    characterMutation.mutate();
   }
 
   function handleBackHomePress() {
@@ -93,8 +138,18 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
   return (
     <View className="flex-1 bg-background-base px-4 py-8">
       <View className="mt-4 flex-1 bg-white">
-        <View className="flex-1 bg-background-base p-9">
-          {displayImageUri ? (
+        <View className="flex-1 items-center justify-center bg-background-base p-9">
+          {createdCharacter ? (
+            <CompositedCharacterArtwork
+              baseImageUrl={
+                createdCharacter.baseImage?.imageUrl ??
+                createdCharacter.characterImageUrl
+              }
+              faceAssets={createdCharacter.faceAssets}
+              facePosition={createdCharacter.facePosition}
+              size={280}
+            />
+          ) : displayImageUri ? (
             <Image
               accessibilityRole="image"
               className="h-full w-full"
@@ -104,7 +159,7 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
           ) : (
             <View className="h-full w-full items-center justify-center">
               <Text className="font-bold text-lg text-black/50">
-                선택한 사진이 없어요
+                선택된 사진이 없어요
               </Text>
             </View>
           )}
@@ -112,41 +167,55 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
 
         <View className="px-8 py-9">
           <Text className="text-center font-extrabold text-lg text-black">
-            {isLoading
-              ? '이미지에서 사물을 찾고 있어요'
-              : hasCandidate
-                ? '이 이미지로 친구를 만들어볼까요?'
-                : '확인할 수 있는 사물을 찾지 못했어요'}
+            {getStatusText({
+              hasCandidate,
+              hasCreatedCharacter,
+              isCheckingCandidate,
+              isCreatingCharacter,
+            })}
           </Text>
 
-          {candidate ? (
+          {createdCharacter ? (
             <Text className="mt-3 text-center font-bold text-sm text-black/45">
-              {candidate.objectName} · 신뢰도{' '}
-              {Math.round(candidate.confidence * 100)}%
+              {createdCharacter.objectName ?? '새 캐릭터'} 친구가 완성됐어요
+            </Text>
+          ) : candidate ? (
+            <Text className="mt-3 text-center font-bold text-sm text-black/45">
+              {candidate.objectName} · {Math.round(candidate.confidence * 100)}%
             </Text>
           ) : null}
 
           <View className="mt-8 gap-5">
-            <ConfirmActionButton
-              disabled={isLoading}
-              label="다시 업로드"
-              onPress={openImageUploadModal}
-              variant="muted"
-            />
-            {hasCandidate ? (
+            {hasCreatedCharacter ? (
               <ConfirmActionButton
-                disabled={isLoading}
-                label="확정"
-                onPress={handleConfirmPress}
-                variant="primary"
-              />
-            ) : (
-              <ConfirmActionButton
-                disabled={isLoading}
-                label={isLoading ? '확인 중...' : '홈으로'}
+                label="홈으로 가기"
                 onPress={handleBackHomePress}
                 variant="primary"
               />
+            ) : (
+              <>
+                <ConfirmActionButton
+                  disabled={isBusy}
+                  label="다시 업로드"
+                  onPress={openImageUploadModal}
+                  variant="muted"
+                />
+                {hasCandidate ? (
+                  <ConfirmActionButton
+                    disabled={isBusy}
+                    label={isCreatingCharacter ? '캐릭터 생성 중...' : '확정'}
+                    onPress={handleConfirmPress}
+                    variant="primary"
+                  />
+                ) : (
+                  <ConfirmActionButton
+                    disabled={isBusy}
+                    label={isCheckingCandidate ? '확인 중...' : '홈으로'}
+                    onPress={handleBackHomePress}
+                    variant="primary"
+                  />
+                )}
+              </>
             )}
           </View>
         </View>
@@ -190,6 +259,48 @@ function ConfirmActionButton({
       )}
     </Pressable>
   );
+}
+
+function getStatusText({
+  hasCandidate,
+  hasCreatedCharacter,
+  isCheckingCandidate,
+  isCreatingCharacter,
+}: {
+  hasCandidate: boolean;
+  hasCreatedCharacter: boolean;
+  isCheckingCandidate: boolean;
+  isCreatingCharacter: boolean;
+}) {
+  if (hasCreatedCharacter) {
+    return '캐릭터가 완성됐어요';
+  }
+
+  if (isCreatingCharacter) {
+    return '캐릭터를 만들고 있어요';
+  }
+
+  if (isCheckingCandidate) {
+    return '이미지에서 사물을 찾고 있어요';
+  }
+
+  if (hasCandidate) {
+    return '이 이미지로 친구를 만들어볼까요?';
+  }
+
+  return '확인할 수 있는 사물을 찾지 못했어요';
+}
+
+function getApiErrorMessage(error: unknown, fallback: string) {
+  if (axios.isAxiosError<ApiResponse<unknown>>(error)) {
+    return error.response?.data?.message ?? fallback;
+  }
+
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return fallback;
 }
 
 export default ObjectPhotoConfirmScreen;

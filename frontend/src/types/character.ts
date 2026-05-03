@@ -4,13 +4,87 @@ export type CharacterSummary = {
   characterImageUrl: string | null;
 };
 
-export type CharacterDetail = CharacterSummary & {
+export type CharacterFacePartPosition = {
+  centerX: number;
+  centerY: number;
+  width: number;
+  height: number;
+  rotation: number;
+};
+
+export type CharacterFacePosition = {
+  coordinateType: 'NORMALIZED' | string;
+  parts: {
+    leftEye: CharacterFacePartPosition;
+    rightEye: CharacterFacePartPosition;
+    nose: CharacterFacePartPosition;
+    mouth: CharacterFacePartPosition;
+  };
+};
+
+export type CharacterFacePartMetadata = {
+  file: string;
+  role: string;
+  naturalSize: {
+    width: number;
+    height: number;
+  };
+  anchor: {
+    x: number;
+    y: number;
+    type: string;
+  };
+  core: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    centerX: number;
+    centerY: number;
+  };
+  rotation: number;
+};
+
+export type CharacterFacePartKey = 'leftEye' | 'rightEye' | 'nose' | 'mouth';
+
+export type CharacterFacePartMetadataMap = Record<
+  CharacterFacePartKey,
+  CharacterFacePartMetadata
+>;
+
+export type CharacterFaceAssets = {
+  emotion: string;
+  leftEyeImageUrl: string;
+  rightEyeImageUrl: string;
+  noseImageUrl: string;
+  mouthImageUrl: string;
+  partMetadata: CharacterFacePartMetadataMap;
+};
+
+export type CharacterBaseImage = {
+  imageUrl: string;
+};
+
+export type CharacterPersonality = {
   personalityId: number;
+  personalityName: string;
+};
+
+export type CharacterDetail = CharacterSummary & {
+  personalityId?: number;
+  personality?: CharacterPersonality;
   objectName: string | null;
-  lastChatAt: string | null;
-  lastTimerMinutes: number | null;
+  speakingStyle?: string;
+  voiceType?: string;
+  baseImage?: CharacterBaseImage;
+  thumbnailImageUrl?: string;
+  defaultEmotion?: string;
+  faceAssets?: CharacterFaceAssets;
+  facePosition?: CharacterFacePosition;
+  lastChatAt?: string | null;
+  lastTimerMinutes?: number | null;
   createdAt: string;
-  updatedAt: string;
+  updatedAt?: string;
 };
 
 export type CharacterPage = {
@@ -67,6 +141,27 @@ export type ObjectCandidateRequestImage = {
   uri: string;
   fileName?: string | null;
   type?: string | null;
+};
+
+export type CreateCharacterRequest = {
+  candidateId: string;
+};
+
+export type CreateCharacterResult = {
+  profileId: number;
+  characterId: number;
+  characterName: string | null;
+  objectName: string | null;
+  personality: CharacterPersonality;
+  speakingStyle: string;
+  voiceType: string;
+  baseImage: CharacterBaseImage;
+  thumbnailImageUrl: string;
+  defaultEmotion: string;
+  faceAssets: CharacterFaceAssets;
+  facePosition: CharacterFacePosition;
+  createdAt: string;
+  characterImageUrl?: string | null;
 };
 
 export type HiddenPrompt = {

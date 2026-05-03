@@ -1,10 +1,18 @@
-import { useEffect, useRef } from 'react';
-import { Alert, Image, Pressable, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Alert,
+  Image,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 
 import { createCharacter } from '../../api/character/createCharacter';
 import { createObjectCandidate } from '../../api/character/createObjectCandidate';
+import { updateCharacterName } from '../../api/character/updateCharacterName';
 import type { ApiResponse } from '../../api/api';
 import CompositedCharacterArtwork from '../../components/character/CompositedCharacterArtwork';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
@@ -12,11 +20,14 @@ import { useImageUploadModalStore } from '../../store/useImageUploadModalStore';
 import { useObjectPhotoStore } from '../../store/useObjectPhotoStore';
 import type { ScreenName } from '../../types/navigation';
 
+const MAX_CHARACTER_NAME_LENGTH = 20;
+
 type ObjectPhotoConfirmScreenProps = {
   navigate: (screen: ScreenName) => void;
 };
 
 function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
+  const [characterName, setCharacterName] = useState('');
   const requestedImageKeyRef = useRef<string | null>(null);
   const queryClient = useQueryClient();
   const openImageUploadModal = useImageUploadModalStore((state) => state.open);
@@ -65,6 +76,7 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
     onSuccess: (data) => {
       setCandidate(data.candidate);
       setCreatedCharacter(null);
+      setCharacterName('');
     },
   });
 
@@ -99,6 +111,53 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
     },
   });
 
+  const nameMutation = useMutation({
+    mutationFn: () => {
+      const trimmedName = characterName.trim();
+
+      if (!selectedProfileId) {
+        throw new Error('선택된 프로필이 없습니다.');
+      }
+      if (!createdCharacter) {
+        throw new Error('이름을 설정할 캐릭터가 없습니다.');
+      }
+      if (!trimmedName) {
+        throw new Error('캐릭터 이름을 입력해 주세요.');
+      }
+      if (trimmedName.length > MAX_CHARACTER_NAME_LENGTH) {
+        throw new Error('캐릭터 이름은 최대 20자까지 입력할 수 있어요.');
+      }
+
+      return updateCharacterName({
+        profileId: selectedProfileId,
+        characterId: createdCharacter.characterId,
+        characterName: trimmedName,
+      });
+    },
+    onError: (error) => {
+      Alert.alert(
+        '이름 설정 실패',
+        getApiErrorMessage(
+          error,
+          '캐릭터 이름을 저장하지 못했습니다. 다시 시도해 주세요.',
+        ),
+      );
+    },
+    onSuccess: (data) => {
+      if (createdCharacter) {
+        setCreatedCharacter({
+          ...createdCharacter,
+          characterName: data.characterName,
+        });
+      }
+      queryClient.invalidateQueries({
+        queryKey: ['recentCharacter', selectedProfileId],
+      });
+      clearSelectedImage();
+      navigate('Home');
+    },
+  });
+
   const requestCandidate = candidateMutation.mutate;
 
   useEffect(() => {
@@ -117,10 +176,17 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
 
   const isCheckingCandidate = candidateMutation.isPending;
   const isCreatingCharacter = characterMutation.isPending;
-  const isBusy = isCheckingCandidate || isCreatingCharacter;
+  const isSavingName = nameMutation.isPending;
+  const isBusy = isCheckingCandidate || isCreatingCharacter || isSavingName;
   const displayImageUri = candidate?.previewImageUrl ?? selectedImage?.uri;
   const hasCandidate = Boolean(candidate);
   const hasCreatedCharacter = Boolean(createdCharacter);
+  const trimmedName = characterName.trim();
+  const canSaveName =
+    hasCreatedCharacter &&
+    trimmedName.length > 0 &&
+    trimmedName.length <= MAX_CHARACTER_NAME_LENGTH &&
+    !isBusy;
 
   function handleConfirmPress() {
     if (!candidate || isBusy) {
@@ -172,13 +238,27 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
               hasCreatedCharacter,
               isCheckingCandidate,
               isCreatingCharacter,
+              isSavingName,
             })}
           </Text>
 
           {createdCharacter ? (
-            <Text className="mt-3 text-center font-bold text-sm text-black/45">
-              {createdCharacter.objectName ?? '새 캐릭터'} 친구가 완성됐어요
-            </Text>
+            <View className="mt-5">
+              <TextInput
+                accessibilityLabel="캐릭터 이름"
+                className="rounded-2xl border-2 border-zinc-300 bg-white px-4 py-4 text-center font-extrabold text-xl text-black"
+                editable={!isSavingName}
+                maxLength={MAX_CHARACTER_NAME_LENGTH}
+                onChangeText={setCharacterName}
+                placeholder="이름을 지어주세요"
+                placeholderTextColor="rgba(0,0,0,0.35)"
+                returnKeyType="done"
+                value={characterName}
+              />
+              <Text className="mt-2 text-right font-bold text-xs text-black/35">
+                {trimmedName.length}/{MAX_CHARACTER_NAME_LENGTH}
+              </Text>
+            </View>
           ) : candidate ? (
             <Text className="mt-3 text-center font-bold text-sm text-black/45">
               {candidate.objectName} · {Math.round(candidate.confidence * 100)}%
@@ -188,8 +268,9 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
           <View className="mt-8 gap-5">
             {hasCreatedCharacter ? (
               <ConfirmActionButton
-                label="홈으로 가기"
-                onPress={handleBackHomePress}
+                disabled={!canSaveName}
+                label={isSavingName ? '이름 저장 중...' : '이름 정하기'}
+                onPress={() => nameMutation.mutate()}
                 variant="primary"
               />
             ) : (
@@ -266,14 +347,20 @@ function getStatusText({
   hasCreatedCharacter,
   isCheckingCandidate,
   isCreatingCharacter,
+  isSavingName,
 }: {
   hasCandidate: boolean;
   hasCreatedCharacter: boolean;
   isCheckingCandidate: boolean;
   isCreatingCharacter: boolean;
+  isSavingName: boolean;
 }) {
+  if (isSavingName) {
+    return '이름을 저장하고 있어요';
+  }
+
   if (hasCreatedCharacter) {
-    return '캐릭터가 완성됐어요';
+    return '새 친구 이름을 지어주세요';
   }
 
   if (isCreatingCharacter) {

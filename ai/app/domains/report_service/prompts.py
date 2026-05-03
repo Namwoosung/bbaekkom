@@ -58,8 +58,24 @@ SYSTEM_REPORT_PROMPT = (
     "}}\n"
 )
 
-# ── development_analyzer (추후 구현) ──────────────────────────────────
-# DEVELOPMENT_ANALYSIS_PROMPT = ""
+# ── development_analyzer ─────────────────────────────────────────────
+SENTENCE_COMPLETENESS_PROMPT = (
+    "아이의 발화 목록을 보고 의미 전달이 완전한 발화의 비율을 평가해줘.\n\n"
+
+    "## 아이 발화 목록\n"
+    "{utterances_text}\n\n"
+
+    "## 판단 기준\n"
+    "- 완성: 주어·서술어 또는 의도가 명확히 전달되는 발화\n"
+    "- 미완성: 단어 나열, 감탄사만으로 의도를 알 수 없는 발화\n\n"
+
+    "sentence_completeness_pct = (완성 발화 수 / 전체 발화 수) * 100\n\n"
+
+    "반드시 아래 JSON 형식만 출력하라. 다른 텍스트는 포함하지 마.\n"
+    "{{\n"
+    "  \"sentence_completeness_pct\": 75.0\n"
+    "}}\n"
+)
 
 # ── emotion_analyzer (추후 구현) ──────────────────────────────────────
 # EMOTION_ANALYSIS_PROMPT = ""

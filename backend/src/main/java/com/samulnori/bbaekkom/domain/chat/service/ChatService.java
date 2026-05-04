@@ -215,11 +215,16 @@ public class ChatService {
 
     private ChatSession findOwnedChatSession(Long userId, Long profileId, String encodedSessionId) {
         Long chatSessionId = sqidsUtils.decode(encodedSessionId);
+
         if (chatSessionId == null) {
             throw new BbaekkomException(ErrorCode.CHAT_SESSION_NOT_FOUND);
         }
 
-        return ownershipValidator.validateChatSessionOwnerInProfile(profileId, chatSessionId, userId);
+        try {
+            return ownershipValidator.validateChatSessionOwnerInProfile(profileId, chatSessionId, userId);
+        } catch (BbaekkomException e) {
+            throw e;
+        }
     }
 
     private ChatAiMessageRequest createAiMessageRequest(MultipartFile audio) {

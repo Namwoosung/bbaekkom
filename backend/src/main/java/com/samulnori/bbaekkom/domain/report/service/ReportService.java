@@ -74,8 +74,8 @@ public class ReportService {
         LocalDate startDate = yearMonth.atDay(1);
         LocalDate endDate = yearMonth.atEndOfMonth();
 
-        // 1. 해당 월에 생성된 ChatSessions 조회
-        List<ChatSession> chatSessions = chatSessionRepository.findByProfileIdAndDateRange(
+        // 1. 해당 월에 생성된 리포트 조회 가능한 ChatSessions 조회
+        List<ChatSession> chatSessions = chatSessionRepository.findReportableSessionsByProfileIdAndDateRange(
                 profileId, 
                 startDate.atStartOfDay(), 
                 endDate.plusDays(1).atStartOfDay()
@@ -137,11 +137,11 @@ public class ReportService {
     public DailyReportListResponse getDailyReportList(Long userId, Long profileId, LocalDate date) {
         ownershipValidator.validateProfileOwner(profileId, userId);
 
-        // 1. 해당 날짜의 ChatSessions 조회
+        // 1. 해당 날짜의 리포트 조회 가능한 ChatSessions 조회
         LocalDateTime startDate = date.atStartOfDay();
         LocalDateTime endDate = date.plusDays(1).atStartOfDay();
         
-        List<ChatSession> chatSessions = chatSessionRepository.findByProfileIdAndDateRange(
+        List<ChatSession> chatSessions = chatSessionRepository.findReportableSessionsByProfileIdAndDateRange(
                 profileId, startDate, endDate
         );
 

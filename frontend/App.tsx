@@ -324,7 +324,7 @@ function CurrentScreen({
     case 'ProfileOnboarding':
       return <ProfileOnboardingScreen navigate={navigate} />;
     case 'Collection':
-      return <CollectionScreen />;
+      return <CollectionScreen navigate={navigate} />;
     case 'Report':
       return (
         <ReportScreen

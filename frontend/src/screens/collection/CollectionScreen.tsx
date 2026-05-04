@@ -8,6 +8,7 @@ import { getCharacter } from '../../api/character/getCharacter';
 import { getCharacters } from '../../api/character/getCharacters';
 import { getHiddenPrompts } from '../../api/character/getHiddenPrompts';
 import { updateHiddenPrompt } from '../../api/character/updateHiddenPrompt';
+import { startConversation } from '../../api/conversation/startConversation';
 import CharacterCard from '../../components/collection/CharacterCard';
 import CharacterDetailModal from '../../components/collection/CharacterDetailModal';
 import CharacterLoadingState from '../../components/collection/CharacterLoadingState';
@@ -16,7 +17,9 @@ import CollectionHero from '../../components/collection/CollectionHero';
 import EmptyCharacterState from '../../components/collection/EmptyCharacterState';
 import TimerModal from '../../components/collection/TimerModal';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
+import { useConversationStore } from '../../store/useConversationStore';
 import type { HiddenPrompt } from '../../types/character';
+import type { ScreenName } from '../../types/navigation';
 import {
   findSelectedCharacter,
   getCharacterMinutes,
@@ -29,8 +32,11 @@ const DEFAULT_TIMER_MINUTES = 15;
 const HIDDEN_PROMPT_LIMIT = 10;
 const HIDDEN_PROMPT_MAX_LENGTH = 300;
 
-function CollectionScreen() {
+function CollectionScreen({ navigate }: { navigate: (screen: ScreenName) => void }) {
   const queryClient = useQueryClient();
+  const setConversation = useConversationStore(
+    (state) => state.setConversation,
+  );
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(
     null,
   );
@@ -139,6 +145,32 @@ function CollectionScreen() {
   const selectedCharacter =
     selectedCharacterQuery.data ??
     findSelectedCharacter(selectedCharacterId, characters);
+
+  const startConversationMutation = useMutation({
+    mutationFn: () => {
+      if (!selectedProfileId || !selectedCharacterQuery.data) {
+        throw new Error('대화를 시작할 캐릭터 정보가 없습니다.');
+      }
+
+      return startConversation(selectedProfileId, {
+        characterId: selectedCharacterQuery.data.characterId,
+        requestedTimerMinutes: timerMinutes,
+      });
+    },
+    onSuccess: (data) => {
+      if (!selectedProfileId || !selectedCharacterQuery.data) {
+        return;
+      }
+
+      setConversation(
+        selectedProfileId,
+        data.chatSessionId,
+        data.character ?? selectedCharacterQuery.data,
+      );
+      closeCharacterDetail();
+      navigate('Conversation');
+    },
+  });
 
   useEffect(() => {
     if (!selectedCharacterQuery.data) {
@@ -323,6 +355,7 @@ function CollectionScreen() {
         editingPrompt={editingPrompt}
         isSettingsVisible={isDetailSettingsVisible}
         isLoading={selectedCharacterQuery.isLoading}
+        isStartingConversation={startConversationMutation.isPending}
         isPromptEditorVisible={isPromptEditorVisible}
         hiddenPromptLimit={HIDDEN_PROMPT_LIMIT}
         hiddenPromptMaxLength={HIDDEN_PROMPT_MAX_LENGTH}
@@ -341,6 +374,7 @@ function CollectionScreen() {
         onEditPrompt={openPromptEditor}
         onNewPromptPress={() => openPromptEditor()}
         onSettingsPress={() => setIsDetailSettingsVisible(true)}
+        onStartConversationPress={() => startConversationMutation.mutate()}
         onTimerPress={() => setIsTimerModalVisible(true)}
         promptActionErrorMessage={promptActionErrorMessage}
         promptDraft={promptDraft}

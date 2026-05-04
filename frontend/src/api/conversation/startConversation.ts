@@ -1,4 +1,5 @@
 import { api, type ApiResponse } from '../api';
+import type { ConversationCharacterResource } from '../../types/conversation';
 
 export interface StartConversationRequest {
   characterId: number;
@@ -7,6 +8,7 @@ export interface StartConversationRequest {
 
 export interface StartConversationResponse {
   chatSessionId: string;
+  character: ConversationCharacterResource;
 }
 
 export async function startConversation(

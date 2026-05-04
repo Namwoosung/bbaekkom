@@ -77,10 +77,11 @@ export type CharacterDetail = CharacterSummary & {
   objectName: string | null;
   speakingStyle?: string;
   voiceType?: string;
+  baseImageUrl?: string;
   baseImage?: CharacterBaseImage;
   thumbnailImageUrl?: string | null;
   defaultEmotion?: string;
-  faceAssets?: CharacterFaceAssets;
+  faceAssets?: CharacterFaceAssets | CharacterFaceAssets[];
   facePosition?: CharacterFacePosition;
   lastChatAt?: string | null;
   lastTimerMinutes?: number | null;

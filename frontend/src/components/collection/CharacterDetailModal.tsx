@@ -31,6 +31,7 @@ function CharacterDetailModal({
   hiddenPromptMaxLength,
   isSettingsVisible,
   isLoading,
+  isStartingConversation,
   isPromptEditorVisible,
   isPromptSaving,
   onCancelPromptEdit,
@@ -41,6 +42,7 @@ function CharacterDetailModal({
   onEditPrompt,
   onNewPromptPress,
   onSettingsPress,
+  onStartConversationPress,
   timerMinutes,
   onClose,
   onTimerPress,
@@ -60,6 +62,7 @@ function CharacterDetailModal({
   hiddenPromptMaxLength: number;
   isSettingsVisible: boolean;
   isLoading: boolean;
+  isStartingConversation: boolean;
   isPromptEditorVisible: boolean;
   isPromptSaving: boolean;
   onCancelPromptEdit: () => void;
@@ -70,6 +73,7 @@ function CharacterDetailModal({
   onEditPrompt: (prompt: HiddenPrompt) => void;
   onNewPromptPress: () => void;
   onSettingsPress: () => void;
+  onStartConversationPress: () => void;
   timerMinutes: number;
   onClose: () => void;
   onTimerPress: () => void;
@@ -289,8 +293,10 @@ function CharacterDetailModal({
 
                   <Pressable
                     accessibilityRole="button"
+                    accessibilityState={{ disabled: isStartingConversation }}
                     className="mt-6 rounded-3xl bg-profile-yellow py-5 shadow-sm"
-                    onPress={onClose}
+                    disabled={isStartingConversation || isLoading}
+                    onPress={onStartConversationPress}
                   >
                     <Text className="text-center font-extrabold text-lg text-black">
                       같이 놀기

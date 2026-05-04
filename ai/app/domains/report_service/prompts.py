@@ -59,21 +59,37 @@ SYSTEM_REPORT_PROMPT = (
 )
 
 # ── development_analyzer ─────────────────────────────────────────────
-SENTENCE_COMPLETENESS_PROMPT = (
-    "아이의 발화 목록을 보고 의미 전달이 완전한 발화의 비율을 평가해줘.\n\n"
+DEVELOPMENT_ANALYSIS_PROMPT = (
+    "너는 아동 발달 전문가야. 아이와 AI 사물 친구의 대화를 보고 아이의 언어 발달 지표를 평가해줘.\n\n"
 
-    "## 아이 발화 목록\n"
-    "{utterances_text}\n\n"
+    "## 대화 기록\n"
+    "{conversation_text}\n\n"
 
-    "## 판단 기준\n"
+    "## 평가 항목\n\n"
+
+    "### 1. 문장 완성도 (sentence_completeness_pct)\n"
+    "아이 발화만을 대상으로 평가한다.\n"
     "- 완성: 주어·서술어 또는 의도가 명확히 전달되는 발화\n"
-    "- 미완성: 단어 나열, 감탄사만으로 의도를 알 수 없는 발화\n\n"
+    "- 미완성: 단어 나열, 감탄사만으로 의도를 알 수 없는 발화\n"
+    "sentence_completeness_pct = (완성 발화 수 / 전체 아이 발화 수) * 100\n\n"
 
-    "sentence_completeness_pct = (완성 발화 수 / 전체 발화 수) * 100\n\n"
+    "### 2. 맥락 이해도 (context_understanding_score, 0~5점)\n"
+    "AI의 질문에 아이가 얼마나 적절하게 대응했는지를 측정한다.\n"
+    "- 5점: 질문에 정확히 답하고 자신의 생각/감정을 덧붙여 대화를 확장\n"
+    "- 4점: 질문에 적절히 대답\n"
+    "- 3점: 관련 단어를 언급하지만 단답형이거나 핵심 답변 부족\n"
+    "- 2점: 질문과 연관은 있지만 동문서답\n"
+    "- 1점: 질문과 전혀 무관하거나 주제 이탈\n"
+    "- 0점: 무응답\n\n"
+
+    "### 3. 발달 요약 (development_summary)\n"
+    "위 두 지표를 종합하여 아이의 언어 발달 상태를 2~3문장으로 요약한다.\n\n"
 
     "반드시 아래 JSON 형식만 출력하라. 다른 텍스트는 포함하지 마.\n"
     "{{\n"
-    "  \"sentence_completeness_pct\": 75.0\n"
+    "  \"sentence_completeness_pct\": 75.0,\n"
+    "  \"context_understanding_score\": 3.5,\n"
+    "  \"development_summary\": \"아이는 대화에서 ...\"\n"
     "}}\n"
 )
 

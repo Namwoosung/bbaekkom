@@ -18,8 +18,6 @@ export type UpdateProfileRequest = {
   developmentLevel?: number;
 };
 
-export type UpdateMyPageProfilePayload = UpdateProfileRequest;
-
 export type UpdateMyPageProfileResult = UpdateProfileResult;
 
 export type EditableProfileGender = 'MALE' | 'FEMALE' | null;
@@ -121,7 +119,7 @@ export type UpdatePinVariables = {
 
 export type UpdateMyPageProfileVariables = {
   profileId: number;
-  payload: UpdateMyPageProfilePayload;
+  payload: UpdateProfileRequest;
 };
 
 export type WithdrawAccountResult = null;

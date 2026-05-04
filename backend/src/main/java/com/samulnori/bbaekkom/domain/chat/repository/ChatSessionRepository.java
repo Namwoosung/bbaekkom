@@ -38,4 +38,16 @@ public interface ChatSessionRepository extends JpaRepository<ChatSession, Long> 
             @Param("profileId") Long profileId,
             @Param("startDate") LocalDateTime startDate,
             @Param("endDate") LocalDateTime endDate);
+
+    @Query("SELECT cs FROM ChatSession cs " +
+           "JOIN cs.character c " +
+           "WHERE c.profile.id = :profileId " +
+           "AND cs.startedAt >= :startDate AND cs.startedAt < :endDate " +
+           "AND cs.isActive = false " +
+           "AND cs.endedAt IS NOT NULL " +
+           "AND cs.conversationSummary IS NOT NULL")
+    List<ChatSession> findReportableSessionsByProfileIdAndDateRange(
+            @Param("profileId") Long profileId,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate);
 }

@@ -54,7 +54,7 @@ def _build_chat_history_text(chat_history: List[ChatSession]) -> str:
         if session.character_info.hidden_prompt:
             lines.append(f"  캐릭터 지침: {session.character_info.hidden_prompt}")
         for msg in session.messages:
-            role = "아이" if msg.sender_type == "USER" else "AI"
+            role = "아이" if msg.sender_type == "USER" else "캐릭터"
             lines.append(f"  {role}: {msg.content}")
         lines.append("")
     return "\n".join(lines).strip()

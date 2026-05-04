@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { updateMyPageProfile } from '../../api/mypage/updateProfile';
+import { updateProfile } from '../../api/mypage/updateProfile';
 import type { UpdateMyPageProfileVariables } from '../../types/mypage';
 
 export function useUpdateProfile() {
@@ -7,7 +7,7 @@ export function useUpdateProfile() {
 
   return useMutation({
     mutationFn: ({ profileId, payload }: UpdateMyPageProfileVariables) =>
-      updateMyPageProfile(profileId, payload),
+      updateProfile(profileId, payload),
     onSuccess: (profile) => {
       queryClient.setQueryData(
         ['mypage', 'profile', profile.profileId],

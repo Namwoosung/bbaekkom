@@ -1,10 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getDailyReports } from '../../api/report/getDailyReports';
-
-type UseDailyReportsParams = {
-  profileId: number | null;
-  date: string;
-};
+import type { UseDailyReportsParams } from '../../types/report';
 
 export function useDailyReports({ profileId, date }: UseDailyReportsParams) {
   return useQuery({

@@ -6,13 +6,7 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-
-type WithdrawModalProps = {
-  visible: boolean;
-  isDeleting: boolean;
-  onClose: () => void;
-  onConfirm: () => Promise<void>;
-};
+import type { WithdrawModalProps } from '../../types/mypage';
 
 function WithdrawModal({
   visible,

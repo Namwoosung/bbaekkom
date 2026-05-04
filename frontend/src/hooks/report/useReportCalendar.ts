@@ -1,11 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getReportCalendar } from '../../api/report/getReportCalendar';
-
-type UseReportCalendarParams = {
-  profileId: number | null;
-  year: number;
-  month: number;
-};
+import type { UseReportCalendarParams } from '../../types/report';
 
 export function useReportCalendar({
   profileId,

@@ -1,3 +1,5 @@
+import type { SimulationNodeDatum } from 'd3-force';
+
 export type ReportCalendarDay = {
   date: string;
   dailyReportCount: number;
@@ -130,4 +132,170 @@ export type ChatMessagesResponse = {
   messages: ChatMessage[];
   hasNext: boolean;
   nextCursor: number | null;
+};
+
+export type GetChatMessagesParams = {
+  profileId: number;
+  chatSessionId: string;
+  cursor?: number;
+  size?: number;
+};
+
+export type GetChatReportParams = {
+  profileId: number;
+  chatSessionId: string;
+};
+
+export type GetDailyReportsParams = {
+  profileId: number;
+  date: string;
+};
+
+export type GetReportCalendarParams = {
+  profileId: number;
+  year: number;
+  month: number;
+};
+
+export type GetWeeklyReportParams = {
+  profileId: number;
+  reportId: number;
+};
+
+export type UseChatMessagesParams = {
+  profileId: number | null;
+  chatSessionId: string | null;
+  size?: number;
+};
+
+export type UseChatReportParams = {
+  profileId: number | null;
+  chatSessionId: string | null;
+};
+
+export type UseDailyReportsParams = {
+  profileId: number | null;
+  date: string;
+};
+
+export type UseReportCalendarParams = {
+  profileId: number | null;
+  year: number;
+  month: number;
+};
+
+export type UseWeeklyReportParams = {
+  profileId: number | null;
+  reportId: number | null;
+};
+
+export type ReportCalendarProps = {
+  year: number;
+  month: number;
+  days: ReportCalendarDay[];
+  selectedDate: string;
+  onSelectDate: (date: string) => void;
+  onChangeMonth: (offset: number) => void;
+};
+
+export type ReportCalendarLegendDotProps = {
+  className: string;
+  label: string;
+};
+
+export type ReportListSectionProps = {
+  report: DailyReports;
+  onChatReportPress: (chatSessionId: string) => void;
+  onWeeklyReportPress: (reportId: number) => void;
+};
+
+export type WeeklyReportCardProps = {
+  report: DailyWeeklyReportSummary;
+  onPress: () => void;
+};
+
+export type ChatReportCardProps = {
+  item: DailyReportItem;
+  onPress: () => void;
+};
+
+export type ReportStateCardProps = {
+  title: string;
+  description: string;
+  tone?: 'default' | 'error';
+};
+
+export type CupAvatarProps = {
+  size?: number;
+};
+
+export type WordCloudProps = {
+  words: ReportKeyword[];
+};
+
+export type WordCloudNode = SimulationNodeDatum & {
+  id: number;
+  text: string;
+  value: number;
+  fontSize: number;
+  color: string;
+  width: number;
+  height: number;
+  targetX: number;
+  targetY: number;
+};
+
+export type ChatDetailScreenProps = {
+  chatSessionId: string | null;
+  onBack: () => void;
+};
+
+export type ChatMessageListItemProps = {
+  item: ChatMessage;
+};
+
+export type ChatReportDetailScreenProps = {
+  chatSessionId: string | null;
+  onBack: () => void;
+  onChatDetailPress: (chatSessionId: string) => void;
+};
+
+export type ReportVisibleMonth = {
+  year: number;
+  month: number;
+};
+
+export type ReportScreenProps = {
+  selectedDate: string;
+  visibleMonth: ReportVisibleMonth;
+  onChangeSelectedDate: (date: string) => void;
+  onChangeVisibleMonth: (visibleMonth: ReportVisibleMonth) => void;
+  onChatReportPress: (chatSessionId: string) => void;
+  onWeeklyReportPress: (reportId: number) => void;
+};
+
+export type WeeklyReportDetailScreenProps = {
+  reportId: number | null;
+  onBack: () => void;
+};
+
+export type WeeklyReportSectionProps = {
+  report: WeeklyReportDetail;
+};
+
+export type ParentingGuideCardProps = {
+  guide: ParentingGuide;
+};
+
+export type EmotionDonutProps = {
+  scores: EmotionScore[];
+};
+
+export type EmotionBarProps = {
+  color: string;
+  score: number;
+};
+
+export type DevelopmentBarsProps = {
+  report: WeeklyReportDetail;
 };

@@ -6,25 +6,8 @@ import {
   forceSimulation,
   forceX,
   forceY,
-  type SimulationNodeDatum,
 } from 'd3-force';
-import type { ReportKeyword } from '../../types/report';
-
-type WordCloudProps = {
-  words: ReportKeyword[];
-};
-
-type WordCloudNode = SimulationNodeDatum & {
-  id: number;
-  text: string;
-  value: number;
-  fontSize: number;
-  color: string;
-  width: number;
-  height: number;
-  targetX: number;
-  targetY: number;
-};
+import type { ReportKeyword, WordCloudNode, WordCloudProps } from '../../types/report';
 
 const CLOUD_WIDTH = 320;
 const CLOUD_HEIGHT = 180;

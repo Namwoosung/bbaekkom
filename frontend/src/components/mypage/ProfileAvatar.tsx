@@ -2,11 +2,11 @@ import { View } from 'react-native';
 import Face1Icon from '../../assets/icons/profile/face1.svg';
 import Face2Icon from '../../assets/icons/profile/face2.svg';
 import Face3Icon from '../../assets/icons/profile/face3.svg';
-
-type ProfileAvatarProps = {
-  colorTone?: 'blue' | 'yellow' | 'pink' | 'green';
-  sizeClassName?: string;
-};
+import type {
+  ProfileAvatarProps,
+  ProfileColorTone,
+  ProfileFaceIconProps,
+} from '../../types/mypage';
 
 function ProfileAvatar({
   colorTone = 'yellow',
@@ -30,18 +30,14 @@ function ProfileAvatar({
   );
 }
 
-const PROFILE_BG_CLASS: Record<'blue' | 'yellow' | 'pink' | 'green', string> = {
+const PROFILE_BG_CLASS: Record<ProfileColorTone, string> = {
   blue: 'bg-profile-blue',
   yellow: 'bg-profile-yellow',
   pink: 'bg-profile-pink',
   green: 'bg-profile-green',
 };
 
-function FaceIcon({
-  colorTone,
-}: {
-  colorTone: 'blue' | 'yellow' | 'pink' | 'green';
-}) {
+function FaceIcon({ colorTone }: ProfileFaceIconProps) {
   switch (colorTone) {
     case 'blue':
       return <Face1Icon height={48} width={78} />;

@@ -1,10 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getChatReport } from '../../api/report/getChatReport';
-
-type UseChatReportParams = {
-  profileId: number | null;
-  chatSessionId: string | null;
-};
+import type { UseChatReportParams } from '../../types/report';
 
 export function useChatReport({
   profileId,

@@ -5,13 +5,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-
-type MyPageMenuItemProps = {
-  label: string;
-  onPress?: () => void;
-  showChevron?: boolean;
-  destructive?: boolean;
-};
+import type { MyPageMenuItemProps } from '../../types/mypage';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 

@@ -10,21 +10,8 @@ import { getReportErrorMessage } from '../../utils/report/getReportErrorMessage'
 import type {
   DailyReports,
   ReportCalendar as ReportCalendarType,
+  ReportScreenProps,
 } from '../../types/report';
-
-export type ReportVisibleMonth = {
-  year: number;
-  month: number;
-};
-
-type ReportScreenProps = {
-  selectedDate: string;
-  visibleMonth: ReportVisibleMonth;
-  onChangeSelectedDate: (date: string) => void;
-  onChangeVisibleMonth: (visibleMonth: ReportVisibleMonth) => void;
-  onChatReportPress: (chatSessionId: string) => void;
-  onWeeklyReportPress: (reportId: number) => void;
-};
 
 function ReportScreen({
   selectedDate,

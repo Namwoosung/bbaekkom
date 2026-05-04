@@ -13,6 +13,7 @@ import QueryProvider from './src/app/providers/QueryProvider';
 import BottomBar from './src/components/BottomBar';
 import NewUserPinSetupModal from './src/components/auth/NewUserPinSetupModal';
 import ImageUploadModal from './src/components/ImageUploadModal';
+import ObjectCaptureGuideModal from './src/components/ObjectCaptureGuideModal';
 import { initializeGoogleSignIn } from './src/lib/google';
 import { initializeKakao } from './src/lib/kakao';
 import LoginScreen from './src/screens/auth/LoginScreen';
@@ -34,6 +35,7 @@ import {
   saveRefreshToken,
 } from './src/services/authTokenStorage';
 import { useAuthStore } from './src/store/useAuthStore';
+import { useCaptureGuideModalStore } from './src/store/useCaptureGuideModalStore';
 import { useImageUploadModalStore } from './src/store/useImageUploadModalStore';
 import { useObjectPhotoStore } from './src/store/useObjectPhotoStore';
 import type { ReportVisibleMonth } from './src/types/report';
@@ -82,6 +84,12 @@ function AppContent() {
   const clearAccessToken = useAuthStore((state) => state.clearAccessToken);
   const clearSelectedProfileId = useSelectedProfileStore(
     (state) => state.clearSelectedProfileId,
+  );
+  const closeCaptureGuideModal = useCaptureGuideModalStore(
+    (state) => state.close,
+  );
+  const isCaptureGuideModalOpen = useCaptureGuideModalStore(
+    (state) => state.isOpen,
   );
   const closeImageUploadModal = useImageUploadModalStore(
     (state) => state.close,
@@ -198,6 +206,7 @@ function AppContent() {
   };
 
   const handleCameraPress = async () => {
+    closeCaptureGuideModal();
     closeImageUploadModal();
 
     const result = await launchCamera({
@@ -209,6 +218,7 @@ function AppContent() {
   };
 
   const handleImageUploadPress = async () => {
+    closeCaptureGuideModal();
     closeImageUploadModal();
 
     const result = await launchImageLibrary({
@@ -269,6 +279,12 @@ function AppContent() {
         {showBottomBar && (
           <BottomBar activeScreen={activeScreen} onTabPress={handleTabPress} />
         )}
+        <ObjectCaptureGuideModal
+          visible={isCaptureGuideModalOpen}
+          onCameraPress={handleCameraPress}
+          onClose={closeCaptureGuideModal}
+          onUploadPress={handleImageUploadPress}
+        />
         <ImageUploadModal
           visible={isImageUploadModalOpen}
           onCameraPress={handleCameraPress}

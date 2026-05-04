@@ -6,7 +6,9 @@ import { getRecentCharacter } from '../../api/character/getRecentCharacter';
 import { startConversation } from '../../api/conversation/startConversation';
 import CharacterArtwork from '../../components/collection/CharacterArtwork';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
+import { getShouldHideCaptureGuide } from '../../services/captureGuidePreference';
 import { useConversationStore } from '../../store/useConversationStore';
+import { useCaptureGuideModalStore } from '../../store/useCaptureGuideModalStore';
 import { useImageUploadModalStore } from '../../store/useImageUploadModalStore';
 import type { CharacterDetail } from '../../types/character';
 import type { ScreenName } from '../../types/navigation';
@@ -31,6 +33,9 @@ type PressableButtonProps = {
 };
 
 function HomeScreen({ navigate }: HomeScreenProps) {
+  const openCaptureGuideModal = useCaptureGuideModalStore(
+    (state) => state.open,
+  );
   const openImageUploadModal = useImageUploadModalStore((state) => state.open);
   const setConversation = useConversationStore(
     (state) => state.setConversation,
@@ -105,10 +110,19 @@ function HomeScreen({ navigate }: HomeScreenProps) {
           <EmptyFriendCard />
         )}
 
-        <NewFriendCard onPress={openImageUploadModal} />
+        <NewFriendCard onPress={handleNewFriendPress} />
       </View>
     </View>
   );
+
+  async function handleNewFriendPress() {
+    if (await getShouldHideCaptureGuide()) {
+      openImageUploadModal();
+      return;
+    }
+
+    openCaptureGuideModal();
+  }
 }
 
 function ProfileChip({ profileName }: { profileName: string }) {

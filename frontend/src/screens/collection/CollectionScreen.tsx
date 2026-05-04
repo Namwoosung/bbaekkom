@@ -3,12 +3,14 @@ import { ScrollView, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { createHiddenPrompt } from '../../api/character/createHiddenPrompt';
+import { deleteCharacter } from '../../api/character/deleteCharacter';
 import { deleteHiddenPrompt } from '../../api/character/deleteHiddenPrompt';
 import { getCharacter } from '../../api/character/getCharacter';
 import { getCharacters } from '../../api/character/getCharacters';
 import { getHiddenPrompts } from '../../api/character/getHiddenPrompts';
 import { updateHiddenPrompt } from '../../api/character/updateHiddenPrompt';
 import CharacterCard from '../../components/collection/CharacterCard';
+import CharacterDeleteConfirmModal from '../../components/collection/CharacterDeleteConfirmModal';
 import CharacterDetailModal from '../../components/collection/CharacterDetailModal';
 import CharacterLoadingState from '../../components/collection/CharacterLoadingState';
 import CharacterStateCard from '../../components/collection/CharacterStateCard';
@@ -39,6 +41,7 @@ function CollectionScreen() {
   const [isDetailSettingsVisible, setIsDetailSettingsVisible] = useState(false);
   const [isPinVerifyModalVisible, setIsPinVerifyModalVisible] = useState(false);
   const [isTimerModalVisible, setIsTimerModalVisible] = useState(false);
+  const [isDeleteConfirmVisible, setIsDeleteConfirmVisible] = useState(false);
   const [isPromptEditorVisible, setIsPromptEditorVisible] = useState(false);
   const [editingPrompt, setEditingPrompt] = useState<HiddenPrompt | null>(null);
   const [pin, setPin] = useState('');
@@ -46,6 +49,8 @@ function CollectionScreen() {
   const [promptDraft, setPromptDraft] = useState('');
   const [promptErrorMessage, setPromptErrorMessage] = useState('');
   const [promptActionErrorMessage, setPromptActionErrorMessage] = useState('');
+  const [characterDeleteErrorMessage, setCharacterDeleteErrorMessage] =
+    useState('');
   const [timerMinutes, setTimerMinutes] = useState(DEFAULT_TIMER_MINUTES);
   const selectedProfileQuery = useSelectedProfile();
   const selectedProfileId = selectedProfileQuery.selectedProfileId;
@@ -134,6 +139,23 @@ function CollectionScreen() {
     },
   });
 
+  const deleteCharacterMutation = useMutation({
+    mutationFn: deleteCharacter,
+    onError: () => {
+      setCharacterDeleteErrorMessage(
+        '캐릭터를 삭제하지 못했어요. 잠시 후 다시 시도해주세요.',
+      );
+    },
+    onSuccess: async () => {
+      setCharacterDeleteErrorMessage('');
+      setIsDeleteConfirmVisible(false);
+      closeCharacterDetail();
+      await queryClient.invalidateQueries({
+        queryKey: ['characters', selectedProfileId],
+      });
+    },
+  });
+
   const characters = useMemo(() => {
     return charactersQuery.data?.content ?? [];
   }, [charactersQuery.data]);
@@ -190,6 +212,8 @@ function CollectionScreen() {
     setIsDetailSettingsVisible(false);
     closePinVerifyModal();
     setIsTimerModalVisible(false);
+    setIsDeleteConfirmVisible(false);
+    setCharacterDeleteErrorMessage('');
     closePromptEditor();
   };
 
@@ -282,6 +306,31 @@ function CollectionScreen() {
     deleteHiddenPromptMutation.mutate({
       characterId: selectedCharacterId,
       promptId,
+    });
+  };
+
+  const openDeleteConfirm = () => {
+    setCharacterDeleteErrorMessage('');
+    setIsDeleteConfirmVisible(true);
+  };
+
+  const closeDeleteConfirm = () => {
+    if (deleteCharacterMutation.isPending) {
+      return;
+    }
+
+    setCharacterDeleteErrorMessage('');
+    setIsDeleteConfirmVisible(false);
+  };
+
+  const confirmDeleteCharacter = () => {
+    if (!selectedProfileId || !selectedCharacterId) {
+      return;
+    }
+
+    deleteCharacterMutation.mutate({
+      profileId: selectedProfileId,
+      characterId: selectedCharacterId,
     });
   };
 
@@ -392,6 +441,7 @@ function CollectionScreen() {
           closePromptEditor();
           setIsDetailSettingsVisible(false);
         }}
+        onDeleteCharacterPress={openDeleteConfirm}
         onDeletePrompt={deletePrompt}
         onEditPrompt={openPromptEditor}
         onNewPromptPress={() => openPromptEditor()}
@@ -406,6 +456,14 @@ function CollectionScreen() {
         promptsLoading={hiddenPromptsQuery.isLoading}
         onSavePrompt={savePrompt}
         timerMinutes={timerMinutes}
+      />
+      <CharacterDeleteConfirmModal
+        characterName={selectedCharacter?.characterName}
+        errorMessage={characterDeleteErrorMessage}
+        isDeleting={deleteCharacterMutation.isPending}
+        onClose={closeDeleteConfirm}
+        onConfirm={confirmDeleteCharacter}
+        visible={isDeleteConfirmVisible}
       />
       <PinVerifyModal
         errorMessage={pinErrorMessage}

@@ -36,6 +36,7 @@ function CharacterDetailModal({
   onChangePromptDraft,
   onCharacterFacePress,
   onDeletePrompt,
+  onDeleteCharacterPress,
   onEditPrompt,
   onNewPromptPress,
   onSettingsPress,
@@ -64,6 +65,7 @@ function CharacterDetailModal({
   onChangePromptDraft: (draft: string) => void;
   onCharacterFacePress: () => void;
   onDeletePrompt: (promptId: number) => void;
+  onDeleteCharacterPress: () => void;
   onEditPrompt: (prompt: HiddenPrompt) => void;
   onNewPromptPress: () => void;
   onSettingsPress: () => void;
@@ -157,15 +159,26 @@ function CharacterDetailModal({
                         ×
                       </Text>
                     </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      className="rounded-full bg-background-base px-4 py-2"
-                      onPress={onCharacterFacePress}
-                    >
-                      <Text className="font-extrabold text-xs text-black/60">
-                        캐릭터 화면
-                      </Text>
-                    </Pressable>
+                    <View className="flex-row gap-2">
+                      <Pressable
+                        accessibilityRole="button"
+                        className="rounded-full bg-error/10 px-4 py-2"
+                        onPress={onDeleteCharacterPress}
+                      >
+                        <Text className="font-extrabold text-xs text-error">
+                          캐릭터 삭제
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        className="rounded-full bg-background-base px-4 py-2"
+                        onPress={onCharacterFacePress}
+                      >
+                        <Text className="font-extrabold text-xs text-black/60">
+                          캐릭터 화면
+                        </Text>
+                      </Pressable>
+                    </View>
                   </View>
 
                   <View className="items-center">

@@ -20,16 +20,13 @@ import Animated, {
 import Button from '../Button';
 import {
   getPinModalValidation,
-  type PinModalField,
   usePinModalStore,
 } from '../../store/usePinModalStore';
-
-type PinEditModalProps = {
-  isVerifying: boolean;
-  isSaving: boolean;
-  onVerify: (currentPin: string) => Promise<void>;
-  onSubmit: (nextPin: string) => Promise<void>;
-};
+import type { PinModalField } from '../../store/usePinModalStore';
+import type {
+  ModernPinInputProps,
+  PinEditModalProps,
+} from '../../types/mypage';
 
 function PinEditModal({
   isVerifying,
@@ -464,18 +461,7 @@ function ModernPinInput({
   onBlur,
   onFocus,
   onPress,
-}: {
-  label: string;
-  inputRef: React.RefObject<TextInput | null>;
-  value: string;
-  onChangeText: (value: string) => void;
-  placeholder: string;
-  isActive: boolean;
-  errorMessage: string | null;
-  onBlur: () => void;
-  onFocus: () => void;
-  onPress: () => void;
-}) {
+}: ModernPinInputProps) {
   const focusInput = () => {
     onPress();
   };

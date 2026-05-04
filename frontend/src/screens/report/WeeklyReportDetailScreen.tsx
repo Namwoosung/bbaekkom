@@ -5,12 +5,10 @@ import WeeklyReportSection from '../../components/report/WeeklyReportSection';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useWeeklyReport } from '../../hooks/report/useWeeklyReport';
 import { getReportErrorMessage } from '../../utils/report/getReportErrorMessage';
-import type { WeeklyReportDetail } from '../../types/report';
-
-type WeeklyReportDetailScreenProps = {
-  reportId: number | null;
-  onBack: () => void;
-};
+import type {
+  WeeklyReportDetail,
+  WeeklyReportDetailScreenProps,
+} from '../../types/report';
 
 function WeeklyReportDetailScreen({
   reportId,

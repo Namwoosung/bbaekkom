@@ -23,9 +23,7 @@ import ObjectPhotoConfirmScreen from './src/screens/object-photo/ObjectPhotoConf
 import ProfileOnboardingScreen from './src/screens/profile/ProfileOnboardingScreen';
 import ProfileScreen from './src/screens/profile/ProfileScreen';
 import ProfileSelectScreen from './src/screens/profile/ProfileSelectScreen';
-import ReportScreen, {
-  type ReportVisibleMonth,
-} from './src/screens/report/ReportScreen';
+import ReportScreen from './src/screens/report/ReportScreen';
 import ChatDetailScreen from './src/screens/report/ChatDetailScreen';
 import ChatReportDetailScreen from './src/screens/report/ChatReportDetailScreen';
 import WeeklyReportDetailScreen from './src/screens/report/WeeklyReportDetailScreen';
@@ -38,6 +36,7 @@ import {
 import { useAuthStore } from './src/store/useAuthStore';
 import { useImageUploadModalStore } from './src/store/useImageUploadModalStore';
 import { useObjectPhotoStore } from './src/store/useObjectPhotoStore';
+import type { ReportVisibleMonth } from './src/types/report';
 import { useSelectedProfileStore } from './src/store/useSelectedProfileStore';
 import type { ScreenName } from './src/types/navigation';
 

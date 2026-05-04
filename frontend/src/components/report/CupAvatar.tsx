@@ -6,8 +6,9 @@ import Svg, {
   Stop,
   Defs,
 } from 'react-native-svg';
+import type { CupAvatarProps } from '../../types/report';
 
-function CupAvatar({ size = 92 }: { size?: number }) {
+function CupAvatar({ size = 92 }: CupAvatarProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 120 120" fill="none">
       <Defs>

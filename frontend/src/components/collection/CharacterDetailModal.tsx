@@ -16,6 +16,7 @@ import type {
 import {
   formatDateLabel,
   getCharacterDescription,
+  getCharacterDisplayImageUrl,
   getCharacterSettingsDescription,
   isCharacterDetail,
 } from '../../utils/collection/characterDisplay';
@@ -240,7 +241,7 @@ function CharacterDetailModal({
                       className={`h-48 w-48 items-center justify-center overflow-hidden rounded-3xl ${cardClassName}`}
                     >
                       <CharacterArtwork
-                        imageUrl={character.characterImageUrl}
+                        imageUrl={getCharacterDisplayImageUrl(character)}
                         sizeClassName="h-48 w-48"
                       />
                     </View>

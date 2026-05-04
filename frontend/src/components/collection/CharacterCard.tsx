@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 
 import type { CharacterDetail, CharacterSummary } from '../../types/character';
+import { getCharacterDisplayImageUrl } from '../../utils/collection/characterDisplay';
 import CharacterArtwork from './CharacterArtwork';
 
 function CharacterCard({
@@ -22,7 +23,7 @@ function CharacterCard({
         className={`aspect-square items-center justify-center overflow-hidden rounded-3xl ${cardClassName}`}
       >
         <CharacterArtwork
-          imageUrl={character.characterImageUrl}
+          imageUrl={getCharacterDisplayImageUrl(character)}
           sizeClassName="h-40 w-40"
         />
       </View>

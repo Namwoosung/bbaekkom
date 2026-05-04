@@ -6,11 +6,7 @@ import Animated, {
   withSpring,
   interpolateColor,
 } from 'react-native-reanimated';
-
-type SettingToggleProps = {
-  value: boolean;
-  onValueChange: (value: boolean) => void;
-};
+import type { SettingToggleProps } from '../../types/mypage';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 

@@ -1,14 +1,9 @@
 import { Pressable, Text, View } from 'react-native';
-import type { ReportCalendarDay } from '../../types/report';
-
-type CalendarProps = {
-  year: number;
-  month: number;
-  days: ReportCalendarDay[];
-  selectedDate: string;
-  onSelectDate: (date: string) => void;
-  onChangeMonth: (offset: number) => void;
-};
+import type {
+  ReportCalendarDay,
+  ReportCalendarLegendDotProps,
+  ReportCalendarProps,
+} from '../../types/report';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -19,7 +14,7 @@ function ReportCalendar({
   selectedDate,
   onSelectDate,
   onChangeMonth,
-}: CalendarProps) {
+}: ReportCalendarProps) {
   const cells = buildCalendarCells(year, month, days);
   const todayKey = toDateKey(new Date());
 
@@ -109,7 +104,7 @@ function ReportCalendar({
   );
 }
 
-function LegendDot({ className, label }: { className: string; label: string }) {
+function LegendDot({ className, label }: ReportCalendarLegendDotProps) {
   return (
     <View className="flex-row items-center">
       <View className={`mr-1.5 h-2 w-2 rounded-full ${className}`} />

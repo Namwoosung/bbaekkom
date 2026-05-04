@@ -2,8 +2,8 @@ import logging
 
 from app.core.exceptions import ValidationException
 from app.domains.report_service.modules.guide_generator import generate_guide
-from app.domains.report_service.modules.development_analyzer import calculate_mlu_m
 from app.domains.report_service.modules.word_frequency_analyzer import analyze_word_frequency
+from app.domains.report_service.modules.development_analyzer import analyze_development_status
 from app.domains.report_service.schemas import (
     DevelopmentStatus,
     EmotionState,
@@ -42,17 +42,19 @@ def _analyze_emotions(request: ReportRequest) -> EmotionState:
     return EmotionState(emotion_scores=[], emotion_summary="")
 
 
-def _analyze_development(request: ReportRequest) -> DevelopmentStatus:
-    child_utterances = [
-        msg.content
+async def _analyze_development(request: ReportRequest) -> DevelopmentStatus:
+    conversation = [
+        {"role": "child" if msg.sender_type == "USER" else "ai", "message": msg.content}
         for session in request.chat_history
         for msg in session.messages
-        if msg.sender_type == "USER"
     ]
-    mlu_score = calculate_mlu_m(child_utterances)
-
-    # TODO: sentence_completeness_pct, context_understanding_score, development_summary 구현
-    return DevelopmentStatus(mlu_score=mlu_score)
+    result = await analyze_development_status(conversation)
+    return DevelopmentStatus(
+        mlu_score=result.mlu_score,
+        sentence_completeness_pct=result.sentence_completeness_pct,
+        context_understanding_score=result.context_understanding_score,
+        development_summary=result.development_summary,
+    )
 
 
 async def generate_weekly_report(request: ReportRequest) -> ReportResponse:
@@ -69,7 +71,7 @@ async def generate_weekly_report(request: ReportRequest) -> ReportResponse:
     keywords = await _analyze_keywords(request)
     parenting_recommendation, metrics = await _analyze_guide(request)
     emotion_state = _analyze_emotions(request)
-    development_status = _analyze_development(request)
+    development_status = await _analyze_development(request)
 
     return ReportResponse(
         profile_id=request.profile_id,

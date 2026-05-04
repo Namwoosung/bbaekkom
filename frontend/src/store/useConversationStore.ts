@@ -5,6 +5,7 @@ export const useConversationStore = create<ConversationState>(set => ({
   profileId: null,
   chatSessionId: null,
   character: null,
+  currentEmotion: null,
   connectionStatus: 'idle',
   messages: [],
   errorMessage: null,
@@ -14,12 +15,18 @@ export const useConversationStore = create<ConversationState>(set => ({
       errorMessage: null,
     })),
   clearChatSessionId: () =>
-    set({ chatSessionId: null, profileId: null, character: null }),
+    set({
+      chatSessionId: null,
+      profileId: null,
+      character: null,
+      currentEmotion: null,
+    }),
   resetConversation: () =>
     set({
       profileId: null,
       chatSessionId: null,
       character: null,
+      currentEmotion: null,
       connectionStatus: 'idle',
       messages: [],
       errorMessage: null,
@@ -30,10 +37,17 @@ export const useConversationStore = create<ConversationState>(set => ({
       profileId,
       chatSessionId,
       character,
+      currentEmotion: character?.defaultEmotion ?? null,
       connectionStatus: 'idle',
       messages: [],
       errorMessage: null,
     }),
+  setConversationCharacter: character =>
+    set(state => ({
+      character,
+      currentEmotion: state.currentEmotion ?? character?.defaultEmotion ?? null,
+    })),
+  setCurrentEmotion: currentEmotion => set({ currentEmotion }),
   setChatSessionId: chatSessionId => set({ chatSessionId }),
   setErrorMessage: errorMessage => set({ errorMessage }),
 }));

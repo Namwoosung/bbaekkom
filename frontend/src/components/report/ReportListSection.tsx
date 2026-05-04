@@ -1,16 +1,10 @@
 import { Image, Pressable, Text, View } from 'react-native';
 import type {
-  DailyReportItem,
-  DailyReports,
-  DailyWeeklyReportSummary,
+  ChatReportCardProps,
+  ReportListSectionProps,
+  WeeklyReportCardProps,
 } from '../../types/report';
 import CupAvatar from './CupAvatar';
-
-type ReportListSectionProps = {
-  report: DailyReports;
-  onChatReportPress: (chatSessionId: string) => void;
-  onWeeklyReportPress: (reportId: number) => void;
-};
 
 function ReportListSection({
   report,
@@ -64,10 +58,7 @@ function ReportListSection({
 function WeeklyReportCard({
   report,
   onPress,
-}: {
-  report: DailyWeeklyReportSummary;
-  onPress: () => void;
-}) {
+}: WeeklyReportCardProps) {
   return (
     <Pressable
       accessibilityLabel="주간 리포트 보기"
@@ -118,10 +109,7 @@ function WeeklyReportCard({
 function ChatReportCard({
   item,
   onPress,
-}: {
-  item: DailyReportItem;
-  onPress: () => void;
-}) {
+}: ChatReportCardProps) {
   return (
     <Pressable
       accessibilityLabel={`${item.characterName} 대화 리포트 보기`}

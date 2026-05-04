@@ -68,7 +68,7 @@ function HomeScreen({ navigate }: HomeScreenProps) {
       setConversation(
         selectedProfileId as number,
         data.chatSessionId,
-        recentCharacter,
+        data.character ?? recentCharacter,
       );
       navigate('Conversation');
     },

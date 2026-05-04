@@ -25,13 +25,15 @@ const PART_IMAGE_URL: Record<CharacterFacePartKey, FacePartImageUrlKey> = {
 
 type CompositedCharacterArtworkProps = {
   baseImageUrl?: string | null;
-  faceAssets?: CharacterFaceAssets | null;
+  emotion?: string | null;
+  faceAssets?: CharacterFaceAssets | CharacterFaceAssets[] | null;
   facePosition?: CharacterFacePosition | null;
   size: number;
 };
 
 function CompositedCharacterArtwork({
   baseImageUrl,
+  emotion,
   faceAssets,
   facePosition,
   size,
@@ -75,6 +77,8 @@ function CompositedCharacterArtwork({
     return <CupCharacter />;
   }
 
+  const selectedFaceAssets = selectFaceAssets(faceAssets, emotion);
+
   return (
     <View
       className="overflow-hidden"
@@ -86,11 +90,11 @@ function CompositedCharacterArtwork({
         source={{ uri: baseImageUrl }}
       />
 
-      {faceAssets && facePosition
+      {selectedFaceAssets && facePosition
         ? PARTS.map((partName) => {
             const target = facePosition.parts[partName];
-            const metadata = faceAssets.partMetadata?.[partName];
-            const imageUrl = faceAssets[PART_IMAGE_URL[partName]];
+            const metadata = selectedFaceAssets.partMetadata?.[partName];
+            const imageUrl = selectedFaceAssets[PART_IMAGE_URL[partName]];
 
             if (!target || !metadata || !imageUrl) {
               return null;
@@ -128,6 +132,26 @@ function CompositedCharacterArtwork({
           })
         : null}
     </View>
+  );
+}
+
+function selectFaceAssets(
+  faceAssets: CharacterFaceAssets | CharacterFaceAssets[] | null | undefined,
+  emotion: string | null | undefined,
+) {
+  if (!Array.isArray(faceAssets)) {
+    return faceAssets ?? null;
+  }
+
+  const normalizedEmotion = emotion?.toUpperCase();
+
+  return (
+    faceAssets.find(
+      (assets) => assets.emotion.toUpperCase() === normalizedEmotion,
+    ) ??
+    faceAssets.find((assets) => assets.emotion.toUpperCase() === 'HAPPY') ??
+    faceAssets[0] ??
+    null
   );
 }
 

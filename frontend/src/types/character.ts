@@ -2,6 +2,7 @@ export type CharacterSummary = {
   characterId: number;
   characterName: string;
   characterImageUrl: string | null;
+  thumbnailImageUrl?: string | null;
 };
 
 export type CharacterFacePartPosition = {
@@ -76,10 +77,11 @@ export type CharacterDetail = CharacterSummary & {
   objectName: string | null;
   speakingStyle?: string;
   voiceType?: string;
+  baseImageUrl?: string;
   baseImage?: CharacterBaseImage;
-  thumbnailImageUrl?: string;
+  thumbnailImageUrl?: string | null;
   defaultEmotion?: string;
-  faceAssets?: CharacterFaceAssets;
+  faceAssets?: CharacterFaceAssets | CharacterFaceAssets[];
   facePosition?: CharacterFacePosition;
   lastChatAt?: string | null;
   lastTimerMinutes?: number | null;

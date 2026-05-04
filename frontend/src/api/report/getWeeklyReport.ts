@@ -1,13 +1,13 @@
 import { api, type ApiResponse } from '../api';
-import type { WeeklyReportDetail } from '../../types/report';
+import type {
+  GetWeeklyReportParams,
+  WeeklyReportDetail,
+} from '../../types/report';
 
 export async function getWeeklyReport({
   profileId,
   reportId,
-}: {
-  profileId: number;
-  reportId: number;
-}): Promise<WeeklyReportDetail> {
+}: GetWeeklyReportParams): Promise<WeeklyReportDetail> {
   const response = await api.get<ApiResponse<WeeklyReportDetail>>(
     `/profiles/${profileId}/reports/${reportId}`,
   );

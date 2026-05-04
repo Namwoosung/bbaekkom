@@ -5,12 +5,10 @@ import ReportStateCard from '../../components/report/ReportStateCard';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useChatMessages } from '../../hooks/report/useChatMessages';
 import { getReportErrorMessage } from '../../utils/report/getReportErrorMessage';
-import type { ChatMessage } from '../../types/report';
-
-type ChatDetailScreenProps = {
-  chatSessionId: string | null;
-  onBack: () => void;
-};
+import type {
+  ChatDetailScreenProps,
+  ChatMessageListItemProps,
+} from '../../types/report';
 
 function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
   const selectedProfileQuery = useSelectedProfile();
@@ -27,7 +25,7 @@ function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
     return apiMessages.slice().reverse();
   }, [messagesQuery.data]);
 
-  const renderItem = ({ item }: { item: ChatMessage }) => {
+  const renderItem = ({ item }: ChatMessageListItemProps) => {
     const isUser = item.senderType === 'USER';
 
     return (

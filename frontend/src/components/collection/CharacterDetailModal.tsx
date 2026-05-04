@@ -16,6 +16,7 @@ import type {
 import {
   formatDateLabel,
   getCharacterDescription,
+  getCharacterDisplayImageUrl,
   getCharacterSettingsDescription,
   isCharacterDetail,
 } from '../../utils/collection/characterDisplay';
@@ -30,15 +31,18 @@ function CharacterDetailModal({
   hiddenPromptMaxLength,
   isSettingsVisible,
   isLoading,
+  isStartingConversation,
   isPromptEditorVisible,
   isPromptSaving,
   onCancelPromptEdit,
   onChangePromptDraft,
   onCharacterFacePress,
   onDeletePrompt,
+  onDeleteCharacterPress,
   onEditPrompt,
   onNewPromptPress,
   onSettingsPress,
+  onStartConversationPress,
   timerMinutes,
   onClose,
   onTimerPress,
@@ -58,15 +62,18 @@ function CharacterDetailModal({
   hiddenPromptMaxLength: number;
   isSettingsVisible: boolean;
   isLoading: boolean;
+  isStartingConversation: boolean;
   isPromptEditorVisible: boolean;
   isPromptSaving: boolean;
   onCancelPromptEdit: () => void;
   onChangePromptDraft: (draft: string) => void;
   onCharacterFacePress: () => void;
   onDeletePrompt: (promptId: number) => void;
+  onDeleteCharacterPress: () => void;
   onEditPrompt: (prompt: HiddenPrompt) => void;
   onNewPromptPress: () => void;
   onSettingsPress: () => void;
+  onStartConversationPress: () => void;
   timerMinutes: number;
   onClose: () => void;
   onTimerPress: () => void;
@@ -157,15 +164,26 @@ function CharacterDetailModal({
                         ×
                       </Text>
                     </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      className="rounded-full bg-background-base px-4 py-2"
-                      onPress={onCharacterFacePress}
-                    >
-                      <Text className="font-extrabold text-xs text-black/60">
-                        캐릭터 화면
-                      </Text>
-                    </Pressable>
+                    <View className="flex-row gap-2">
+                      <Pressable
+                        accessibilityRole="button"
+                        className="rounded-full bg-error/10 px-4 py-2"
+                        onPress={onDeleteCharacterPress}
+                      >
+                        <Text className="font-extrabold text-xs text-error">
+                          캐릭터 삭제
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        className="rounded-full bg-background-base px-4 py-2"
+                        onPress={onCharacterFacePress}
+                      >
+                        <Text className="font-extrabold text-xs text-black/60">
+                          캐릭터 화면
+                        </Text>
+                      </Pressable>
+                    </View>
                   </View>
 
                   <View className="items-center">
@@ -227,7 +245,7 @@ function CharacterDetailModal({
                       className={`h-48 w-48 items-center justify-center overflow-hidden rounded-3xl ${cardClassName}`}
                     >
                       <CharacterArtwork
-                        imageUrl={character.characterImageUrl}
+                        imageUrl={getCharacterDisplayImageUrl(character)}
                         sizeClassName="h-48 w-48"
                       />
                     </View>
@@ -275,8 +293,10 @@ function CharacterDetailModal({
 
                   <Pressable
                     accessibilityRole="button"
+                    accessibilityState={{ disabled: isStartingConversation }}
                     className="mt-6 rounded-3xl bg-profile-yellow py-5 shadow-sm"
-                    onPress={onClose}
+                    disabled={isStartingConversation || isLoading}
+                    onPress={onStartConversationPress}
                   >
                     <Text className="text-center font-extrabold text-lg text-black">
                       같이 놀기

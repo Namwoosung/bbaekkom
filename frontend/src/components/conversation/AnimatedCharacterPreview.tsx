@@ -5,17 +5,24 @@ import type { CharacterDetail } from '../../types/character';
 
 type AnimatedCharacterPreviewProps = {
   character: CharacterDetail | null;
+  emotion?: string | null;
 };
 
-function AnimatedCharacterPreview({ character }: AnimatedCharacterPreviewProps) {
+function AnimatedCharacterPreview({
+  character,
+  emotion,
+}: AnimatedCharacterPreviewProps) {
   return (
     <View className="rounded-2xl bg-white px-4 pb-4 pt-5">
       <View className="items-center">
         <View className="h-72 w-72 items-center justify-center overflow-hidden rounded-2xl bg-background-base">
           <CompositedCharacterArtwork
             baseImageUrl={
-              character?.baseImage?.imageUrl ?? character?.characterImageUrl
+              character?.baseImageUrl ??
+              character?.baseImage?.imageUrl ??
+              character?.characterImageUrl
             }
+            emotion={emotion ?? character?.defaultEmotion}
             faceAssets={character?.faceAssets}
             facePosition={character?.facePosition}
             size={224}

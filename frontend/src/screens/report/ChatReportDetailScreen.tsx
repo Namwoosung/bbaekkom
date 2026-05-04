@@ -6,13 +6,10 @@ import ReportStateCard from '../../components/report/ReportStateCard';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useChatReport } from '../../hooks/report/useChatReport';
 import { getReportErrorMessage } from '../../utils/report/getReportErrorMessage';
-import type { ChatReportDetail } from '../../types/report';
-
-type ChatReportDetailScreenProps = {
-  chatSessionId: string | null;
-  onBack: () => void;
-  onChatDetailPress: (chatSessionId: string) => void;
-};
+import type {
+  ChatReportDetail,
+  ChatReportDetailScreenProps,
+} from '../../types/report';
 
 function PieChartIcon() {
   return (

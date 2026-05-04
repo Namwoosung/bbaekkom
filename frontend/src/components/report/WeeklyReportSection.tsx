@@ -2,10 +2,13 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import type {
-  EmotionScore,
+  DevelopmentBarsProps,
+  EmotionBarProps,
+  EmotionDonutProps,
+  ParentingGuideCardProps,
   ParentingGuide,
   ParentingGuideStep,
-  WeeklyReportDetail,
+  WeeklyReportSectionProps,
 } from '../../types/report';
 import WordCloud from './WordCloud';
 
@@ -17,7 +20,7 @@ const EMOTION_COLOR_CLASSES = [
   'bg-profile-green',
 ];
 
-function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
+function WeeklyReportSection({ report }: WeeklyReportSectionProps) {
   const parentingSummary = getSummaryText(
     report.parentingRecommendation.parentingRecommendationSummary,
   );
@@ -181,7 +184,7 @@ function WeeklyReportSection({ report }: { report: WeeklyReportDetail }) {
   );
 }
 
-function ParentingGuideCard({ guide }: { guide: ParentingGuide }) {
+function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
   const content = normalizeGuideContent(guide.content);
   const [expandedStep, setExpandedStep] = useState<number | null>(null);
 
@@ -268,7 +271,7 @@ function ParentingGuideCard({ guide }: { guide: ParentingGuide }) {
   );
 }
 
-function EmotionDonut({ scores }: { scores: EmotionScore[] }) {
+function EmotionDonut({ scores }: EmotionDonutProps) {
   const validScores = scores.filter((score) => Number.isFinite(score.score));
   const radius = 40;
   const strokeWidth = 18;
@@ -324,7 +327,7 @@ function EmotionDonut({ scores }: { scores: EmotionScore[] }) {
   );
 }
 
-function EmotionBar({ color, score }: { color: string; score: number }) {
+function EmotionBar({ color, score }: EmotionBarProps) {
   const normalizedScore = Number.isFinite(score) ? score : 0;
   const width = Math.max(8, Math.round(normalizedScore * 140));
 
@@ -336,7 +339,7 @@ function EmotionBar({ color, score }: { color: string; score: number }) {
   );
 }
 
-function DevelopmentBars({ report }: { report: WeeklyReportDetail }) {
+function DevelopmentBars({ report }: DevelopmentBarsProps) {
   const { mluScore, sentenceCompletenessPct, contextUnderstandingScore } =
     report.developmentStatus;
 

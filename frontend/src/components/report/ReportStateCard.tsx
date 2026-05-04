@@ -1,11 +1,6 @@
 import { Text, View } from 'react-native';
 import CupAvatar from './CupAvatar';
-
-type ReportStateCardProps = {
-  title: string;
-  description: string;
-  tone?: 'default' | 'error';
-};
+import type { ReportStateCardProps } from '../../types/report';
 
 function ReportStateCard({
   title,

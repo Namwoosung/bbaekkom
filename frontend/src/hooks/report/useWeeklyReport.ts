@@ -1,10 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getWeeklyReport } from '../../api/report/getWeeklyReport';
-
-type UseWeeklyReportParams = {
-  profileId: number | null;
-  reportId: number | null;
-};
+import type { UseWeeklyReportParams } from '../../types/report';
 
 export function useWeeklyReport({
   profileId,

@@ -1,11 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { getChatMessages } from '../../api/report/getChatMessages';
-
-type UseChatMessagesParams = {
-  profileId: number | null;
-  chatSessionId: string | null;
-  size?: number;
-};
+import type { UseChatMessagesParams } from '../../types/report';
 
 export function useChatMessages({
   profileId,

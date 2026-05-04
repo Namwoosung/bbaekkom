@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { Alert, Pressable, Text, View } from 'react-native';
 import Animated, {
@@ -10,16 +10,19 @@ import Animated, {
 import type { ApiResponse } from '../../api/api';
 import MyPageMenuItem from '../../components/mypage/MyPageMenuItem';
 import ProfileAvatar from '../../components/mypage/ProfileAvatar';
+import ProfileEditModal from '../../components/mypage/ProfileEditModal';
 import { useLogout } from '../../hooks/mypage/useLogout';
 import { useProfileDetail } from '../../hooks/mypage/useProfileDetail';
+import { useUpdateProfile } from '../../hooks/mypage/useUpdateProfile';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
-import type { ScreenName } from '../../types/navigation';
-
-type ProfileScreenProps = {
-  navigate: (screen: ScreenName) => void;
-};
+import type {
+  ProfileColorTone,
+  ProfileScreenProps,
+  UpdateProfileRequest,
+} from '../../types/mypage';
 
 function ProfileScreen({ navigate }: ProfileScreenProps) {
+  const [isEditModalVisible, setIsEditModalVisible] = useState(false);
   const opacity = useSharedValue(0);
   const translateY = useSharedValue(20);
 
@@ -31,6 +34,7 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
   } = useSelectedProfile();
   const profileDetailQuery = useProfileDetail(selectedProfileId);
   const logoutMutation = useLogout();
+  const updateProfileMutation = useUpdateProfile();
   const profile = profileDetailQuery.data ?? selectedProfile;
   const profileColorTone = useMemo(() => {
     const profileIndex = profiles.findIndex(
@@ -86,6 +90,28 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
     });
   };
 
+  const handleUpdateProfile = async (payload: UpdateProfileRequest) => {
+    if (!profile) {
+      return;
+    }
+
+    try {
+      await updateProfileMutation.mutateAsync({
+        profileId: profile.profileId,
+        payload,
+      });
+      setIsEditModalVisible(false);
+    } catch (error) {
+      Alert.alert(
+        '프로필 수정',
+        getApiErrorMessage(
+          error,
+          '프로필 수정에 실패했어요. 잠시 후 다시 시도해주세요.',
+        ),
+      );
+    }
+  };
+
   if (isLoading || (profileDetailQuery.isLoading && !profile)) {
     return (
       <View className="flex-1 items-center justify-center bg-background-base px-6">
@@ -135,7 +161,12 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
         <View className="mb-6 px-6 pt-12">
           <View className="rounded-[40px] border border-black/5 bg-white p-8 shadow-sm">
             <View className="flex-row items-center justify-between">
-              <View className="flex-row items-center">
+              <Pressable
+                accessibilityLabel="프로필 수정 열기"
+                accessibilityRole="button"
+                className="flex-row items-center"
+                onPress={() => setIsEditModalVisible(true)}
+              >
                 <ProfileAvatar colorTone={profileColorTone} />
                 <View className="ml-5">
                   <View className="flex-row items-center">
@@ -154,7 +185,7 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
                     {ageInMonths ?? 0}개월 ({formattedBirthDate}.)
                   </Text>
                 </View>
-              </View>
+              </Pressable>
               <Pressable
                 accessibilityLabel="프로필 선택 화면으로 이동"
                 accessibilityRole="button"
@@ -191,6 +222,13 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
           </View>
         </View>
       </Animated.View>
+      <ProfileEditModal
+        visible={isEditModalVisible}
+        profile={profile}
+        isSaving={updateProfileMutation.isPending}
+        onClose={() => setIsEditModalVisible(false)}
+        onSubmit={handleUpdateProfile}
+      />
     </View>
   );
 }
@@ -224,8 +262,8 @@ function getAgeInMonths(birthDate: string | null | undefined) {
   return Math.max(0, years * 12 + months + dayOffset);
 }
 
-function getCardTone(index: number): 'blue' | 'yellow' | 'pink' | 'green' {
-  const tones: Array<'blue' | 'yellow' | 'pink' | 'green'> = [
+function getCardTone(index: number): ProfileColorTone {
+  const tones: ProfileColorTone[] = [
     'blue',
     'yellow',
     'pink',

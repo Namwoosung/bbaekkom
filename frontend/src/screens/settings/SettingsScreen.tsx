@@ -19,11 +19,10 @@ import { useUpdatePin } from '../../hooks/mypage/useUpdatePin';
 import { useVerifyPin } from '../../hooks/mypage/useVerifyPin';
 import { useWithdrawAccount } from '../../hooks/mypage/useWithdrawAccount';
 import { usePinModalStore } from '../../store/usePinModalStore';
-import type { ScreenName } from '../../types/navigation';
-
-type SettingsScreenProps = {
-  navigate: (screen: ScreenName) => void;
-};
+import type {
+  SettingsScreenProps,
+  SettingsSectionProps,
+} from '../../types/mypage';
 
 function SettingsScreen({ navigate }: SettingsScreenProps) {
   const [isWithdrawModalVisible, setIsWithdrawModalVisible] = useState(false);
@@ -223,10 +222,7 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
 function SettingsSection({
   title,
   children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
+}: SettingsSectionProps) {
   return (
     <View className="mb-8">
       <Text className="mb-3 px-8 font-bold text-lg text-black/30">{title}</Text>

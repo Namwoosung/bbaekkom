@@ -1,13 +1,10 @@
 import { api, type ApiResponse } from '../api';
-import type { DailyReports } from '../../types/report';
+import type { DailyReports, GetDailyReportsParams } from '../../types/report';
 
 export async function getDailyReports({
   profileId,
   date,
-}: {
-  profileId: number;
-  date: string;
-}): Promise<DailyReports> {
+}: GetDailyReportsParams): Promise<DailyReports> {
   const response = await api.get<ApiResponse<DailyReports>>(
     `/profiles/${profileId}/reports/daily`,
     {

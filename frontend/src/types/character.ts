@@ -2,6 +2,7 @@ export type CharacterSummary = {
   characterId: number;
   characterName: string;
   characterImageUrl: string | null;
+  thumbnailImageUrl?: string | null;
 };
 
 export type CharacterFacePartPosition = {
@@ -78,7 +79,7 @@ export type CharacterDetail = CharacterSummary & {
   voiceType?: string;
   baseImageUrl?: string;
   baseImage?: CharacterBaseImage;
-  thumbnailImageUrl?: string;
+  thumbnailImageUrl?: string | null;
   defaultEmotion?: string;
   faceAssets?: CharacterFaceAssets | CharacterFaceAssets[];
   facePosition?: CharacterFacePosition;

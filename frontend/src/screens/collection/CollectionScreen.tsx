@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { createHiddenPrompt } from '../../api/character/createHiddenPrompt';
+import { deleteCharacter } from '../../api/character/deleteCharacter';
 import { deleteHiddenPrompt } from '../../api/character/deleteHiddenPrompt';
 import { getCharacter } from '../../api/character/getCharacter';
 import { getCharacters } from '../../api/character/getCharacters';
@@ -10,13 +11,16 @@ import { getHiddenPrompts } from '../../api/character/getHiddenPrompts';
 import { updateHiddenPrompt } from '../../api/character/updateHiddenPrompt';
 import { startConversation } from '../../api/conversation/startConversation';
 import CharacterCard from '../../components/collection/CharacterCard';
+import CharacterDeleteConfirmModal from '../../components/collection/CharacterDeleteConfirmModal';
 import CharacterDetailModal from '../../components/collection/CharacterDetailModal';
 import CharacterLoadingState from '../../components/collection/CharacterLoadingState';
 import CharacterStateCard from '../../components/collection/CharacterStateCard';
 import CollectionHero from '../../components/collection/CollectionHero';
 import EmptyCharacterState from '../../components/collection/EmptyCharacterState';
+import PinVerifyModal from '../../components/collection/PinVerifyModal';
 import TimerModal from '../../components/collection/TimerModal';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
+import { useVerifyPin } from '../../hooks/mypage/useVerifyPin';
 import { useConversationStore } from '../../store/useConversationStore';
 import type { HiddenPrompt } from '../../types/character';
 import type { ScreenName } from '../../types/navigation';
@@ -32,7 +36,11 @@ const DEFAULT_TIMER_MINUTES = 15;
 const HIDDEN_PROMPT_LIMIT = 10;
 const HIDDEN_PROMPT_MAX_LENGTH = 300;
 
-function CollectionScreen({ navigate }: { navigate: (screen: ScreenName) => void }) {
+function CollectionScreen({
+  navigate,
+}: {
+  navigate: (screen: ScreenName) => void;
+}) {
   const queryClient = useQueryClient();
   const setConversation = useConversationStore(
     (state) => state.setConversation,
@@ -41,15 +49,41 @@ function CollectionScreen({ navigate }: { navigate: (screen: ScreenName) => void
     null,
   );
   const [isDetailSettingsVisible, setIsDetailSettingsVisible] = useState(false);
+  const [isPinVerifyModalVisible, setIsPinVerifyModalVisible] = useState(false);
   const [isTimerModalVisible, setIsTimerModalVisible] = useState(false);
+  const [isDeleteConfirmVisible, setIsDeleteConfirmVisible] = useState(false);
   const [isPromptEditorVisible, setIsPromptEditorVisible] = useState(false);
   const [editingPrompt, setEditingPrompt] = useState<HiddenPrompt | null>(null);
+  const [pin, setPin] = useState('');
+  const [pinErrorMessage, setPinErrorMessage] = useState('');
   const [promptDraft, setPromptDraft] = useState('');
   const [promptErrorMessage, setPromptErrorMessage] = useState('');
   const [promptActionErrorMessage, setPromptActionErrorMessage] = useState('');
+  const [characterDeleteErrorMessage, setCharacterDeleteErrorMessage] =
+    useState('');
   const [timerMinutes, setTimerMinutes] = useState(DEFAULT_TIMER_MINUTES);
   const selectedProfileQuery = useSelectedProfile();
   const selectedProfileId = selectedProfileQuery.selectedProfileId;
+  const verifyPinMutation = useVerifyPin();
+  const resetPinVerificationRef = useRef(verifyPinMutation.reset);
+
+  useEffect(() => {
+    resetPinVerificationRef.current = verifyPinMutation.reset;
+  }, [verifyPinMutation.reset]);
+
+  const closePinVerifyModal = useCallback(() => {
+    resetPinVerificationRef.current();
+    setPin('');
+    setPinErrorMessage('');
+    setIsPinVerifyModalVisible(false);
+  }, []);
+
+  const closePromptEditor = useCallback(() => {
+    setEditingPrompt(null);
+    setPromptDraft('');
+    setPromptErrorMessage('');
+    setIsPromptEditorVisible(false);
+  }, []);
 
   const charactersQuery = useQuery({
     queryKey: ['characters', selectedProfileId],
@@ -111,6 +145,23 @@ function CollectionScreen({ navigate }: { navigate: (screen: ScreenName) => void
       setPromptActionErrorMessage('');
       queryClient.invalidateQueries({
         queryKey: ['hiddenPrompts', variables.characterId],
+      });
+    },
+  });
+
+  const deleteCharacterMutation = useMutation({
+    mutationFn: deleteCharacter,
+    onError: () => {
+      setCharacterDeleteErrorMessage(
+        '캐릭터를 삭제하지 못했어요. 잠시 후 다시 시도해주세요.',
+      );
+    },
+    onSuccess: async () => {
+      setCharacterDeleteErrorMessage('');
+      setIsDeleteConfirmVisible(false);
+      closeCharacterDetail();
+      await queryClient.invalidateQueries({
+        queryKey: ['characters', selectedProfileId],
       });
     },
   });
@@ -195,8 +246,18 @@ function CollectionScreen({ navigate }: { navigate: (screen: ScreenName) => void
   const closeCharacterDetail = () => {
     setSelectedCharacterId(null);
     setIsDetailSettingsVisible(false);
+    closePinVerifyModal();
     setIsTimerModalVisible(false);
+    setIsDeleteConfirmVisible(false);
+    setCharacterDeleteErrorMessage('');
     closePromptEditor();
+  };
+
+  const openPinVerifyModal = () => {
+    resetPinVerificationRef.current();
+    setPin('');
+    setPinErrorMessage('');
+    setIsPinVerifyModalVisible(true);
   };
 
   const openPromptEditor = (prompt: HiddenPrompt | null = null) => {
@@ -206,18 +267,40 @@ function CollectionScreen({ navigate }: { navigate: (screen: ScreenName) => void
     setIsPromptEditorVisible(true);
   };
 
-  const closePromptEditor = () => {
-    setEditingPrompt(null);
-    setPromptDraft('');
-    setPromptErrorMessage('');
-    setIsPromptEditorVisible(false);
-  };
-
   useEffect(() => {
     setSelectedCharacterId(null);
     setIsDetailSettingsVisible(false);
+    closePinVerifyModal();
     closePromptEditor();
-  }, [selectedProfileId]);
+  }, [closePinVerifyModal, closePromptEditor, selectedProfileId]);
+
+  useEffect(() => {
+    if (!pinErrorMessage) {
+      return;
+    }
+
+    const timeoutId = setTimeout(() => {
+      setPinErrorMessage('');
+    }, 1600);
+
+    return () => clearTimeout(timeoutId);
+  }, [pinErrorMessage]);
+
+  const verifyParentPin = async () => {
+    if (pin.length !== 4) {
+      setPinErrorMessage('PIN 4자리를 입력해주세요.');
+      return;
+    }
+
+    try {
+      await verifyPinMutation.mutateAsync({ pin });
+      closePinVerifyModal();
+      setIsDetailSettingsVisible(true);
+    } catch {
+      setPin('');
+      setPinErrorMessage('PIN이 일치하지 않아요.');
+    }
+  };
 
   const savePrompt = () => {
     const nextPrompt = promptDraft.trim();
@@ -259,6 +342,31 @@ function CollectionScreen({ navigate }: { navigate: (screen: ScreenName) => void
     deleteHiddenPromptMutation.mutate({
       characterId: selectedCharacterId,
       promptId,
+    });
+  };
+
+  const openDeleteConfirm = () => {
+    setCharacterDeleteErrorMessage('');
+    setIsDeleteConfirmVisible(true);
+  };
+
+  const closeDeleteConfirm = () => {
+    if (deleteCharacterMutation.isPending) {
+      return;
+    }
+
+    setCharacterDeleteErrorMessage('');
+    setIsDeleteConfirmVisible(false);
+  };
+
+  const confirmDeleteCharacter = () => {
+    if (!selectedProfileId || !selectedCharacterId) {
+      return;
+    }
+
+    deleteCharacterMutation.mutate({
+      profileId: selectedProfileId,
+      characterId: selectedCharacterId,
     });
   };
 
@@ -370,10 +478,11 @@ function CollectionScreen({ navigate }: { navigate: (screen: ScreenName) => void
           closePromptEditor();
           setIsDetailSettingsVisible(false);
         }}
+        onDeleteCharacterPress={openDeleteConfirm}
         onDeletePrompt={deletePrompt}
         onEditPrompt={openPromptEditor}
         onNewPromptPress={() => openPromptEditor()}
-        onSettingsPress={() => setIsDetailSettingsVisible(true)}
+        onSettingsPress={openPinVerifyModal}
         onStartConversationPress={() => startConversationMutation.mutate()}
         onTimerPress={() => setIsTimerModalVisible(true)}
         promptActionErrorMessage={promptActionErrorMessage}
@@ -385,6 +494,26 @@ function CollectionScreen({ navigate }: { navigate: (screen: ScreenName) => void
         promptsLoading={hiddenPromptsQuery.isLoading}
         onSavePrompt={savePrompt}
         timerMinutes={timerMinutes}
+      />
+      <CharacterDeleteConfirmModal
+        characterName={selectedCharacter?.characterName}
+        errorMessage={characterDeleteErrorMessage}
+        isDeleting={deleteCharacterMutation.isPending}
+        onClose={closeDeleteConfirm}
+        onConfirm={confirmDeleteCharacter}
+        visible={isDeleteConfirmVisible}
+      />
+      <PinVerifyModal
+        errorMessage={pinErrorMessage}
+        isVerifying={verifyPinMutation.isPending}
+        onChangePin={(value) => {
+          setPin(value.replace(/[^0-9]/g, ''));
+          setPinErrorMessage('');
+        }}
+        onClose={closePinVerifyModal}
+        onSubmit={verifyParentPin}
+        pin={pin}
+        visible={isPinVerifyModalVisible}
       />
       <TimerModal
         minutes={timerMinutes}

@@ -2,7 +2,10 @@ import { Pressable, Text, View } from 'react-native';
 
 import CupCharacter from '../../assets/images/collection/CupCharacter';
 import type { CharacterSummary } from '../../types/character';
-import { getParticle } from '../../utils/collection/characterDisplay';
+import {
+  getCharacterDisplayImageUrl,
+  getParticle,
+} from '../../utils/collection/characterDisplay';
 import CharacterArtwork from './CharacterArtwork';
 
 function CollectionHero({
@@ -33,7 +36,7 @@ function CollectionHero({
             <View className="h-20 w-20 rounded-full bg-white/60" />
           ) : character ? (
             <CharacterArtwork
-              imageUrl={character.characterImageUrl}
+              imageUrl={getCharacterDisplayImageUrl(character)}
               sizeClassName="h-32 w-32"
             />
           ) : (

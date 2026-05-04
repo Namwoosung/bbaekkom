@@ -43,6 +43,12 @@ export function getCharacterMinutes(
   return null;
 }
 
+export function getCharacterDisplayImageUrl(
+  character: CharacterSummary | CharacterDetail,
+) {
+  return character.thumbnailImageUrl ?? null;
+}
+
 export function formatDateLabel(date: string | null | undefined) {
   if (!date) {
     return '준비 중';

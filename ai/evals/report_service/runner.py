@@ -1,147 +1,34 @@
 import argparse
 import csv
 import json
+import logging
 import sys
 import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-import pymysql
-import pymysql.cursors
 from fastapi.testclient import TestClient
-from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # app 패키지와 evals 패키지를 import할 수 있도록 ai 루트를 sys.path에 추가한다.
 AI_ROOT = Path(__file__).resolve().parents[2]
 if str(AI_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_ROOT))
 
+logging.basicConfig(
+    level=logging.WARNING,
+    format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
+)
+
 from evals.report_service.deterministic_metrics import run_common_checks
 from evals.report_service.features.guide_generator.deepeval_metrics import build_geval_metrics, score_case
 from evals.report_service.features.guide_generator.deterministic_metrics import run_guide_generator_checks
 from evals.report_service.features.development_analyzer.deterministic_metrics import run_development_analyzer_checks
-from app.domains.report_service.modules.development_analyzer import calculate_mlu_m
 
 
+CASES_PATH = Path(__file__).resolve().parent / "cases" / "basic_cases.json"
 REPORTS_DIR = Path(__file__).resolve().parent / "reports"
 REPORTS_DIR.mkdir(exist_ok=True)
-
-_SQL = """
-SELECT
-    p.profile_id,
-    p.name,
-    p.birth_date,
-    p.gender,
-    p.development_level,
-    cs.chat_session_id,
-    cs.started_at AS start_at,
-    cs.ended_at   AS end_at,
-    c.character_id,
-    c.personality_id,
-    hp.prompt     AS hidden_prompt,
-    cm.chat_message_id,
-    cm.sender_type,
-    cm.content
-FROM profiles p
-JOIN characters c       ON c.profile_id       = p.profile_id
-JOIN chat_sessions cs   ON cs.character_id    = c.character_id
-JOIN chat_messages cm   ON cm.chat_session_id = cs.chat_session_id
-LEFT JOIN (
-    SELECT character_id, MIN(hidden_prompt_id) AS first_id
-    FROM hidden_prompts
-    GROUP BY character_id
-) hp_min ON hp_min.character_id = c.character_id
-LEFT JOIN hidden_prompts hp ON hp.hidden_prompt_id = hp_min.first_id
-ORDER BY p.profile_id, cs.chat_session_id, cm.chat_message_id
-"""
-
-
-class _DbSettings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=Path(__file__).resolve().parents[3] / ".env",
-        extra="ignore",
-    )
-    mysql_host: str = "localhost"
-    mysql_port: int = 3307
-    mysql_username: str = "root"
-    mysql_root_password: str = ""
-    mysql_database: str = "bbaekkom"
-
-
-_db_settings = _DbSettings()
-
-
-def _connect_db() -> pymysql.Connection:
-    return pymysql.connect(
-        host=_db_settings.mysql_host,
-        port=_db_settings.mysql_port,
-        user=_db_settings.mysql_username,
-        password=_db_settings.mysql_root_password,
-        database=_db_settings.mysql_database,
-        charset="utf8mb4",
-        cursorclass=pymysql.cursors.DictCursor,
-    )
-
-
-def load_cases_from_db() -> List[Dict[str, Any]]:
-    """
-    MySQL DB에서 profiles/characters/chat_sessions/chat_messages를 JOIN해
-    ReportRequest 형태의 케이스 목록을 반환한다.
-    각 profile이 하나의 케이스가 된다.
-    """
-    conn = _connect_db()
-    try:
-        with conn.cursor() as cur:
-            cur.execute(_SQL)
-            rows = cur.fetchall()
-    finally:
-        conn.close()
-
-    # profile_id → profile 메타 + sessions 집계
-    profiles: Dict[int, Dict[str, Any]] = {}
-    sessions: Dict[int, Dict[str, Any]] = {}  # chat_session_id → session dict
-
-    for row in rows:
-        pid = row["profile_id"]
-        sid = row["chat_session_id"]
-
-        if pid not in profiles:
-            profiles[pid] = {
-                "profile_id": pid,
-                "name": row["name"],
-                "birth_date": row["birth_date"].isoformat() if hasattr(row["birth_date"], "isoformat") else row["birth_date"],
-                "gender": row["gender"],
-                "development_level": row["development_level"],
-                "chat_history": [],
-                "_session_ids": [],
-            }
-
-        if sid not in sessions:
-            session = {
-                "chat_session_id": sid,
-                "start_at": row["start_at"].isoformat() if row["start_at"] else None,
-                "end_at": row["end_at"].isoformat() if row["end_at"] else None,
-                "character_info": {
-                    "character_id": row["character_id"],
-                    "personality_id": row["personality_id"],
-                    "hidden_prompt": row["hidden_prompt"] or "",
-                },
-                "messages": [],
-            }
-            sessions[sid] = session
-            profiles[pid]["_session_ids"].append(sid)
-
-        sessions[sid]["messages"].append({
-            "chat_message_id": row["chat_message_id"],
-            "sender_type": row["sender_type"],
-            "content": row["content"],
-        })
-
-    for pid, profile in profiles.items():
-        profile["chat_history"] = [sessions[sid] for sid in profile.pop("_session_ids")]
-
-    return [{"request": profile} for profile in profiles.values()]
 
 
 def validate_gms_key() -> None:
@@ -168,10 +55,11 @@ def compute_development_direct(request_body: Dict[str, Any]) -> tuple[Dict[str, 
 
     Returns:
         (eval_response, raw_response) 튜플.
-        eval_response: mlu_score만 포함 — eval 지표 계산에 사용.
+        eval_response: mlu_score + sentence_completeness_pct 포함 — eval 지표 계산에 사용.
         raw_response: utterance_tokens 포함 — raw_results.json 저장용.
     """
-    from app.domains.report_service.modules.development_analyzer import _kiwi
+    import asyncio
+    from app.domains.report_service.modules.development_analyzer import _kiwi, analyze_development_status
 
     utterances = [
         msg["content"]
@@ -191,10 +79,10 @@ def compute_development_direct(request_body: Dict[str, Any]) -> tuple[Dict[str, 
             "count": len(tokens),
         })
 
-    mlu_score = calculate_mlu_m(utterances)
+    development_result = asyncio.run(analyze_development_status(utterances))
 
-    eval_response = {"development_status": {"mlu_score": mlu_score}}
-    raw_response = {"development_status": {"mlu_score": mlu_score, "utterance_tokens": utterance_tokens}}
+    eval_response = {"development_status": development_result}
+    raw_response = {"development_status": {**development_result, "utterance_tokens": utterance_tokens}}
     return eval_response, raw_response
 
 
@@ -302,14 +190,19 @@ def write_summary_md(all_results: List[Dict[str, Any]], run_dir: Path) -> None:
         if r.get("features", {}).get("development_analyzer", {}).get("deterministic")
     ]
     if dev_rows:
-        mlu_rows = [
-            r["features"]["development_analyzer"]["deterministic"]["mlu_m_range"]
-            for r in dev_rows
-        ]
-        evaluated = [m for m in mlu_rows if not m.get("skipped")]
-        passed_count = sum(1 for m in evaluated if m.get("passed"))
-        scores = [m["mlu_score"] for m in evaluated if m.get("mlu_score") is not None]
-        avg_mlu = sum(scores) / len(scores) if scores else None
+        det_results = [r["features"]["development_analyzer"]["deterministic"] for r in dev_rows]
+        mlu_rows = [d["mlu_m_range"] for d in det_results]
+        sc_rows = [d.get("sentence_completeness", {}) for d in det_results]
+
+        mlu_evaluated = [m for m in mlu_rows if not m.get("skipped")]
+        mlu_passed = sum(1 for m in mlu_evaluated if m.get("passed"))
+        mlu_scores = [m["mlu_score"] for m in mlu_evaluated if m.get("mlu_score") is not None]
+        avg_mlu = sum(mlu_scores) / len(mlu_scores) if mlu_scores else None
+
+        sc_evaluated = [s for s in sc_rows if not s.get("skipped")]
+        sc_passed = sum(1 for s in sc_evaluated if s.get("passed"))
+        sc_scores = [s["sentence_completeness_pct"] for s in sc_evaluated if s.get("sentence_completeness_pct") is not None]
+        avg_sc = sum(sc_scores) / len(sc_scores) if sc_scores else None
 
         lines.extend([
             "",
@@ -317,24 +210,27 @@ def write_summary_md(all_results: List[Dict[str, Any]], run_dir: Path) -> None:
             "",
             "### Deterministic",
             "",
-            f"- mlu_m_range: {passed_count} / {len(evaluated)} passed",
+            f"- mlu_m_range: {mlu_passed} / {len(mlu_evaluated)} passed",
+            f"- sentence_completeness: {sc_passed} / {len(sc_evaluated)} passed",
         ])
         if avg_mlu is not None:
             lines.append(f"- avg_mlu_score: {avg_mlu:.2f}")
+        if avg_sc is not None:
+            lines.append(f"- avg_sentence_completeness_pct: {avg_sc:.1f}")
 
         lines.extend([
             "",
-            "#### Case MLU Scores",
+            "#### Case Scores",
             "",
-            "| case_id | mlu_score | passed |",
-            "| --- | ---: | :---: |",
+            "| case_id | mlu_score | sentence_completeness_pct | passed |",
+            "| --- | ---: | ---: | :---: |",
         ])
-        for row, mlu in zip(dev_rows, mlu_rows):
-            if mlu.get("skipped"):
-                lines.append(f"| {row['case_id']} | - | SKIP |")
-            else:
-                mark = "OK" if mlu.get("passed") else "FAIL"
-                lines.append(f"| {row['case_id']} | {mlu.get('mlu_score', '-')} | {mark} |")
+        for row, mlu, sc in zip(dev_rows, mlu_rows, sc_rows):
+            mlu_val = "-" if mlu.get("skipped") else mlu.get("mlu_score", "-")
+            sc_val = "-" if sc.get("skipped") else sc.get("sentence_completeness_pct", "-")
+            det = row["features"]["development_analyzer"]["deterministic"]
+            mark = "OK" if det.get("passed") else "FAIL"
+            lines.append(f"| {row['case_id']} | {mlu_val} | {sc_val} | {mark} |")
 
     (run_dir / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -360,7 +256,8 @@ def run(feature: Optional[str] = None) -> None:
     run_dir = REPORTS_DIR / f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{folder_label}"
     run_dir.mkdir(parents=True)
 
-    cases = load_cases_from_db()
+    with CASES_PATH.open("r", encoding="utf-8") as f:
+        cases = json.load(f)
 
     from app.main import app
 
@@ -371,7 +268,7 @@ def run(feature: Optional[str] = None) -> None:
     all_results = []
 
     label = f"[{feature}]" if feature else "[all]"
-    print(f"{label} Loaded cases from DB: {len(cases)}")
+    print(f"{label} Loaded {len(cases)} cases from {CASES_PATH}")
 
     for index, case in enumerate(cases):
         request_body = case["request"]

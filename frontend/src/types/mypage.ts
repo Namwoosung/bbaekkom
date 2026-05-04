@@ -26,6 +26,7 @@ export type ProfileEditModalProps = {
   visible: boolean;
   profile: MyPageProfileDetail;
   isSaving: boolean;
+  errorMessage: string | null;
   onClose: () => void;
   onSubmit: (payload: UpdateProfileRequest) => Promise<void>;
 };

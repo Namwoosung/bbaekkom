@@ -21,6 +21,7 @@ function ProfileEditModal({
   visible,
   profile,
   isSaving,
+  errorMessage: profileErrorMessage,
   onClose,
   onSubmit,
 }: ProfileEditModalProps) {
@@ -30,7 +31,10 @@ function ProfileEditModal({
   const [developmentLevel, setDevelopmentLevel] = useState<number | null>(
     profile.developmentLevel,
   );
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [validationErrorMessage, setValidationErrorMessage] = useState<
+    string | null
+  >(null);
+  const errorMessage = validationErrorMessage ?? profileErrorMessage;
 
   useEffect(() => {
     if (!visible) {
@@ -41,7 +45,7 @@ function ProfileEditModal({
     setBirthDate(profile.birthDate);
     setGender(profile.gender);
     setDevelopmentLevel(profile.developmentLevel);
-    setErrorMessage(null);
+    setValidationErrorMessage(null);
   }, [profile, visible]);
 
   const canSubmit = useMemo(
@@ -70,7 +74,7 @@ function ProfileEditModal({
 
   const handleSubmit = async () => {
     if (!canSubmit || isSaving || gender === null || developmentLevel === null) {
-      setErrorMessage('프로필 정보를 다시 확인해주세요.');
+      setValidationErrorMessage('프로필 정보를 다시 확인해주세요.');
       return;
     }
 
@@ -99,7 +103,7 @@ function ProfileEditModal({
       return;
     }
 
-    setErrorMessage(null);
+    setValidationErrorMessage(null);
     await onSubmit(payload);
   };
 

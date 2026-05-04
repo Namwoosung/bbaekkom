@@ -23,6 +23,9 @@ import type {
 
 function ProfileScreen({ navigate }: ProfileScreenProps) {
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
+  const [editProfileErrorMessage, setEditProfileErrorMessage] = useState<
+    string | null
+  >(null);
   const opacity = useSharedValue(0);
   const translateY = useSharedValue(20);
 
@@ -95,6 +98,8 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
       return;
     }
 
+    setEditProfileErrorMessage(null);
+
     try {
       await updateProfileMutation.mutateAsync({
         profileId: profile.profileId,
@@ -102,14 +107,23 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
       });
       setIsEditModalVisible(false);
     } catch (error) {
-      Alert.alert(
-        '프로필 수정',
+      setEditProfileErrorMessage(
         getApiErrorMessage(
           error,
           '프로필 수정에 실패했어요. 잠시 후 다시 시도해주세요.',
         ),
       );
     }
+  };
+
+  const handleOpenEditModal = () => {
+    setEditProfileErrorMessage(null);
+    setIsEditModalVisible(true);
+  };
+
+  const handleCloseEditModal = () => {
+    setEditProfileErrorMessage(null);
+    setIsEditModalVisible(false);
   };
 
   if (isLoading || (profileDetailQuery.isLoading && !profile)) {
@@ -165,7 +179,7 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
                 accessibilityLabel="프로필 수정 열기"
                 accessibilityRole="button"
                 className="flex-row items-center"
-                onPress={() => setIsEditModalVisible(true)}
+                onPress={handleOpenEditModal}
               >
                 <ProfileAvatar colorTone={profileColorTone} />
                 <View className="ml-5">
@@ -226,7 +240,8 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
         visible={isEditModalVisible}
         profile={profile}
         isSaving={updateProfileMutation.isPending}
-        onClose={() => setIsEditModalVisible(false)}
+        errorMessage={editProfileErrorMessage}
+        onClose={handleCloseEditModal}
         onSubmit={handleUpdateProfile}
       />
     </View>

@@ -24,6 +24,8 @@ from evals.report_service.deterministic_metrics import run_common_checks
 from evals.report_service.features.guide_generator.deepeval_metrics import build_geval_metrics, score_case
 from evals.report_service.features.guide_generator.deterministic_metrics import run_guide_generator_checks
 from evals.report_service.features.development_analyzer.deterministic_metrics import run_development_analyzer_checks
+from evals.report_service.features.word_frequency_analyzer.deterministic_metrics import run_word_frequency_checks
+from app.domains.report_service.modules.word_frequency_analyzer import _compute_word_frequency
 
 
 CASES_PATH = Path(__file__).resolve().parent / "cases" / "basic_cases.json"
@@ -88,6 +90,36 @@ def compute_development_direct(request_body: Dict[str, Any]) -> tuple[Dict[str, 
     eval_response = {"development_status": development_result}
     raw_response = {"development_status": {**development_result, "utterance_tokens": utterance_tokens}}
     return eval_response, raw_response
+
+
+def compute_word_frequency_direct(request_body: Dict[str, Any]) -> tuple[Dict[str, Any], Dict[str, Any]]:
+    """
+    API를 거치지 않고 word_frequency_analyzer 모듈을 직접 호출한다.
+
+    Returns:
+        (eval_response, raw_response) 튜플.
+        eval_response: keywords 필드만 포함 — eval 지표 계산에 사용.
+        raw_response: eval_response와 동일.
+    """
+    utterances = [
+        msg["content"]
+        for session in request_body.get("chat_history", [])
+        for msg in session.get("messages", [])
+        if msg.get("sender_type") == "USER"
+    ]
+
+    result = _compute_word_frequency(utterances)
+
+    keywords = {
+        "total_words_spoken": result.total_words_spoken,
+        "top_words": [
+            {"keyword": w.word, "frequency": w.count}
+            for w in result.top_words
+        ],
+    }
+
+    response = {"keywords": keywords}
+    return response, response
 
 
 def write_summary_csv(all_results: List[Dict[str, Any]], run_dir: Path) -> None:
@@ -236,10 +268,52 @@ def write_summary_md(all_results: List[Dict[str, Any]], run_dir: Path) -> None:
             mark = "OK" if det.get("passed") else "FAIL"
             lines.append(f"| {row['case_id']} | {mlu_val} | {sc_val} | {mark} |")
 
+    wf_rows = [
+        r for r in success_rows
+        if r.get("features", {}).get("word_frequency_analyzer", {}).get("deterministic")
+    ]
+    if wf_rows:
+        schema_results = [
+            r["features"]["word_frequency_analyzer"]["deterministic"]["keywords_schema"]
+            for r in wf_rows
+        ]
+        passed_count = sum(1 for s in schema_results if s.get("passed"))
+        totals = [s["total_words_spoken"] for s in schema_results if s.get("passed") and "total_words_spoken" in s]
+        avg_total = sum(totals) / len(totals) if totals else None
+
+        lines.extend([
+            "",
+            "## word_frequency_analyzer",
+            "",
+            "### Deterministic",
+            "",
+            f"- keywords_schema: {passed_count} / {len(wf_rows)} passed",
+        ])
+        if avg_total is not None:
+            lines.append(f"- avg_total_words_spoken: {avg_total:.1f}")
+
+        lines.extend([
+            "",
+            "#### Case Results",
+            "",
+            "| case_id | total_words_spoken | top_words_count | passed |",
+            "| --- | ---: | ---: | :---: |",
+        ])
+        for row, schema in zip(wf_rows, schema_results):
+            if schema.get("passed"):
+                lines.append(
+                    f"| {row['case_id']} "
+                    f"| {schema.get('total_words_spoken', '-')} "
+                    f"| {schema.get('top_words_count', '-')} "
+                    f"| OK |"
+                )
+            else:
+                lines.append(f"| {row['case_id']} | - | - | FAIL |")
+
     (run_dir / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-_FEATURES = ("guide_generator", "development_analyzer")
+_FEATURES = ("guide_generator", "development_analyzer", "word_frequency_analyzer")
 
 
 def run(feature: Optional[str] = None) -> None:
@@ -252,6 +326,7 @@ def run(feature: Optional[str] = None) -> None:
     """
     run_guide = feature in (None, "guide_generator")
     run_dev = feature in (None, "development_analyzer")
+    run_wf = feature in (None, "word_frequency_analyzer")
 
     if run_guide:
         validate_gms_key()
@@ -297,13 +372,24 @@ def run(feature: Optional[str] = None) -> None:
                     features_result["development_analyzer"] = {
                         "deterministic": run_development_analyzer_checks(response),
                     }
+                if run_wf:
+                    features_result["word_frequency_analyzer"] = {
+                        "deterministic": run_word_frequency_checks(response),
+                    }
                 raw_response = response
-            else:
+            elif run_dev:
                 eval_response, raw_response = compute_development_direct(request_body)
                 elapsed_ms = int((time.perf_counter() - started_at) * 1000)
                 common = run_common_checks(eval_response, elapsed_ms)
                 features_result["development_analyzer"] = {
                     "deterministic": run_development_analyzer_checks(eval_response),
+                }
+            else:
+                eval_response, raw_response = compute_word_frequency_direct(request_body)
+                elapsed_ms = int((time.perf_counter() - started_at) * 1000)
+                common = run_common_checks(eval_response, elapsed_ms)
+                features_result["word_frequency_analyzer"] = {
+                    "deterministic": run_word_frequency_checks(eval_response),
                 }
 
             raw_results.append({

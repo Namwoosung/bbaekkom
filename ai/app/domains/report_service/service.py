@@ -2,10 +2,12 @@ import logging
 
 from app.core.exceptions import ValidationException
 from app.domains.report_service.modules.guide_generator import generate_guide
+from app.domains.report_service.modules.word_frequency_analyzer import analyze_word_frequency
 from app.domains.report_service.modules.development_analyzer import analyze_development_status
 from app.domains.report_service.schemas import (
     DevelopmentStatus,
     EmotionState,
+    KeywordData,
     Keywords,
     ReportRequest,
     ReportResponse,
@@ -14,9 +16,21 @@ from app.domains.report_service.schemas import (
 logger = logging.getLogger(__name__)
 
 
-def _analyze_keywords(request: ReportRequest) -> Keywords:
-    # TODO: modules/frequency_analyzer.py 구현 후 연동
-    return Keywords(total_words_spoken=0, top_words=[])
+async def _analyze_keywords(request: ReportRequest) -> Keywords:
+    child_utterances = [
+        msg.content
+        for session in request.chat_history
+        for msg in session.messages
+        if msg.sender_type == "USER"
+    ]
+    result = await analyze_word_frequency(child_utterances)
+    return Keywords(
+        total_words_spoken=result.total_words_spoken,
+        top_words=[
+            KeywordData(keyword=w.word, frequency=w.count)
+            for w in result.top_words
+        ],
+    )
 
 
 async def _analyze_guide(request: ReportRequest):
@@ -54,7 +68,7 @@ async def generate_weekly_report(request: ReportRequest) -> ReportResponse:
             data={"profile_id": request.profile_id},
         )
 
-    keywords = _analyze_keywords(request)
+    keywords = await _analyze_keywords(request)
     parenting_recommendation, metrics = await _analyze_guide(request)
     emotion_state = _analyze_emotions(request)
     development_status = await _analyze_development(request)

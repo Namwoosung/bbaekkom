@@ -57,29 +57,6 @@ class DevelopmentStatusResult(BaseModel):
     context_understanding_score: float
     development_summary: str
 
-
-def calculate_mlu_m(utterances: list[str]) -> float:
-    """
-    한국어 형태소 단위 평균 발화 길이(MLU-m)를 계산합니다.
-
-    eval runner의 compute_development_direct가 직접 호출하므로 유지합니다.
-
-    Args:
-        utterances: 아이의 발화 텍스트 리스트.
-
-    Returns:
-        MLU-m 값 (0.0 ~ 10.0), 소수점 둘째 자리 반올림.
-    """
-    valid_utterances = [u for u in utterances if u and u.strip()]
-    if not valid_utterances:
-        return 0.0
-
-    total_morphemes = sum(
-        len(_kiwi.tokenize(utterance)) for utterance in valid_utterances
-    )
-    return round(min(total_morphemes / len(valid_utterances), _MLU_CAP), 2)
-
-
 def _extract_utterances(conversation: list[dict]) -> list[str]:
     return [turn["message"] for turn in conversation if turn["role"] == "child"]
 
@@ -114,7 +91,7 @@ def _compute_rule_metrics(utterances: list[str]) -> tuple[float, float]:
         if any(t.tag.startswith("V") for t in tokens):
             predicate_count += 1
 
-    mlu = round(min(total_morphemes / len(valid), _MLU_CAP), 2)
+    mlu = round(min(total_morphemes / len(valid), _MLU_CAP), 1)
     rule_pct = (predicate_count / len(valid)) * 100
     return mlu, rule_pct
 

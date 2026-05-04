@@ -5,6 +5,7 @@ import com.samulnori.bbaekkom.domain.chat.dto.request.ChatCreateRequest;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatCreateResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatEndResponse;
 import com.samulnori.bbaekkom.domain.chat.service.ChatService;
+import com.samulnori.bbaekkom.domain.chat.service.ChatTalkMvpService;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -28,6 +29,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class ChatController {
 
     private final ChatService chatService;
+    private final ChatTalkMvpService chatTalkMvpService;
 
     @PostMapping
     public ResponseEntity<ApiResponse<ChatCreateResponse>> createChatSession(
@@ -53,7 +55,9 @@ public class ChatController {
             @RequestParam("audio") MultipartFile audio,
             @RequestParam("isInterrupted") Boolean isInterrupted) {
 
-        chatService.dispatchVoiceMessageToAi(currentUserId, profileId, chatSessionId, audio, isInterrupted);
+        // TODO. Redis 세션 컨텍스트 전환 후 기존 dispatchVoiceMessageToAi 흐름으로 정리한다.
+        // chatService.dispatchVoiceMessageToAi(currentUserId, profileId, chatSessionId, audio, isInterrupted);
+        chatTalkMvpService.dispatchTalkMessage(currentUserId, profileId, chatSessionId, audio, isInterrupted);
 
         return ResponseEntity
                 .status(HttpStatus.ACCEPTED)

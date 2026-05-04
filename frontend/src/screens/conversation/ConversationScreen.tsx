@@ -52,6 +52,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const profileId = useConversationStore((state) => state.profileId);
   const chatSessionId = useConversationStore((state) => state.chatSessionId);
   const character = useConversationStore((state) => state.character);
+  const currentEmotion = useConversationStore((state) => state.currentEmotion);
   const recorder = useVADRecorder();
   const connectionStatus = useConversationStore(
     (state) => state.connectionStatus,
@@ -63,6 +64,12 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   );
   const setConnectionStatus = useConversationStore(
     (state) => state.setConnectionStatus,
+  );
+  const setConversationCharacter = useConversationStore(
+    (state) => state.setConversationCharacter,
+  );
+  const setCurrentEmotion = useConversationStore(
+    (state) => state.setCurrentEmotion,
   );
   const setErrorMessage = useConversationStore(
     (state) => state.setErrorMessage,
@@ -109,7 +116,11 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       profileId,
       chatSessionId,
       accessToken,
-      onInit: () => {
+      onInit: (initEvent) => {
+        if (initEvent.character) {
+          setConversationCharacter(initEvent.character);
+          setCurrentEmotion(initEvent.character.defaultEmotion ?? null);
+        }
         setConnectionStatus('connected');
       },
       onConversation: (event) => {
@@ -122,6 +133,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
 
         const completedEvent = event as ChatConversationCompletedEvent;
         addConversationPair(completedEvent.user, completedEvent.system);
+        setCurrentEmotion(completedEvent.system.emotion);
         playConversationTts(completedEvent.system.tts).catch(() => {
           setErrorMessage('음성 재생에 실패했습니다.');
         });
@@ -146,6 +158,8 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     chatSessionId,
     profileId,
     setConnectionStatus,
+    setConversationCharacter,
+    setCurrentEmotion,
     setErrorMessage,
   ]);
 
@@ -260,7 +274,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       ) : null}
 
       <ScrollView className="mt-5 flex-1" contentContainerClassName="pb-6">
-        <AnimatedCharacterPreview character={character} />
+        <AnimatedCharacterPreview character={character} emotion={currentEmotion} />
       </ScrollView>
 
       {recorder.error ? (

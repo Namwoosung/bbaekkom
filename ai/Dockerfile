@@ -1,19 +1,35 @@
-FROM python:3.10-slim
+# 1. NVIDIA 공식 CUDA 호환 Ubuntu 22.04 베이스 이미지 사용
+FROM nvidia/cuda:12.2.2-cudnn8-runtime-ubuntu22.04
 
 WORKDIR /app
 
-# 컨테이너 시간대를 24시간 형식의 시간 처리 및 파이프라인 동기화를 위해 서울로 설정
+# 2. 시스템 패키지 및 시간대 설정
 ENV TZ=Asia/Seoul
-RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+ENV DEBIAN_FRONTEND=noninteractive
 
-# 1. requirements 폴더 전체를 도커 내부의 requirements 폴더로 복사
-COPY requirements/ requirements/
+RUN apt-get update && apt-get install -y \
+    tzdata ffmpeg libgl1 libglib2.0-0 curl \
+    python3.10 python3.10-venv python3-pip \
+    && rm -rf /var/lib/apt/lists/*
 
-# 2. 복사된 폴더 안의 base.txt를 참조하여 패키지 설치
+# 3. python/pip 명령어 매핑
+RUN update-alternatives --install /usr/bin/python python /usr/bin/python3.10 1 \
+    && update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.10 1
+
+# 4. PyTorch 설치
+RUN pip install --no-cache-dir torch torchvision torchaudio \
+    --index-url https://download.pytorch.org/whl/cu121
+
+# 5. 무거운 AI 패키지 먼저 복사 및 설치
+COPY requirements/ai_core.txt requirements/ai_core.txt
+RUN pip install --no-cache-dir -r requirements/ai_core.txt
+
+# 6. 가볍고 자주 변하는 Web/API 패키지 복사 및 설치
+COPY requirements/base.txt requirements/base.txt
 RUN pip install --no-cache-dir -r requirements/base.txt
 
-# 3. 나머지 소스 코드 전체 복사
+# 7. 나머지 소스 코드 전체 복사
 COPY . .
 
-# 4. 실행 경로 수정: main.py가 app 폴더 안에 있으므로 'app.main:app' 으로 변경
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+# 8. 컨테이너 실행
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

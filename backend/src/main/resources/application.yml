@@ -58,3 +58,11 @@ oauth:
   google:
     # Google Cloud Console에서 발급받은 OAuth 클라이언트 ID
     client-id: ${GOOGLE_CLIENT_ID}
+
+# Actuator 설정
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+      base-path: /api/actuator

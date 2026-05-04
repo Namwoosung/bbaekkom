@@ -5,6 +5,7 @@ import com.samulnori.bbaekkom.common.exception.ErrorCode;
 import com.samulnori.bbaekkom.common.util.OwnershipValidator;
 import com.samulnori.bbaekkom.common.util.SqidsUtils;
 import com.samulnori.bbaekkom.domain.character.entity.Character;
+import com.samulnori.bbaekkom.domain.character.service.CharacterRenderResourceService;
 import com.samulnori.bbaekkom.domain.chat.client.dto.request.ChatAiMessageRequest;
 import com.samulnori.bbaekkom.domain.chat.dto.request.ChatCreateRequest;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatCreateResponse;
@@ -69,6 +70,7 @@ public class ChatService {
     private final SqidsUtils sqidsUtils;
     private final OwnershipValidator ownershipValidator;
     private final ApplicationEventPublisher eventPublisher;
+    private final CharacterRenderResourceService characterRenderResourceService;
 
     /**
      * 대화 세션을 생성합니다.
@@ -94,6 +96,7 @@ public class ChatService {
 
         return ChatCreateResponse.builder()
                 .chatSessionId(encodedId)
+                .character(characterRenderResourceService.getRenderResource(savedSession.getCharacter()))
                 .build();
     }
 

@@ -1,0 +1,134 @@
+import { Animated, Image, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+
+import CupCharacter from '../../assets/images/collection/CupCharacter';
+import type {
+  CharacterFaceAssets,
+  CharacterFacePartKey,
+  CharacterFacePosition,
+} from '../../types/character';
+
+const PARTS: CharacterFacePartKey[] = ['leftEye', 'rightEye', 'nose', 'mouth'];
+
+type FacePartImageUrlKey =
+  | 'leftEyeImageUrl'
+  | 'rightEyeImageUrl'
+  | 'noseImageUrl'
+  | 'mouthImageUrl';
+
+const PART_IMAGE_URL: Record<CharacterFacePartKey, FacePartImageUrlKey> = {
+  leftEye: 'leftEyeImageUrl',
+  rightEye: 'rightEyeImageUrl',
+  nose: 'noseImageUrl',
+  mouth: 'mouthImageUrl',
+};
+
+type CompositedCharacterArtworkProps = {
+  baseImageUrl?: string | null;
+  faceAssets?: CharacterFaceAssets | null;
+  facePosition?: CharacterFacePosition | null;
+  size: number;
+};
+
+function CompositedCharacterArtwork({
+  baseImageUrl,
+  faceAssets,
+  facePosition,
+  size,
+}: CompositedCharacterArtworkProps) {
+  const blinkScaleY = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.delay(2200),
+        Animated.timing(blinkScaleY, {
+          duration: 80,
+          toValue: 0.08,
+          useNativeDriver: true,
+        }),
+        Animated.timing(blinkScaleY, {
+          duration: 110,
+          toValue: 1,
+          useNativeDriver: true,
+        }),
+        Animated.delay(1400),
+        Animated.timing(blinkScaleY, {
+          duration: 70,
+          toValue: 0.12,
+          useNativeDriver: true,
+        }),
+        Animated.timing(blinkScaleY, {
+          duration: 100,
+          toValue: 1,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+
+    animation.start();
+
+    return () => animation.stop();
+  }, [blinkScaleY]);
+
+  if (!baseImageUrl) {
+    return <CupCharacter />;
+  }
+
+  return (
+    <View
+      className="overflow-hidden"
+      style={{ height: size, width: size }}
+    >
+      <Image
+        className="absolute left-0 top-0 h-full w-full"
+        resizeMode="contain"
+        source={{ uri: baseImageUrl }}
+      />
+
+      {faceAssets && facePosition
+        ? PARTS.map((partName) => {
+            const target = facePosition.parts[partName];
+            const metadata = faceAssets.partMetadata?.[partName];
+            const imageUrl = faceAssets[PART_IMAGE_URL[partName]];
+
+            if (!target || !metadata || !imageUrl) {
+              return null;
+            }
+
+            const coreWidth = metadata.core?.width || 1;
+            const coreHeight = metadata.core?.height || 1;
+            const anchorX = metadata.anchor?.x ?? 0.5;
+            const anchorY = metadata.anchor?.y ?? 0.5;
+            const renderedWidth = (target.width * size) / coreWidth;
+            const renderedHeight = (target.height * size) / coreHeight;
+            const left = target.centerX * size - anchorX * renderedWidth;
+            const top = target.centerY * size - anchorY * renderedHeight;
+            const rotation = target.rotation ?? metadata.rotation ?? 0;
+            const isEye = partName === 'leftEye' || partName === 'rightEye';
+            const PartImage = isEye ? Animated.Image : Image;
+
+            return (
+              <PartImage
+                key={partName}
+                resizeMode="stretch"
+                source={{ uri: imageUrl }}
+                style={{
+                  height: renderedHeight,
+                  left,
+                  position: 'absolute',
+                  top,
+                  transform: isEye
+                    ? [{ rotate: `${rotation}deg` }, { scaleY: blinkScaleY }]
+                    : [{ rotate: `${rotation}deg` }],
+                  width: renderedWidth,
+                }}
+              />
+            );
+          })
+        : null}
+    </View>
+  );
+}
+
+export default CompositedCharacterArtwork;

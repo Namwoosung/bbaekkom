@@ -38,6 +38,7 @@ bin/
 # =========================
 .env
 .env.local
+.env.prod
 .env.development.local
 .env.test.local
 .env.production.local
@@ -90,6 +91,7 @@ htmlcov/
 .deepeval/
 reports/
 cases/
+ai/*.pt
 ai/app/domains/vision_generator/generated/*
 
 # =========================

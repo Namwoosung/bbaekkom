@@ -2,17 +2,19 @@ package com.samulnori.bbaekkom.domain.character.controller;
 
 import com.samulnori.bbaekkom.common.dto.ApiResponse;
 import com.samulnori.bbaekkom.common.dto.PageResponse;
+import com.samulnori.bbaekkom.domain.character.dto.request.CharacterCreateConfirmRequest;
 import com.samulnori.bbaekkom.domain.character.dto.request.CharacterNameUpdateRequest;
+import com.samulnori.bbaekkom.domain.character.dto.response.CharacterCreateConfirmResponse;
 import com.samulnori.bbaekkom.domain.character.dto.response.CharacterDetailResponse;
 import com.samulnori.bbaekkom.domain.character.dto.response.CharacterNameUpdateResponse;
 import com.samulnori.bbaekkom.domain.character.dto.response.CharacterSummaryResponse;
+import com.samulnori.bbaekkom.domain.character.service.CharacterCreateConfirmService;
 import com.samulnori.bbaekkom.domain.character.service.CharacterService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -26,6 +28,26 @@ import org.springframework.web.bind.annotation.*;
 public class CharacterController {
 
     private final CharacterService characterService;
+    private final CharacterCreateConfirmService characterCreateConfirmService;
+
+    @PostMapping("")
+    public ResponseEntity<ApiResponse<CharacterCreateConfirmResponse>> confirmCharacterCreation(
+            @AuthenticationPrincipal Long currentUserId,
+            @PathVariable("profile_id") @Min(1) Long profileId,
+            @RequestBody @Valid CharacterCreateConfirmRequest request) {
+
+        CharacterCreateConfirmResponse response = characterCreateConfirmService.confirmCharacterCreation(
+                currentUserId,
+                profileId,
+                request);
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success(
+                        HttpStatus.CREATED.value(),
+                        "캐릭터 생성 확정 성공",
+                        response));
+    }
 
     /**
      * 최근 대화한 캐릭터 조회 API

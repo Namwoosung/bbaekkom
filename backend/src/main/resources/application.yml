@@ -1,0 +1,68 @@
+spring:
+  application:
+    name: bbaekkom
+
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST}:${MYSQL_PORT}/${MYSQL_DATABASE}?serverTimezone=Asia/Seoul&createDatabaseIfNotExist=true
+    username: ${MYSQL_USERNAME}
+    password: ${MYSQL_ROOT_PASSWORD}
+
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+
+cloud:
+  aws:
+    credentials:
+      access-key: ${S3_ACCESS_KEY}
+      secret-key: ${S3_SECRET_KEY}
+    s3:
+      bucket: ${S3_BUCKET_NAME}
+    region:
+      static: ${S3_REGION}
+    stack:
+      auto: false
+
+sqids:
+  min-length: ${SQIDS_MIN_LENGTH}
+  alphabet: ${SQIDS_ALPHABET}
+
+ai:
+  client:
+    base-url: ${AI_CLIENT_BASE_URL}
+    connect-timeout-ms: ${AI_CLIENT_CONNECT_TIMEOUT_MS}
+    response-timeout-ms: ${AI_CLIENT_RESPONSE_TIMEOUT_MS}
+
+# JWT 설정
+jwt:
+  # HS256 서명용 Base64 인코딩 시크릿 키
+  secret: ${JWT_SECRET}
+  # Access Token 만료 시간 (밀리초) — 기본 15분
+  access-expiry: ${JWT_ACCESS_EXPIRY:900000}
+  # Refresh Token 만료 시간 (밀리초) — 기본 7일
+  refresh-expiry: ${JWT_REFRESH_EXPIRY:604800000}
+
+# OAuth 설정
+oauth:
+  google:
+    # Google Cloud Console에서 발급받은 OAuth 클라이언트 ID
+    client-id: ${GOOGLE_CLIENT_ID}
+
+# Actuator 설정
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+      base-path: /api/actuator

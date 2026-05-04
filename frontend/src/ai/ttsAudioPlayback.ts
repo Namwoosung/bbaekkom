@@ -1,0 +1,102 @@
+import RNFS from 'react-native-fs';
+import SoundPlayer from 'react-native-sound-player';
+import type { ChatConversationTts } from '../types/conversation';
+
+let currentAudioPath: string | null = null;
+let playbackSubscription: { remove: () => void } | null = null;
+
+function getTtsFileExtension(contentType: string) {
+  switch (contentType) {
+    case 'audio/mpeg':
+      return 'mp3';
+    case 'audio/mp4':
+      return 'mp4';
+    case 'audio/aac':
+      return 'aac';
+    case 'audio/wav':
+    case 'audio/x-wav':
+      return 'wav';
+    case 'audio/ogg':
+      return 'ogg';
+    case 'audio/webm':
+      return 'webm';
+    default:
+      return 'mp3';
+  }
+}
+
+function createTempTtsPath(contentType: string) {
+  const extension = getTtsFileExtension(contentType);
+  return `${RNFS.CachesDirectoryPath}/conversation-tts-${Date.now()}.${extension}`;
+}
+
+async function deleteTempAudioFile(audioPath: string | null) {
+  if (!audioPath) {
+    return;
+  }
+
+  try {
+    if (await RNFS.exists(audioPath)) {
+      await RNFS.unlink(audioPath);
+    }
+  } catch {
+    // 임시 TTS 파일 삭제 실패가 다음 재생을 막지 않도록 무시합니다.
+  }
+}
+
+export async function stopConversationTts() {
+  const audioPathToDelete = currentAudioPath;
+
+  currentAudioPath = null;
+  playbackSubscription?.remove();
+  playbackSubscription = null;
+
+  try {
+    SoundPlayer.stop();
+  } catch {
+    // 재생 중인 TTS가 없어도 정리 흐름이 막히지 않도록 무시합니다.
+  }
+
+  await deleteTempAudioFile(audioPathToDelete);
+}
+
+export async function playConversationTts(tts: ChatConversationTts | null) {
+  if (!tts?.base64) {
+    return;
+  }
+
+  await stopConversationTts();
+
+  const audioPath = createTempTtsPath(tts.contentType);
+  currentAudioPath = audioPath;
+
+  await RNFS.writeFile(audioPath, tts.base64, 'base64');
+
+  playbackSubscription = SoundPlayer.addEventListener(
+    'FinishedPlaying',
+    () => {
+      playbackSubscription?.remove();
+      playbackSubscription = null;
+
+      if (currentAudioPath === audioPath) {
+        currentAudioPath = null;
+      }
+
+      deleteTempAudioFile(audioPath).catch(() => undefined);
+    },
+  );
+
+  try {
+    SoundPlayer.playUrl(`file://${audioPath}`);
+  } catch (error) {
+    playbackSubscription?.remove();
+    playbackSubscription = null;
+
+    if (currentAudioPath === audioPath) {
+      currentAudioPath = null;
+    }
+
+    await deleteTempAudioFile(audioPath);
+    throw error;
+  }
+}

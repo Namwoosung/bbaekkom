@@ -38,10 +38,16 @@ bin/
 # =========================
 .env
 .env.local
+.env.prod
 .env.development.local
 .env.test.local
 .env.production.local
 *.dump
+secrets/
+*-service-account*.json
+*service-account*.json
+bbaekkom-service-account.json
+bbaekom-service-account.json
 
 # =========================
 # Frontend (React / Node.js)
@@ -82,3 +88,20 @@ env/
 .pytest_cache/
 .coverage
 htmlcov/
+.deepeval/
+reports/
+cases/
+ai/*.pt
+ai/app/domains/vision_generator/generated/*
+
+# =========================
+# AI Assistants
+# =========================
+.agents/
+.claudecode/
+.cursorrules
+.gemini/
+.opencode/
+.qodo/
+.ref/
+.cursor/

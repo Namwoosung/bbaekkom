@@ -215,20 +215,14 @@ public class ChatService {
 
     private ChatSession findOwnedChatSession(Long userId, Long profileId, String encodedSessionId) {
         Long chatSessionId = sqidsUtils.decode(encodedSessionId);
-        
-        log.debug("Finding owned chat session - userId: {}, profileId: {}, encodedSessionId: {}, decodedSessionId: {}", 
-                userId, profileId, encodedSessionId, chatSessionId);
 
         if (chatSessionId == null) {
-            log.warn("Failed to decode chat session ID - encodedSessionId: {}", encodedSessionId);
             throw new BbaekkomException(ErrorCode.CHAT_SESSION_NOT_FOUND);
         }
 
         try {
             return ownershipValidator.validateChatSessionOwnerInProfile(profileId, chatSessionId, userId);
         } catch (BbaekkomException e) {
-            log.warn("Ownership validation failed or session not found - userId: {}, profileId: {}, chatSessionId: {}, errorCode: {}", 
-                    userId, profileId, chatSessionId, e.getErrorCode());
             throw e;
         }
     }

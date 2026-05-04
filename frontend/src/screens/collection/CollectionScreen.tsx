@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -14,8 +14,10 @@ import CharacterLoadingState from '../../components/collection/CharacterLoadingS
 import CharacterStateCard from '../../components/collection/CharacterStateCard';
 import CollectionHero from '../../components/collection/CollectionHero';
 import EmptyCharacterState from '../../components/collection/EmptyCharacterState';
+import PinVerifyModal from '../../components/collection/PinVerifyModal';
 import TimerModal from '../../components/collection/TimerModal';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
+import { useVerifyPin } from '../../hooks/mypage/useVerifyPin';
 import type { HiddenPrompt } from '../../types/character';
 import {
   findSelectedCharacter,
@@ -35,15 +37,38 @@ function CollectionScreen() {
     null,
   );
   const [isDetailSettingsVisible, setIsDetailSettingsVisible] = useState(false);
+  const [isPinVerifyModalVisible, setIsPinVerifyModalVisible] = useState(false);
   const [isTimerModalVisible, setIsTimerModalVisible] = useState(false);
   const [isPromptEditorVisible, setIsPromptEditorVisible] = useState(false);
   const [editingPrompt, setEditingPrompt] = useState<HiddenPrompt | null>(null);
+  const [pin, setPin] = useState('');
+  const [pinErrorMessage, setPinErrorMessage] = useState('');
   const [promptDraft, setPromptDraft] = useState('');
   const [promptErrorMessage, setPromptErrorMessage] = useState('');
   const [promptActionErrorMessage, setPromptActionErrorMessage] = useState('');
   const [timerMinutes, setTimerMinutes] = useState(DEFAULT_TIMER_MINUTES);
   const selectedProfileQuery = useSelectedProfile();
   const selectedProfileId = selectedProfileQuery.selectedProfileId;
+  const verifyPinMutation = useVerifyPin();
+  const resetPinVerificationRef = useRef(verifyPinMutation.reset);
+
+  useEffect(() => {
+    resetPinVerificationRef.current = verifyPinMutation.reset;
+  }, [verifyPinMutation.reset]);
+
+  const closePinVerifyModal = useCallback(() => {
+    resetPinVerificationRef.current();
+    setPin('');
+    setPinErrorMessage('');
+    setIsPinVerifyModalVisible(false);
+  }, []);
+
+  const closePromptEditor = useCallback(() => {
+    setEditingPrompt(null);
+    setPromptDraft('');
+    setPromptErrorMessage('');
+    setIsPromptEditorVisible(false);
+  }, []);
 
   const charactersQuery = useQuery({
     queryKey: ['characters', selectedProfileId],
@@ -163,8 +188,16 @@ function CollectionScreen() {
   const closeCharacterDetail = () => {
     setSelectedCharacterId(null);
     setIsDetailSettingsVisible(false);
+    closePinVerifyModal();
     setIsTimerModalVisible(false);
     closePromptEditor();
+  };
+
+  const openPinVerifyModal = () => {
+    resetPinVerificationRef.current();
+    setPin('');
+    setPinErrorMessage('');
+    setIsPinVerifyModalVisible(true);
   };
 
   const openPromptEditor = (prompt: HiddenPrompt | null = null) => {
@@ -174,18 +207,40 @@ function CollectionScreen() {
     setIsPromptEditorVisible(true);
   };
 
-  const closePromptEditor = () => {
-    setEditingPrompt(null);
-    setPromptDraft('');
-    setPromptErrorMessage('');
-    setIsPromptEditorVisible(false);
-  };
-
   useEffect(() => {
     setSelectedCharacterId(null);
     setIsDetailSettingsVisible(false);
+    closePinVerifyModal();
     closePromptEditor();
-  }, [selectedProfileId]);
+  }, [closePinVerifyModal, closePromptEditor, selectedProfileId]);
+
+  useEffect(() => {
+    if (!pinErrorMessage) {
+      return;
+    }
+
+    const timeoutId = setTimeout(() => {
+      setPinErrorMessage('');
+    }, 1600);
+
+    return () => clearTimeout(timeoutId);
+  }, [pinErrorMessage]);
+
+  const verifyParentPin = async () => {
+    if (pin.length !== 4) {
+      setPinErrorMessage('PIN 4자리를 입력해주세요.');
+      return;
+    }
+
+    try {
+      await verifyPinMutation.mutateAsync({ pin });
+      closePinVerifyModal();
+      setIsDetailSettingsVisible(true);
+    } catch {
+      setPin('');
+      setPinErrorMessage('PIN이 일치하지 않아요.');
+    }
+  };
 
   const savePrompt = () => {
     const nextPrompt = promptDraft.trim();
@@ -340,7 +395,7 @@ function CollectionScreen() {
         onDeletePrompt={deletePrompt}
         onEditPrompt={openPromptEditor}
         onNewPromptPress={() => openPromptEditor()}
-        onSettingsPress={() => setIsDetailSettingsVisible(true)}
+        onSettingsPress={openPinVerifyModal}
         onTimerPress={() => setIsTimerModalVisible(true)}
         promptActionErrorMessage={promptActionErrorMessage}
         promptDraft={promptDraft}
@@ -351,6 +406,18 @@ function CollectionScreen() {
         promptsLoading={hiddenPromptsQuery.isLoading}
         onSavePrompt={savePrompt}
         timerMinutes={timerMinutes}
+      />
+      <PinVerifyModal
+        errorMessage={pinErrorMessage}
+        isVerifying={verifyPinMutation.isPending}
+        onChangePin={(value) => {
+          setPin(value.replace(/[^0-9]/g, ''));
+          setPinErrorMessage('');
+        }}
+        onClose={closePinVerifyModal}
+        onSubmit={verifyParentPin}
+        pin={pin}
+        visible={isPinVerifyModalVisible}
       />
       <TimerModal
         minutes={timerMinutes}

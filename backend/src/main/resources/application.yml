@@ -2,11 +2,14 @@ spring:
   application:
     name: bbaekkom
 
+  # graceful shutdown을 30초간 기다림
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
   datasource:
     url: jdbc:mysql://${MYSQL_HOST}:${MYSQL_PORT}/${MYSQL_DATABASE}?serverTimezone=Asia/Seoul&createDatabaseIfNotExist=true
     username: ${MYSQL_USERNAME}
     password: ${MYSQL_ROOT_PASSWORD}
-
 
   flyway:
     enabled: true
@@ -66,3 +69,7 @@ management:
       exposure:
         include: health
       base-path: /api/actuator
+
+# Docker stop 또는 배포 슬롯 전환 시 진행 중인 요청을 끊지 않고 정상 종료
+server:
+  shutdown: graceful

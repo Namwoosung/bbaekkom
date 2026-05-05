@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-set -eu
+set -euo pipefail
 
 COMPOSE_FILE="${COMPOSE_FILE:-infra/docker-compose-backend.yml}"
 UPSTREAM_FILE="${UPSTREAM_FILE:-infra/nginx/upstream.conf}"

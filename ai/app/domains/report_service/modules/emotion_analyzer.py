@@ -42,7 +42,7 @@ class _EmotionLLMResponse(BaseModel):
 
 class TopEmotion(BaseModel):
     emotion_name: str
-    score: float  # 백분율 (0.0 ~ 100.0)
+    score: float  # 정규화 비율 (0.00 ~ 1.00, 상위 3개 합계 = 1.0)
 
 
 class EmotionScores(BaseModel):
@@ -96,8 +96,8 @@ def _postprocess(llm_response: _EmotionLLMResponse) -> EmotionScores:
     """
     Step 1: 범위 검증은 _EmotionLLMResponse validator에서 처리됨.
     Step 2: 점수 내림차순 정렬 후 상위 3개 추출.
-    Step 3: 상위 3개 합산 기준 백분율 계산.
-    Step 4: 부동소수점 오차로 합계가 100.0이 아닐 경우 1위 감정에 보정.
+    Step 3: 상위 3개 합산 기준 정규화 (합계 1.0, 소수점 2자리).
+    Step 4: 부동소수점 오차로 합계가 1.0이 아닐 경우 1위 감정에 보정.
     """
     sorted_emotions = sorted(
         llm_response.emotion_scores.items(),
@@ -109,18 +109,18 @@ def _postprocess(llm_response: _EmotionLLMResponse) -> EmotionScores:
 
     total = sum(top3_scores)
     if total == 0.0:
-        percentages = [round(100.0 / 3, 1)] * 3
+        normalized = [round(1.0 / 3, 2)] * 3
     else:
-        percentages = [round(s / total * 100, 1) for s in top3_scores]
+        normalized = [round(s / total, 2) for s in top3_scores]
 
-    # 부동소수점 오차 보정: 합계가 100.0이 되도록 1위 감정에 차이를 더함
-    diff = round(100.0 - sum(percentages), 1)
-    percentages[0] = round(percentages[0] + diff, 1)
+    # 부동소수점 오차 보정: 합계가 1.0이 되도록 1위 감정에 차이를 더함
+    diff = round(1.0 - sum(normalized), 2)
+    normalized[0] = round(normalized[0] + diff, 2)
 
     return EmotionScores(
         emotion_scores=[
-            TopEmotion(emotion_name=name, score=pct)
-            for name, pct in zip(top3_names, percentages)
+            TopEmotion(emotion_name=name, score=ratio)
+            for name, ratio in zip(top3_names, normalized)
         ],
         emotion_summary=llm_response.summary_comment,
     )

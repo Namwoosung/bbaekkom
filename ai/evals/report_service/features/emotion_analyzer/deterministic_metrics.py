@@ -7,7 +7,7 @@ _VALID_EMOTION_NAMES = {
     "슬픔", "피곤함", "실망스러움",
     "호기심", "당황함", "지루함",
 }
-_SCORE_SUM_TOLERANCE = 0.5
+_SCORE_SUM_TOLERANCE = 0.01
 
 
 def check_emotion_state_schema(response: Dict[str, Any]) -> Dict[str, Any]:
@@ -30,12 +30,12 @@ def check_emotion_state_schema(response: Dict[str, Any]) -> Dict[str, Any]:
         score = item.get("score")
         if name not in _VALID_EMOTION_NAMES:
             return {"passed": False, "reason": f"invalid emotion_name: {name}"}
-        if not isinstance(score, (int, float)) or not (0.0 <= score <= 100.0):
+        if not isinstance(score, (int, float)) or not (0.0 <= score <= 1.0):
             return {"passed": False, "reason": f"score out of range: {name}={score}"}
 
     total = sum(item["score"] for item in emotion_scores)
-    if abs(total - 100.0) > _SCORE_SUM_TOLERANCE:
-        return {"passed": False, "reason": f"score sum is not 100: {total:.1f}"}
+    if abs(total - 1.0) > _SCORE_SUM_TOLERANCE:
+        return {"passed": False, "reason": f"score sum is not 1.0: {total:.2f}"}
 
     if not emotion_summary:
         return {"passed": False, "reason": "emotion_summary is empty"}
@@ -44,7 +44,7 @@ def check_emotion_state_schema(response: Dict[str, Any]) -> Dict[str, Any]:
         "passed": True,
         "top_emotions": [item["emotion_name"] for item in emotion_scores],
         "top_scores": [item["score"] for item in emotion_scores],
-        "score_sum": round(total, 1),
+        "score_sum": round(total, 2),
     }
 
 

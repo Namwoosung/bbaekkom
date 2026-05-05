@@ -26,7 +26,7 @@ pipeline {
             steps {
                 updateGitlabCommitStatus name: 'jenkins-deploy', state: 'running'
                 echo "🚀 깃랩에서 소스 코드를 가져오는 중..."
-                git branch: 'master', credentialsId: "${GIT_CREDENTIAL_ID}", url: "${GIT_URL}"
+                checkout scm
             }
         }
 

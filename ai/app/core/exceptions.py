@@ -29,6 +29,30 @@ class LLMException(BaseAppException):
             data=data
         )
 
+class ChatSessionContextNotFoundException(BaseAppException):
+    """
+    Redis에 저장된 대화 세션 컨텍스트를 찾을 수 없을 때 발생하는 예외입니다.
+    """
+    def __init__(self, chat_session_id: int):
+        super().__init__(
+            message="세션 컨텍스트를 찾을 수 없습니다.",
+            status_code=404,
+            error_code="CHAT_SESSION_CONTEXT_NOT_FOUND",
+            data={"chat_session_id": chat_session_id}
+        )
+
+class ChatSessionNotFoundException(BaseAppException):
+    """
+    PostgreSQL에 저장된 대화 세션을 찾을 수 없을 때 발생하는 예외입니다.
+    """
+    def __init__(self, chat_session_id: int):
+        super().__init__(
+            message="대화 세션을 찾을 수 없습니다.",
+            status_code=404,
+            error_code="CHAT_SESSION_NOT_FOUND",
+            data={"chat_session_id": chat_session_id}
+        )
+
 class STTValidationException(BaseAppException):
     """
     STT 요청 오디오가 올바르지 않을 때 발생하는 예외입니다.

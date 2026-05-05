@@ -75,8 +75,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/profiles/**").permitAll()
                         // 캐릭터(Character) API
                         .requestMatchers("/api/v1/characters/**").permitAll()
-                        // Actuator Health Check
-                        .requestMatchers("/api/actuator/health").permitAll()
+                        // Actuator Health Check 및 Prometheus 지표 수집 엔드포인트는 인증 없이 접근 허용
+                        .requestMatchers("/api/actuator/health", "/api/actuator/prometheus").permitAll()
                         // 위에 명시되지 않은 나머지 요청은 인증 필요
                         .anyRequest().authenticated())
                 // JWT 필터를 UsernamePasswordAuthenticationFilter 앞에 삽입

@@ -1,0 +1,15 @@
+global:
+  # 데이터 수집 주기
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: "spring-boot-backend"
+    metrics_path: "/api/actuator/prometheus"
+    static_configs:
+      # 실제 백엔드 서버 IP로 변경해야 합니다
+      - targets: ["BACKEND_SERVER_IP:80"]

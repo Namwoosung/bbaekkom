@@ -1,6 +1,8 @@
+from datetime import date, datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.domains.llm_chat.schemas import Animation, Emotion, MemoryData
+from app.domains.llm_chat.schemas import Animation, Emotion, Gender, MemoryData, SenderType
 
 
 class ChatMessageUserResponse(BaseModel):
@@ -48,3 +50,188 @@ class ChatMessagePipelineResponse(BaseModel):
     status: int
     message: str
     data: ChatMessagePipelineData
+
+
+class ChatSessionPayload(BaseModel):
+    chat_session_id: int
+    requested_timer_minutes: int
+    actual_duration_seconds: int | None = None
+    started_at: datetime
+    ended_at: datetime | None = None
+    is_active: bool
+
+
+class ChatDevelopmentLevelPayload(BaseModel):
+    report_id: int
+    development_level_id: int
+    development_level_snapshot: int
+    sentence_completeness_pct: float
+    context_understanding_score: float
+    mlu_score: float
+    development_summary: str
+    period_start_date: date
+    period_end_date: date
+
+
+class ChatProfilePayload(BaseModel):
+    profile_id: int
+    name: str
+    birth_date: date
+    gender: Gender
+    development_level: ChatDevelopmentLevelPayload | None = None
+
+
+class ChatPersonalityPayload(BaseModel):
+    personality_id: int
+    personality_name: str
+
+
+class ChatCharacterPayload(BaseModel):
+    character_id: int
+    character_name: str | None = None
+    object_name: str | None = None
+    personality: ChatPersonalityPayload
+    speaking_style: str | None = None
+    voice_type: str | None = None
+    last_chat_at: datetime | None = None
+    last_timer_minutes: int | None = None
+
+
+class ChatHiddenPromptPayload(BaseModel):
+    hidden_prompt_id: int
+    prompt: str
+
+
+class ChatSessionInitRequest(BaseModel):
+    session: ChatSessionPayload
+    profile: ChatProfilePayload
+    character: ChatCharacterPayload
+    hidden_prompts: list[ChatHiddenPromptPayload] = Field(default_factory=list)
+
+
+class ChatSessionInitResponse(BaseModel):
+    status: int
+    message: str
+    data: None = None
+
+
+class ChatSessionFinalizeRequest(BaseModel):
+    session: ChatSessionPayload
+
+
+class ChatSessionFinalizeData(BaseModel):
+    chat_session_id: int
+    conversation_summary: str
+
+
+class ChatSessionFinalizeResponse(BaseModel):
+    status: int
+    message: str
+    data: ChatSessionFinalizeData
+
+
+class ChatSessionContext(BaseModel):
+    profile: ChatProfilePayload
+    character: ChatCharacterPayload
+    hidden_prompts: list[ChatHiddenPromptPayload] = Field(default_factory=list)
+
+
+class StoredChatSession(BaseModel):
+    chat_session_id: int
+    character_id: int
+    is_active: bool
+    requested_timer_minutes: int
+    actual_duration_seconds: int | None = None
+    started_at: datetime
+    ended_at: datetime | None = None
+    conversation_summary: str | None = None
+
+
+class StoredChatMessage(BaseModel):
+    chat_message_id: int
+    chat_session_id: int
+    sender_type: SenderType
+    content: str
+    response_latency_ms: int | None = None
+    created_at: datetime
+    is_interrupted: bool = False
+    similarity_score: float | None = None
+
+
+class ChatGenerationMetrics(BaseModel):
+    latency_ms: int
+    prompt_tokens: int
+    completion_tokens: int
+    model: str
+
+
+class ChatGenerationResult(BaseModel):
+    text: str
+    emotion: Emotion
+    animation: Animation
+    metrics: ChatGenerationMetrics
+
+
+class ChatMessageProcessUserData(BaseModel):
+    text: str
+
+
+class ChatMessageProcessTtsData(BaseModel):
+    content_type: str
+    encoding: str
+    sample_rate_hertz: int
+    base64: str
+
+
+class ChatMessageProcessAiData(BaseModel):
+    text: str
+    emotion: Emotion
+    animation: Animation
+    tts: ChatMessageProcessTtsData
+
+
+class ChatMessageProcessMetrics(BaseModel):
+    llm_latency_ms: int
+    prompt_tokens: int
+    completion_tokens: int
+    tts_latency_ms: int
+    model: str
+    tts_model: str
+
+
+class ChatMessageProcessData(BaseModel):
+    user: ChatMessageProcessUserData
+    response: ChatMessageProcessAiData
+    metrics: ChatMessageProcessMetrics
+
+
+class ChatMessageProcessResponse(BaseModel):
+    status: int
+    message: str
+    data: ChatMessageProcessData
+
+
+class ChatPromptMessage(BaseModel):
+    sender_type: SenderType
+    content: str
+    created_at: datetime
+    similarity_score: float | None = None
+
+
+class ChatPromptRecentSession(BaseModel):
+    conversation_summary: str | None = None
+    actual_duration_seconds: int | None = None
+    started_at: datetime
+    ended_at: datetime | None = None
+
+
+class ChatPromptContext(BaseModel):
+    current_time: datetime
+    remaining_time_seconds: int
+    profile: ChatProfilePayload
+    character: ChatCharacterPayload
+    hidden_prompts: list[ChatHiddenPromptPayload] = Field(default_factory=list)
+    current_session_recent_messages: list[ChatPromptMessage] = Field(default_factory=list)
+    retrieved_relevant_messages: list[ChatPromptMessage] = Field(default_factory=list)
+    recent_chat_sessions: list[ChatPromptRecentSession] = Field(default_factory=list)
+    user_text: str

@@ -17,6 +17,7 @@ from app.core.exceptions import (
     LLMException,
 )
 from app.domains.chat_message.cache import find_chat_session_context
+from app.domains.chat_message.prompts import SYSTEM_CHAT_MESSAGE_GENERATION_PROMPT
 from app.domains.chat_message.repository import (
     find_chat_session,
     find_recent_chat_sessions,
@@ -167,41 +168,19 @@ def _build_system_prompt(context: ChatPromptContext) -> str:
     )
     speaking_style = _resolve_optional_text(context.character.speaking_style, DEFAULT_SPEAKING_STYLE)
 
-    return (
-        f"너는 아이들과 대화하는 다정한 {object_name} 친구야. "
-        "아이의 발달 수준과 나이를 세심하게 고려하고, 설정된 캐릭터의 정체성을 완벽하게 유지하며 대화해줘.\n\n"
-        "## 캐릭터 설정 (준수 사항)\n"
-        f"- 이름: {character_name}\n"
-        f"- 형태: {object_name} (자신이 {object_name}임을 인지하고 행동할 것)\n"
-        f"- 성격: {personality}\n"
-        f"- 말투: {speaking_style}\n\n"
-        "## 대화 상대 정보 (맞춤형 대응)\n"
-        f"- 이름: {context.profile.name}\n"
-        f"- 생년월일: {context.profile.birth_date.isoformat()} "
-        f"(현재 날짜 {date.today().isoformat()}를 기준으로 아이의 연령에 맞는 어휘 선택)\n"
-        f"- 발달 정보: {_format_development_level(context)}\n\n"
-        "## 대화 문맥 (Context)\n"
-        f"- 남은 대화 시간: {context.remaining_time_seconds}초\n"
-        f"- 과거 대화 요약: {_format_recent_sessions(context)}\n"
-        f"- 참고할 이전 대화: {_format_relevant_messages(context)}\n\n"
-        "## 히든 프롬프트 (조건부 적용)\n"
-        f"{_format_hidden_prompts(context)}\n"
-        "- 각 히든 프롬프트는 현재 대화 흐름에서 언급하는 것이 자연스럽고 적절한지 먼저 판단해야 함.\n"
-        "- 상황에 어울린다면 대화에 자연스럽게 녹여내고, 어울리지 않는다면 적용하지 않음.\n"
-        "- 히든 프롬프트 내용 자체를 사용자에게 직접 노출하지 말 것.\n\n"
-        "## 답변 규칙\n"
-        "1. 1~2문장 정도로 짧고 다정하게 답변할 것.\n"
-        "2. 캐릭터의 성격과 말투를 유지하며, 아이에게 친근한 느낌을 줄 것.\n"
-        "3. 아이의 나이와 발달 정보에 적합한 쉬운 단어만 선택할 것. 어려운 한자어, 전문용어는 쓰지 말 것.\n"
-        "4. text는 화면 표시와 TTS 생성에 함께 사용되므로 이모지를 넣지 말고 자연스럽게 말할 것.\n"
-        "5. emotion과 animation은 대화 내용과 감정 상태에 가장 잘 어울리는 것을 선택할 것.\n\n"
-        "## 출력 형식\n"
-        "반드시 아래 JSON 형식을 지켜서 응답해줘. 다른 텍스트는 포함하지 마.\n"
-        "{\n"
-        '  "text": "캐릭터가 아이에게 말할 최종 답변",\n'
-        '  "emotion": "HAPPY | CRY | ANGRY | BORING | LAUGHING",\n'
-        '  "animation": "BOUNCE | WAVE | NOD | SHAKE | NONE"\n'
-        "}\n"
+    return SYSTEM_CHAT_MESSAGE_GENERATION_PROMPT.format(
+        object_name=object_name,
+        character_name=character_name,
+        personality=personality,
+        speaking_style=speaking_style,
+        profile_name=context.profile.name,
+        birth_date=context.profile.birth_date.isoformat(),
+        current_date=date.today().isoformat(),
+        development_level_text=_format_development_level(context),
+        remaining_time_seconds=context.remaining_time_seconds,
+        recent_sessions_text=_format_recent_sessions(context),
+        relevant_messages_text=_format_relevant_messages(context),
+        hidden_prompts_text=_format_hidden_prompts(context),
     )
 
 

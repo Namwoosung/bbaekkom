@@ -53,6 +53,30 @@ class ChatSessionNotFoundException(BaseAppException):
             data={"chat_session_id": chat_session_id}
         )
 
+class ChatRedisException(BaseAppException):
+    """
+    Redis에 대화 세션 컨텍스트를 저장, 조회, 삭제하는 중 발생하는 예외입니다.
+    """
+    def __init__(self, message: str = "세션 컨텍스트 처리 중 Redis 오류가 발생했습니다.", data: Optional[dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            status_code=502,
+            error_code="CHAT_REDIS_ERROR",
+            data=data
+        )
+
+class ChatDatabaseException(BaseAppException):
+    """
+    PostgreSQL에 대화 세션 또는 메시지를 저장, 조회, 갱신하는 중 발생하는 예외입니다.
+    """
+    def __init__(self, message: str = "대화 데이터 처리 중 오류가 발생했습니다.", data: Optional[dict[str, Any]] = None):
+        super().__init__(
+            message=message,
+            status_code=502,
+            error_code="CHAT_DATABASE_ERROR",
+            data=data
+        )
+
 class STTValidationException(BaseAppException):
     """
     STT 요청 오디오가 올바르지 않을 때 발생하는 예외입니다.

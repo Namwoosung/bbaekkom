@@ -6,7 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import BaseAppException
+from app.core.exceptions import ChatDatabaseException
 from app.domains.chat_message.schemas import (
     ChatSessionPayload,
     StoredChatMessage,
@@ -15,16 +15,6 @@ from app.domains.chat_message.schemas import (
 from app.domains.llm_chat.schemas import SenderType
 
 logger = logging.getLogger(__name__)
-
-
-class ChatDatabaseException(BaseAppException):
-    def __init__(self, message: str = "대화 데이터 처리 중 오류가 발생했습니다.", data: dict | None = None) -> None:
-        super().__init__(
-            message=message,
-            status_code=502,
-            error_code="CHAT_DATABASE_ERROR",
-            data=data,
-        )
 
 
 async def upsert_chat_session(

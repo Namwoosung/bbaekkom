@@ -1,105 +1,264 @@
+import logging
 import time
-from dataclasses import dataclass
 
 from fastapi import UploadFile
+from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.domains.chat_message.schemas import (
-    ChatMessageAiResponse,
-    ChatMessagePipelineData,
-    ChatMessagePipelineMetrics,
-    ChatMessagePipelineResponse,
-    ChatMessageTtsResponse,
-    ChatMessageUserResponse,
+from app.core.exceptions import (
+    BaseAppException,
+    ChatSessionContextNotFoundException,
+    ChatValidationException,
 )
-from app.domains.llm_chat.schemas import Animation, Emotion, MemoryData
-from app.domains.stt.file_utils import delete_temp_file, save_upload_to_temp_wav
+from app.domains.chat_message.cache import (
+    delete_chat_session_context,
+    find_chat_session_context,
+    save_chat_session_context,
+)
+from app.domains.chat_message.generation import generate_chat_reply
+from app.domains.chat_message.repository import (
+    find_all_session_messages,
+    insert_processed_chat_messages,
+    update_finalized_chat_session,
+    upsert_chat_session,
+)
+from app.domains.chat_message.schemas import (
+    ChatMessageProcessAiData,
+    ChatMessageProcessData,
+    ChatMessageProcessMetrics,
+    ChatMessageProcessResponse,
+    ChatMessageProcessTtsData,
+    ChatMessageProcessUserData,
+    ChatSessionFinalizeData,
+    ChatSessionFinalizeRequest,
+    ChatSessionFinalizeResponse,
+    ChatSessionInitRequest,
+    ChatSessionInitResponse,
+    ChatSessionPayload,
+)
+from app.domains.chat_message.summary import generate_conversation_summary
+from app.domains.chat_talk.audio import delete_temp_file, save_upload_as_stt_wav
 from app.domains.stt.service import transcribe_audio
 from app.domains.tts.schemas import TtsSynthesizeRequest
 from app.domains.tts.service import synthesize_speech
 
+logger = logging.getLogger(__name__)
 
-@dataclass(frozen=True)
-class TemporaryAiReply:
-    text: str
-    display_text: str
-    tts_text: str
-    emotion: Emotion
-    animation: Animation
+
+async def initialize_chat_session(
+    db: AsyncSession,
+    redis_client: Redis,
+    request: ChatSessionInitRequest,
+) -> ChatSessionInitResponse:
+    _validate_init_request(request)
+
+    try:
+        await upsert_chat_session(
+            db=db,
+            session=request.session,
+            character_id=request.character.character_id,
+        )
+        await save_chat_session_context(redis_client=redis_client, request=request)
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+
+    return ChatSessionInitResponse(
+        status=200,
+        message="대화 세션 컨텍스트 초기화 성공",
+        data=None,
+    )
 
 
 async def process_chat_message(
+    db: AsyncSession,
+    redis_client: Redis,
     chat_session_id: int,
     file: UploadFile,
     is_interrupted: bool,
-) -> ChatMessagePipelineResponse:
+) -> ChatMessageProcessResponse:
     pipeline_start_time = time.perf_counter()
-    temp_path = await save_upload_to_temp_wav(file)
+    context = await _require_chat_session_context(redis_client, chat_session_id)
+    wav_path = await save_upload_as_stt_wav(file)
 
     try:
-        stt_start_time = time.perf_counter()
-        user_text = await transcribe_audio(temp_path)
-        stt_latency_ms = _elapsed_ms(stt_start_time)
-
-        ai_response = _build_temporary_ai_response(user_text=user_text)
+        user_text = await transcribe_audio(wav_path)
+        generation = await generate_chat_reply(
+            db=db,
+            redis_client=redis_client,
+            chat_session_id=chat_session_id,
+            user_text=user_text,
+        )
 
         tts_start_time = time.perf_counter()
-        # TODO. AI session context is not wired yet; use the default voice until voice_type is available.
         tts_response = await synthesize_speech(
-            TtsSynthesizeRequest(text=ai_response.tts_text)
+            TtsSynthesizeRequest(
+                text=generation.text,
+                voiceType=context.character.voice_type,
+            )
         )
         tts_latency_ms = _elapsed_ms(tts_start_time)
 
-        return ChatMessagePipelineResponse(
+        await insert_processed_chat_messages(
+            db=db,
+            chat_session_id=chat_session_id,
+            user_text=user_text,
+            system_text=generation.text,
+            response_latency_ms=generation.metrics.latency_ms,
+            is_interrupted=is_interrupted,
+        )
+        await db.commit()
+
+        logger.info(
+            "Chat message processed - chatSessionId=%s totalMs=%s",
+            chat_session_id,
+            _elapsed_ms(pipeline_start_time),
+        )
+        return ChatMessageProcessResponse(
             status=200,
             message="대화 메시지 처리 성공",
-            data=ChatMessagePipelineData(
-                chat_session_id=chat_session_id,
-                isInterrupted=is_interrupted,
-                user=ChatMessageUserResponse(text=user_text),
-                memory=MemoryData(),
-                response=ChatMessageAiResponse(
-                    text=ai_response.text,
-                    display_text=ai_response.display_text,
-                    tts_text=ai_response.tts_text,
-                    emotion=ai_response.emotion,
-                    animation=ai_response.animation,
-                    tts=ChatMessageTtsResponse(
+            data=ChatMessageProcessData(
+                user=ChatMessageProcessUserData(text=user_text),
+                response=ChatMessageProcessAiData(
+                    text=generation.text,
+                    emotion=generation.emotion,
+                    animation=generation.animation,
+                    tts=ChatMessageProcessTtsData(
                         content_type=tts_response.data.audio.content_type,
                         encoding=tts_response.data.audio.encoding,
                         sample_rate_hertz=tts_response.data.audio.sample_rate_hertz,
                         base64=tts_response.data.audio.base64,
                     ),
                 ),
-                metrics=ChatMessagePipelineMetrics(
-                    latency_ms=_elapsed_ms(pipeline_start_time),
-                    stt_latency_ms=stt_latency_ms,
+                metrics=ChatMessageProcessMetrics(
+                    llm_latency_ms=generation.metrics.latency_ms,
+                    prompt_tokens=generation.metrics.prompt_tokens,
+                    completion_tokens=generation.metrics.completion_tokens,
                     tts_latency_ms=tts_latency_ms,
+                    model=generation.metrics.model,
                     tts_model=settings.cloud_tts_model,
                 ),
             ),
         )
+    except Exception:
+        await db.rollback()
+        raise
     finally:
-        delete_temp_file(temp_path)
+        delete_temp_file(wav_path)
 
 
-def _build_temporary_ai_response(user_text: str) -> TemporaryAiReply:
-    if user_text.strip():
-        response_text = "네 말을 잘 들었어. 조금 더 이야기해 줄래?"
-        display_text = "네 말을 잘 들었어!"
-        tts_text = "네 말을 잘 들었어. 조금 더 이야기해 줄래?"
-    else:
-        response_text = "잘 못 들었어. 다시 한 번 말해 줄래?"
-        display_text = "다시 말해 줄래?"
-        tts_text = "잘 못 들었어. 다시 한 번 말해 줄래?"
+async def finalize_chat_session(
+    db: AsyncSession,
+    redis_client: Redis,
+    chat_session_id: int,
+    request: ChatSessionFinalizeRequest,
+) -> ChatSessionFinalizeResponse:
+    _validate_finalize_request(chat_session_id, request.session)
+    context = await _require_chat_session_context(redis_client, chat_session_id)
 
-    return TemporaryAiReply(
-        text=response_text,
-        display_text=display_text,
-        tts_text=tts_text,
-        emotion=Emotion.HAPPY,
-        animation=Animation.WAVE,
+    try:
+        messages = await find_all_session_messages(db=db, chat_session_id=chat_session_id)
+        if not messages:
+            raise ChatValidationException(
+                message="요약할 대화 메시지가 없습니다.",
+                error_code="CHAT_SESSION_MESSAGES_EMPTY",
+            )
+
+        conversation_summary = await generate_conversation_summary(
+            chat_session_id=chat_session_id,
+            context=context,
+            messages=messages,
+        )
+        await update_finalized_chat_session(
+            db=db,
+            session=request.session,
+            conversation_summary=conversation_summary,
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+
+    await delete_chat_session_context(redis_client=redis_client, chat_session_id=chat_session_id)
+
+    return ChatSessionFinalizeResponse(
+        status=200,
+        message="대화 세션 종료 처리 성공",
+        data=ChatSessionFinalizeData(
+            chat_session_id=chat_session_id,
+            conversation_summary=conversation_summary,
+        ),
     )
+
+
+def _validate_init_request(request: ChatSessionInitRequest) -> None:
+    if request.session is None:
+        raise ChatValidationException(
+            message="session 정보는 필수입니다.",
+            error_code="CHAT_SESSION_INIT_SESSION_REQUIRED",
+        )
+    if request.profile is None:
+        raise ChatValidationException(
+            message="profile 정보는 필수입니다.",
+            error_code="CHAT_SESSION_INIT_PROFILE_REQUIRED",
+        )
+    if request.character is None:
+        raise ChatValidationException(
+            message="character 정보는 필수입니다.",
+            error_code="CHAT_SESSION_INIT_CHARACTER_REQUIRED",
+        )
+    if request.session.chat_session_id is None:
+        raise ChatValidationException(
+            message="chat_session_id는 필수입니다.",
+            error_code="CHAT_SESSION_INIT_ID_MISSING",
+            data={"field": "session.chat_session_id"},
+        )
+    if request.session.requested_timer_minutes < 1:
+        raise ChatValidationException(
+            message="requested_timer_minutes는 1 이상이어야 합니다.",
+            error_code="CHAT_SESSION_INIT_INVALID_TIMER",
+            data={"field": "session.requested_timer_minutes"},
+        )
+
+
+def _validate_finalize_request(path_chat_session_id: int, session: ChatSessionPayload) -> None:
+    if session is None:
+        raise ChatValidationException(
+            message="session 정보는 필수입니다.",
+            error_code="CHAT_SESSION_FINALIZE_SESSION_REQUIRED",
+        )
+    if session.chat_session_id is None:
+        raise ChatValidationException(
+            message="chat_session_id는 필수입니다.",
+            error_code="CHAT_SESSION_FINALIZE_ID_MISSING",
+            data={"field": "session.chat_session_id"},
+        )
+    if path_chat_session_id != session.chat_session_id:
+        raise ChatValidationException(
+            message="Path의 chat_session_id와 요청 본문의 chat_session_id가 일치하지 않습니다.",
+            error_code="CHAT_SESSION_ID_MISMATCH",
+        )
+    if session.actual_duration_seconds is None or session.actual_duration_seconds < 0:
+        raise ChatValidationException(
+            message="actual_duration_seconds는 0 이상이어야 합니다.",
+            error_code="CHAT_SESSION_FINALIZE_INVALID_DURATION",
+            data={"field": "session.actual_duration_seconds"},
+        )
+    if session.ended_at is None:
+        raise ChatValidationException(
+            message="ended_at은 필수입니다.",
+            error_code="CHAT_SESSION_FINALIZE_ENDED_AT_REQUIRED",
+            data={"field": "session.ended_at"},
+        )
+
+
+async def _require_chat_session_context(redis_client: Redis, chat_session_id: int):
+    context = await find_chat_session_context(redis_client, chat_session_id)
+    if context is None:
+        raise ChatSessionContextNotFoundException(chat_session_id)
+    return context
 
 
 def _elapsed_ms(start_time: float) -> int:

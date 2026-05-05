@@ -89,6 +89,23 @@ class ChatSummaryGenerationException(BaseAppException):
             data=data
         )
 
+class ChatValidationException(BaseAppException):
+    """
+    대화 세션 API 요청 데이터 또는 처리 상태가 올바르지 않을 때 발생하는 예외입니다.
+    """
+    def __init__(
+        self,
+        message: str,
+        error_code: str = "CHAT_VALIDATION_ERROR",
+        data: Optional[dict[str, Any]] = None
+    ):
+        super().__init__(
+            message=message,
+            status_code=400,
+            error_code=error_code,
+            data=data
+        )
+
 class STTValidationException(BaseAppException):
     """
     STT 요청 오디오가 올바르지 않을 때 발생하는 예외입니다.

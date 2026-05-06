@@ -4,9 +4,13 @@ import com.samulnori.bbaekkom.common.exception.BbaekkomException;
 import com.samulnori.bbaekkom.common.exception.ErrorCode;
 import com.samulnori.bbaekkom.common.util.OwnershipValidator;
 import com.samulnori.bbaekkom.common.util.SqidsUtils;
+import com.samulnori.bbaekkom.domain.character.entity.HiddenPrompt;
 import com.samulnori.bbaekkom.domain.character.entity.Character;
+import com.samulnori.bbaekkom.domain.character.repository.HiddenPromptRepository;
 import com.samulnori.bbaekkom.domain.character.service.CharacterRenderResourceService;
+import com.samulnori.bbaekkom.domain.chat.client.ChatAiClient;
 import com.samulnori.bbaekkom.domain.chat.client.dto.request.ChatAiMessageRequest;
+import com.samulnori.bbaekkom.domain.chat.client.dto.request.ChatAiSessionInitRequest;
 import com.samulnori.bbaekkom.domain.chat.dto.request.ChatCreateRequest;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatCreateResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatEndResponse;
@@ -18,6 +22,10 @@ import com.samulnori.bbaekkom.domain.chat.entity.ChatMessage;
 import com.samulnori.bbaekkom.domain.chat.entity.ChatSession;
 import com.samulnori.bbaekkom.domain.chat.repository.ChatMessageRepository;
 import com.samulnori.bbaekkom.domain.chat.repository.ChatSessionRepository;
+import com.samulnori.bbaekkom.domain.profile.entity.Profile;
+import com.samulnori.bbaekkom.domain.report.entity.Report;
+import com.samulnori.bbaekkom.domain.report.entity.ReportDevelopmentLevel;
+import com.samulnori.bbaekkom.domain.report.repository.ReportDevelopmentLevelRepository;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -65,6 +73,9 @@ public class ChatService {
     private final ChatMessageRepository chatMessageRepository;
     private final ChatSseService chatSseService;
     private final ChatAiMessageDispatcher chatAiMessageDispatcher;
+    private final ChatAiClient chatAiClient;
+    private final HiddenPromptRepository hiddenPromptRepository;
+    private final ReportDevelopmentLevelRepository reportDevelopmentLevelRepository;
     private final SqidsUtils sqidsUtils;
     private final OwnershipValidator ownershipValidator;
     private final CharacterRenderResourceService characterRenderResourceService;
@@ -89,11 +100,81 @@ public class ChatService {
         ChatSession chatSession = ChatSession.create(character, request.getRequestedTimerMinutes());
         ChatSession savedSession = chatSessionRepository.save(chatSession);
 
+        chatAiClient.initializeSession(createSessionInitRequest(savedSession));
+
         String encodedId = sqidsUtils.encode(savedSession.getId());
 
         return ChatCreateResponse.builder()
                 .chatSessionId(encodedId)
                 .character(characterRenderResourceService.getRenderResource(savedSession.getCharacter()))
+                .build();
+    }
+
+    private ChatAiSessionInitRequest createSessionInitRequest(ChatSession chatSession) {
+        Character character = chatSession.getCharacter();
+        Profile profile = character.getProfile();
+        List<HiddenPrompt> hiddenPrompts = hiddenPromptRepository.findAllByCharacterId(character.getId());
+        ReportDevelopmentLevel developmentLevel = reportDevelopmentLevelRepository
+                .findLatestByProfileId(profile.getId(), PageRequest.of(0, 1))
+                .stream()
+                .findFirst()
+                .orElse(null);
+
+        return ChatAiSessionInitRequest.builder()
+                .session(ChatAiSessionInitRequest.Session.builder()
+                        .chatSessionId(chatSession.getId())
+                        .requestedTimerMinutes(chatSession.getRequestedTimerMinutes())
+                        .actualDurationSeconds(chatSession.getActualDurationSeconds())
+                        .startedAt(chatSession.getStartedAt())
+                        .endedAt(chatSession.getEndedAt())
+                        .isActive(chatSession.getIsActive())
+                        .build())
+                .profile(ChatAiSessionInitRequest.Profile.builder()
+                        .profileId(profile.getId())
+                        .name(profile.getName())
+                        .birthDate(profile.getBirthDate())
+                        .gender(profile.getGender())
+                        .developmentLevel(createDevelopmentLevel(developmentLevel))
+                        .build())
+                .character(ChatAiSessionInitRequest.Character.builder()
+                        .characterId(character.getId())
+                        .characterName(character.getCharacterName())
+                        .objectName(character.getObjectName())
+                        .personality(ChatAiSessionInitRequest.Personality.builder()
+                                .personalityId(character.getPersonality().getId())
+                                .personalityName(character.getPersonality().getPersonalityName())
+                                .build())
+                        .speakingStyle(character.getSpeakingStyle())
+                        .voiceType(character.getVoiceType())
+                        .lastChatAt(character.getLastChatAt())
+                        .lastTimerMinutes(character.getLastTimerMinutes())
+                        .build())
+                .hiddenPrompts(hiddenPrompts.stream()
+                        .map(hiddenPrompt -> ChatAiSessionInitRequest.HiddenPrompt.builder()
+                                .hiddenPromptId(hiddenPrompt.getId())
+                                .prompt(hiddenPrompt.getPrompt())
+                                .build())
+                        .toList())
+                .build();
+    }
+
+    private ChatAiSessionInitRequest.DevelopmentLevel createDevelopmentLevel(
+            ReportDevelopmentLevel developmentLevel) {
+        if (developmentLevel == null) {
+            return null;
+        }
+
+        Report report = developmentLevel.getReport();
+        return ChatAiSessionInitRequest.DevelopmentLevel.builder()
+                .reportId(report.getId())
+                .developmentLevelId(developmentLevel.getId())
+                .developmentLevelSnapshot(report.getDevelopmentLevelSnapshot())
+                .sentenceCompletenessPct(developmentLevel.getSentenceCompletenessPct())
+                .contextUnderstandingScore(developmentLevel.getContextUnderstandingScore())
+                .mluScore(developmentLevel.getMluScore())
+                .developmentSummary(report.getDevelopmentSummary())
+                .periodStartDate(report.getPeriodStartDate())
+                .periodEndDate(report.getPeriodEndDate())
                 .build();
     }
 

@@ -65,7 +65,7 @@ public class ChatController {
                 .status(HttpStatus.OK)
                 .body(ApiResponse.success(
                         HttpStatus.OK.value(),
-                        "理쒓렐 ?댁슜 ?쒗븳 ?쒓컙 議고쉶 ?깃났",
+                        "최근 이용 제한 시간 조회 성공",
                         response));
     }
 
@@ -89,7 +89,7 @@ public class ChatController {
                 .status(HttpStatus.OK)
                 .body(ApiResponse.success(
                         HttpStatus.OK.value(),
-                        "???硫붿떆吏 議고쉶 ?깃났",
+                        "대화 메시지 조회 성공",
                         response));
     }
 
@@ -126,7 +126,7 @@ public class ChatController {
                 .status(HttpStatus.OK)
                 .body(ApiResponse.success(
                         HttpStatus.OK.value(),
-                        "???由ы룷???곸꽭 議고쉶 ?깃났",
+                        "대화 리포트 상세 조회 성공",
                         response));
     }
 

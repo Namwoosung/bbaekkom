@@ -1,12 +1,7 @@
 from typing import Any, Dict
 
-_VALID_EMOTION_NAMES = {
-    "행복함", "자랑스러움", "신남",
-    "평온함", "만족스러움", "감사함",
-    "화남", "불안함", "무서움",
-    "슬픔", "피곤함", "실망스러움",
-    "호기심", "당황함", "지루함",
-}
+from app.domains.report_service.constants import EMOTION_LABEL_SET
+
 _SCORE_SUM_TOLERANCE = 0.01
 
 
@@ -28,7 +23,7 @@ def check_emotion_state_schema(response: Dict[str, Any]) -> Dict[str, Any]:
     for item in emotion_scores:
         name = item.get("emotion_name")
         score = item.get("score")
-        if name not in _VALID_EMOTION_NAMES:
+        if name not in EMOTION_LABEL_SET:
             return {"passed": False, "reason": f"invalid emotion_name: {name}"}
         if not isinstance(score, (int, float)) or not (0.0 <= score <= 1.0):
             return {"passed": False, "reason": f"score out of range: {name}={score}"}

@@ -1,5 +1,6 @@
 package com.samulnori.bbaekkom.domain.chat.client.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import com.samulnori.bbaekkom.common.enums.Gender;
@@ -27,7 +28,9 @@ public class ChatAiSessionInitRequest {
         private final Long chatSessionId;
         private final Integer requestedTimerMinutes;
         private final Integer actualDurationSeconds;
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss")
         private final LocalDateTime startedAt;
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss")
         private final LocalDateTime endedAt;
         private final Boolean isActive;
     }
@@ -38,6 +41,7 @@ public class ChatAiSessionInitRequest {
     public static class Profile {
         private final Long profileId;
         private final String name;
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
         private final LocalDate birthDate;
         private final Gender gender;
         private final DevelopmentLevel developmentLevel;
@@ -54,7 +58,9 @@ public class ChatAiSessionInitRequest {
         private final BigDecimal contextUnderstandingScore;
         private final BigDecimal mluScore;
         private final String developmentSummary;
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
         private final LocalDate periodStartDate;
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
         private final LocalDate periodEndDate;
     }
 
@@ -68,6 +74,7 @@ public class ChatAiSessionInitRequest {
         private final Personality personality;
         private final String speakingStyle;
         private final String voiceType;
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss")
         private final LocalDateTime lastChatAt;
         private final Integer lastTimerMinutes;
     }

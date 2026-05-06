@@ -67,8 +67,11 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health, prometheus
       base-path: /api/actuator
+  metrics:
+    tags:
+      application: ${spring.application.name}
 
 # Docker stop 또는 배포 슬롯 전환 시 진행 중인 요청을 끊지 않고 정상 종료
 server:

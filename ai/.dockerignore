@@ -1,0 +1,21 @@
+# Python 캐시
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# 평가/테스트 코드 (프로덕션 불필요)
+evals/
+
+# 문서
+*.md
+*.bat
+
+# 버전 관리
+.git
+.gitignore
+
+# 환경
+.env
+.venv
+venv/

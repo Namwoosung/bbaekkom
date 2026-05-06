@@ -1,5 +1,6 @@
 import csv
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List
@@ -16,10 +17,44 @@ from evals.llm_chat.deepeval_metrics import build_geval_metrics
 
 
 REPORTS_DIR = Path(__file__).resolve().parent / "reports"
-RAW_RESULTS_PATH = REPORTS_DIR / "raw_results.json"
-DEEPEVAL_RESULTS_PATH = REPORTS_DIR / "deepeval_results.json"
-SUMMARY_CSV_PATH = REPORTS_DIR / "summary.csv"
-SUMMARY_MD_PATH = REPORTS_DIR / "summary.md"
+LLM_RESPONSE_DIR = Path(__file__).resolve().parent / "llm_response"
+REPORTS_DIR.mkdir(exist_ok=True)
+
+
+def find_latest_llm_response_path() -> Path:
+    candidates = sorted(
+        LLM_RESPONSE_DIR.glob("deterministic_results_*.json"),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+    if not candidates:
+        raise FileNotFoundError(
+            f"No LLM response result files found in {LLM_RESPONSE_DIR}. "
+            "Run `python -m evals.llm_chat.runner` first."
+        )
+    return candidates[0]
+
+
+def build_report_dir_for_llm_response(input_path: Path) -> Path:
+    match = re.fullmatch(r"deterministic_results_(\d{8}_v\d+)\.json", input_path.name)
+    if not match:
+        raise ValueError(
+            f"Unexpected LLM response filename: {input_path.name}. "
+            "Expected deterministic_results_YYYYMMDD_vN.json"
+        )
+
+    report_dir = REPORTS_DIR / match.group(1)
+    report_dir.mkdir(parents=True, exist_ok=True)
+    return report_dir
+
+
+def load_llm_response_results(input_path: Path) -> List[Dict[str, Any]]:
+    with input_path.open("r", encoding="utf-8") as f:
+        payload = json.load(f)
+
+    if isinstance(payload, list):
+        return payload
+    return payload["results"]
 
 
 def build_context(row: Dict[str, Any]) -> List[str]:
@@ -28,16 +63,9 @@ def build_context(row: Dict[str, Any]) -> List[str]:
     """
     request = row["request"]
     response = row["response"]
-    character = request["character"]
-    profile = request["profile"]
-    hidden_prompts = request["hidden_prompts"]
-    used_hidden_prompts = response["data"]["memory"]["used_hidden_prompts"]
 
     return [
-        f"child_profile: name={profile['name']}, birth_date={profile['birth_date']}, development_level={profile['development_level']}",
-        f"character: name={character['character_name']}, object={character['object_name']}, personality={character['personality']['personality_name']}, speaking_style={character['speaking_style']}",
-        f"hidden_prompts: {json.dumps(hidden_prompts, ensure_ascii=False)}",
-        f"used_hidden_prompts: {json.dumps(used_hidden_prompts, ensure_ascii=False)}",
+        f"input_context: {json.dumps(request, ensure_ascii=False)}",
         f"display_text: {response['data']['response']['display_text']}",
         f"tts_text: {response['data']['response']['tts_text']}",
     ]
@@ -48,7 +76,7 @@ def build_test_case(row: Dict[str, Any]) -> LLMTestCase:
     raw result 한 건을 DeepEval LLMTestCase로 변환한다.
     """
     return LLMTestCase(
-        input=row["request"]["user_input"]["text"],
+        input=row["request"]["user_text"],
         actual_output=row["response"]["data"]["response"]["text"],
         context=build_context(row),
     )
@@ -79,13 +107,13 @@ def score_case(row: Dict[str, Any], metrics: List[Any]) -> Dict[str, Any]:
     }
 
 
-def write_summary_csv(results: List[Dict[str, Any]]) -> None:
+def write_summary_csv(results: List[Dict[str, Any]], output_path: Path) -> None:
     """
     case별 metric 점수와 final score를 CSV로 저장한다.
     """
     metric_names = list(results[0]["metrics"].keys())
 
-    with SUMMARY_CSV_PATH.open("w", encoding="utf-8", newline="") as f:
+    with output_path.open("w", encoding="utf-8", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["case_id", *metric_names, "final_score"])
 
@@ -97,7 +125,7 @@ def write_summary_csv(results: List[Dict[str, Any]]) -> None:
             ])
 
 
-def write_summary_md(results: List[Dict[str, Any]]) -> None:
+def write_summary_md(results: List[Dict[str, Any]], output_path: Path) -> None:
     """
     전체 평균과 case별 final score를 Markdown으로 저장한다.
     """
@@ -132,7 +160,7 @@ def write_summary_md(results: List[Dict[str, Any]]) -> None:
     for row in results:
         lines.append(f"| {row['case_id']} | {row['final_score']:.4f} |")
 
-    SUMMARY_MD_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def run() -> None:
@@ -142,13 +170,18 @@ def run() -> None:
     if not settings.gms_key:
         raise RuntimeError("GMS_KEY가 비어 있습니다. .env에 GMS_KEY를 설정하세요.")
 
-    with RAW_RESULTS_PATH.open("r", encoding="utf-8") as f:
-        raw_results = json.load(f)
+    llm_response_path = find_latest_llm_response_path()
+    raw_results = load_llm_response_results(llm_response_path)
 
     success_rows = [row for row in raw_results if row["success"]]
     metrics = build_geval_metrics()
     deepeval_results = []
+    report_dir = build_report_dir_for_llm_response(llm_response_path)
+    deepeval_results_path = report_dir / "deepeval_results.json"
+    summary_csv_path = report_dir / "summary.csv"
+    summary_md_path = report_dir / "summary.md"
 
+    print(f"Loaded LLM response results from: {llm_response_path}")
     print(f"Loaded successful raw results: {len(success_rows)}")
 
     for row in success_rows:
@@ -156,15 +189,15 @@ def run() -> None:
         deepeval_results.append(result)
         print(f"[DEEPEVAL] {row['case_id']} final_score={result['final_score']:.4f}")
 
-    with DEEPEVAL_RESULTS_PATH.open("w", encoding="utf-8") as f:
+    with deepeval_results_path.open("w", encoding="utf-8") as f:
         json.dump(deepeval_results, f, ensure_ascii=False, indent=2)
 
-    write_summary_csv(deepeval_results)
-    write_summary_md(deepeval_results)
+    write_summary_csv(deepeval_results, summary_csv_path)
+    write_summary_md(deepeval_results, summary_md_path)
 
-    print(f"Saved DeepEval results to: {DEEPEVAL_RESULTS_PATH}")
-    print(f"Saved summary CSV to: {SUMMARY_CSV_PATH}")
-    print(f"Saved summary Markdown to: {SUMMARY_MD_PATH}")
+    print(f"Saved DeepEval results to: {deepeval_results_path}")
+    print(f"Saved summary CSV to: {summary_csv_path}")
+    print(f"Saved summary Markdown to: {summary_md_path}")
 
 
 if __name__ == "__main__":

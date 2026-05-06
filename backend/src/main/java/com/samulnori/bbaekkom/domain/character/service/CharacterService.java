@@ -36,10 +36,9 @@ public class CharacterService {
     public CharacterDetailResponse getRecentCharacter(Long userId, Long profileId) {
         ownershipValidator.validateProfileOwner(profileId, userId);
 
-        Character character = characterRepository.findFirstByProfileIdOrderByLastChatAtDesc(profileId)
-                .orElseThrow(() -> new BbaekkomException(ErrorCode.CHARACTER_NOT_FOUND));
-
-        return CharacterDetailResponse.from(character);
+        return characterRepository.findFirstByProfileIdOrderByLastChatAtDesc(profileId)
+                .map(CharacterDetailResponse::from)
+                .orElse(null);
     }
 
     /**

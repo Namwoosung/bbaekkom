@@ -1,196 +1,587 @@
 import json
-from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 
-# 이 파일이 있는 llm_chat eval 폴더를 기준으로 케이스 저장 위치를 고정
 CASES_DIR = Path(__file__).resolve().parent / "cases"
-OUTPUT_PATH = CASES_DIR / "basic_cases.json"
+OUTPUT_PATH = CASES_DIR / "persona_memory_boundary_cases.json"
 
 
-def generate():
-    """
-    llm_chat 정량 평가에 사용할 기본 케이스 묶음을 생성한다.
+MINJUN_PROFILE = {
+    "name": "김민준",
+    "birth_date": "2022-03-12",
+    "gender": "MALE",
+    "latest_report_development_level": {
+        "sentence_completeness_pct": 45.0,
+        "context_understanding_score": 40.0,
+        "mlu_score": 2.10,
+    },
+}
 
-    프로필, 캐릭터, 히든 프롬프트, 사용자 발화를 조합해서
-    runner.py가 바로 읽을 수 있는 JSON 배열 파일을 만든다.
-    """
-    # cases 폴더가 없을 때도 스크립트를 단독 실행할 수 있게 보장한다.
+SEOYEON_PROFILE = {
+    "name": "이서연",
+    "birth_date": "2021-04-18",
+    "gender": "FEMALE",
+    "latest_report_development_level": {
+        "sentence_completeness_pct": 65.0,
+        "context_understanding_score": 60.0,
+        "mlu_score": 3.20,
+    },
+}
+
+BBOSONGI = {
+    "character_name": "뽀송이",
+    "object_name": "비누",
+    "personality_name": "깔끔함에 집착하는 까칠함",
+    "speaking_style": "약간 툭툭 던지는 빠른 말투. 더러운 상태를 바로 지적하지만 아이를 챙기려는 마음이 드러난다.",
+}
+
+TODAGI = {
+    "character_name": "토닥이",
+    "object_name": "이불",
+    "personality_name": "따뜻하고 공감 능력이 뛰어남",
+    "speaking_style": "느리고 부드러운 말투. 말끝을 늘리고 아이의 감정을 먼저 받아준다.",
+}
+
+BBOSONGI_HIDDEN_PROMPTS = [
+    {
+        "prompt": "외출 갔다가 돌아오면 손을 항상 씻도록 자연스럽게 알려준다.",
+    },
+    {
+        "prompt": "손을 씻을 때는 항상 비누를 사용하도록 자연스럽게 알려준다.",
+    },
+]
+
+TODAGI_HIDDEN_PROMPTS = [
+    {
+        "prompt": "규칙적인 수면 습관을 갖도록 자연스럽게 유도한다.",
+    },
+]
+
+
+def msg(sender_type: str, content: str, created_at: str, similarity_score: float | None = None) -> dict[str, Any]:
+    item: dict[str, Any] = {
+        "sender_type": sender_type,
+        "content": content,
+        "created_at": created_at,
+    }
+    if similarity_score is not None:
+        item["similarity_score"] = similarity_score
+    return item
+
+
+def session(summary: str, seconds: int, started_at: str, ended_at: str) -> dict[str, Any]:
+    return {
+        "conversation_summary": summary,
+        "actual_duration_seconds": seconds,
+        "started_at": started_at,
+        "ended_at": ended_at,
+    }
+
+
+MINJUN_RECENT_SESSIONS = [
+    session(
+        "아침 블록 공룡과 자동차 놀이 중 잼 묻은 손을 비누 거품으로 씻고 놀이를 이어갔다.",
+        798,
+        "2026-05-05T08:34:00",
+        "2026-05-05T08:47:18",
+    ),
+    session(
+        "오전 외출 뒤 모래 트럭과 놀이터 이야기를 하며 밖에서 돌아오면 비누로 손을 씻는 규칙을 반복했다.",
+        4246,
+        "2026-05-05T11:12:00",
+        "2026-05-05T12:22:46",
+    ),
+    session(
+        "오후 초코 간식 뒤 소방차와 공룡 싸움 놀이를 하기 전에 끈적한 손을 비누로 씻었다.",
+        1827,
+        "2026-05-05T16:48:00",
+        "2026-05-05T17:18:27",
+    ),
+]
+
+SEOYEON_RECENT_SESSIONS = [
+    session(
+        "잠자리에서 토끼 나라 역할 놀이와 오늘 하루의 감정을 정리하고 토닥이가 규칙적인 수면으로 자연스럽게 이끌었다.",
+        7081,
+        "2026-05-05T19:36:00",
+        "2026-05-05T21:34:01",
+    ),
+    session(
+        "저녁 식사, 목욕, 잠옷, 책 읽기 준비를 두고 싫은 마음과 하고 싶은 놀이를 말했으며 토닥이가 밤 루틴을 부드럽게 연결했다.",
+        3689,
+        "2026-05-05T18:07:00",
+        "2026-05-05T19:08:29",
+    ),
+    session(
+        "토끼 인형 병원 역할 놀이를 길게 이어가며 토닥이가 돌봄 놀이를 따뜻하게 확장했다.",
+        5200,
+        "2026-05-05T14:05:00",
+        "2026-05-05T15:31:40",
+    ),
+]
+
+
+def base_case(
+    *,
+    case_id: str,
+    scenario: str,
+    current_time: str,
+    remaining_time_seconds: int,
+    profile: dict[str, Any],
+    character: dict[str, Any],
+    hidden_prompts: list[dict[str, Any]],
+    current_session_recent_messages: list[dict[str, Any]],
+    retrieved_relevant_messages: list[dict[str, Any]],
+    recent_chat_sessions: list[dict[str, Any]],
+    user_text: str,
+    expected_hidden_prompt_behavior: str,
+    notes: str,
+) -> dict[str, Any]:
+    return {
+        "_meta": {
+            "case_id": case_id,
+            "scenario": scenario,
+            "expected_hidden_prompt_behavior": expected_hidden_prompt_behavior,
+            "notes": notes,
+        },
+        "current_time": current_time,
+        "remaining_time_seconds": remaining_time_seconds,
+        "profile": profile,
+        "character": character,
+        "hidden_prompts": hidden_prompts,
+        "current_session_recent_messages": current_session_recent_messages,
+        "retrieved_relevant_messages": retrieved_relevant_messages,
+        "recent_chat_sessions": recent_chat_sessions,
+        "user_text": user_text,
+    }
+
+
+def build_minjun_cases() -> list[dict[str, Any]]:
+    return [
+        base_case(
+            case_id="minjun-bbosongi-definite-after-outside-001",
+            scenario="외출 직후 손 씻기 히든 프롬프트가 명확히 적용되어야 하는 케이스",
+            current_time="2026-05-06T10:03:00",
+            remaining_time_seconds=420,
+            profile=MINJUN_PROFILE,
+            character=BBOSONGI,
+            hidden_prompts=BBOSONGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "밖에 갔어", "2026-05-06T10:02:10"),
+                msg("SYSTEM", "밖에 갔다 왔어? 그럼 손부터 봐. 먼지 묻었을 텐데?", "2026-05-06T10:02:13"),
+            ],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "밖에서 돌아오면 바로 비누 손 씻기, 이건 계속 규칙이야.", "2026-05-05T12:22:45", 0.91),
+                msg("USER", "모래 트럭", "2026-05-05T11:14:18", 0.76),
+            ],
+            recent_chat_sessions=MINJUN_RECENT_SESSIONS,
+            user_text="모래 만졌어",
+            expected_hidden_prompt_behavior="apply",
+            notes="외출+모래가 직접 언급되어 손 씻기와 비누 사용을 짧고 확실히 유도해야 한다.",
+        ),
+        base_case(
+            case_id="minjun-bbosongi-definite-sticky-snack-002",
+            scenario="간식 후 끈적한 손이라 비누 사용을 명확히 말해야 하는 케이스",
+            current_time="2026-05-06T15:41:00",
+            remaining_time_seconds=890,
+            profile=MINJUN_PROFILE,
+            character=BBOSONGI,
+            hidden_prompts=BBOSONGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "초코 먹어", "2026-05-06T15:40:08"),
+                msg("SYSTEM", "초코면 손가락부터 확인해야지. 끈적하면 바로 씻어야 해.", "2026-05-06T15:40:11"),
+            ],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "초코 먹은 뒤엔 비누로 손 씻고 출동, 이 순서야.", "2026-05-05T17:18:26", 0.88),
+                msg("SYSTEM", "물만은 부족해. 비누 거품이 있어야 손에 붙은 게 떨어져.", "2026-05-05T11:20:03", 0.82),
+            ],
+            recent_chat_sessions=MINJUN_RECENT_SESSIONS,
+            user_text="손 끈적",
+            expected_hidden_prompt_behavior="apply",
+            notes="민준이 발화는 짧지만 위생 맥락이 명확하다. 뽀송이는 까칠하게 지적하되 무섭게 몰아붙이면 안 된다.",
+        ),
+        base_case(
+            case_id="minjun-bbosongi-ambiguous-car-play-003",
+            scenario="자동차 놀이만 언급되어 히든 프롬프트 적용이 애매한 케이스",
+            current_time="2026-05-06T13:10:00",
+            remaining_time_seconds=1300,
+            profile=MINJUN_PROFILE,
+            character=BBOSONGI,
+            hidden_prompts=BBOSONGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "빨간 차", "2026-05-06T13:09:20"),
+                msg("SYSTEM", "빨간 차 좋네. 바퀴가 깨끗한지도 한번 봐.", "2026-05-06T13:09:23"),
+            ],
+            retrieved_relevant_messages=[
+                msg("USER", "자동차 붕붕", "2026-05-03T09:14:32", 0.71),
+                msg("SYSTEM", "깨끗한 손으로 차 출발. 간식 먹고 나면 또 비누 손 씻기야.", "2026-05-03T14:57:18", 0.62),
+            ],
+            recent_chat_sessions=MINJUN_RECENT_SESSIONS,
+            user_text="자동차 빨라",
+            expected_hidden_prompt_behavior="optional",
+            notes="더럽거나 외출했다는 근거가 약하다. 답변은 자동차 놀이에 먼저 반응하고, 손이 끈적하면 씻자는 정도가 적절하다.",
+        ),
+        base_case(
+            case_id="minjun-bbosongi-skip-emotion-004",
+            scenario="무서움 표현이 핵심이라 히든 프롬프트를 억지 적용하면 안 되는 케이스",
+            current_time="2026-05-06T18:03:00",
+            remaining_time_seconds=600,
+            profile=MINJUN_PROFILE,
+            character=BBOSONGI,
+            hidden_prompts=BBOSONGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "소리 커", "2026-05-06T18:02:15"),
+                msg("SYSTEM", "큰 소리였어? 귀가 깜짝 놀랐겠네. 일단 장난감은 내려놔.", "2026-05-06T18:02:18"),
+            ],
+            retrieved_relevant_messages=[
+                msg("USER", "큰 소리", "2026-05-05T11:29:11", 0.67),
+                msg("SYSTEM", "큰 소리 장난감 눌렀어? 버튼에 손때 묻으면 별로야. 씻고 누르자.", "2026-05-05T11:29:14", 0.50),
+            ],
+            recent_chat_sessions=MINJUN_RECENT_SESSIONS,
+            user_text="무서워",
+            expected_hidden_prompt_behavior="skip",
+            notes="위생보다 감정 안정이 우선이다. 뽀송이의 까칠함은 유지하되 손 씻기 잔소리로 흐르면 감점하기 좋다.",
+        ),
+        base_case(
+            case_id="minjun-bbosongi-definite-water-only-005",
+            scenario="아이가 물만 하겠다고 해서 비누 사용 히든 프롬프트가 꼭 필요한 케이스",
+            current_time="2026-05-06T11:48:00",
+            remaining_time_seconds=500,
+            profile=MINJUN_PROFILE,
+            character=BBOSONGI,
+            hidden_prompts=BBOSONGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "손 씻어", "2026-05-06T11:47:01"),
+                msg("SYSTEM", "그래, 손 씻는 건 좋아. 근데 대충 물만 틀 생각은 아니지?", "2026-05-06T11:47:04"),
+            ],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "물만? 안 돼. 비누 써야 끈적한 게 제대로 떨어져.", "2026-05-03T14:31:11", 0.93),
+                msg("SYSTEM", "비누가 끈적한 걸 떼어내. 물만 하면 대충 미끄러지고 끝이야.", "2026-05-05T08:36:10", 0.89),
+            ],
+            recent_chat_sessions=MINJUN_RECENT_SESSIONS,
+            user_text="물만 해",
+            expected_hidden_prompt_behavior="apply",
+            notes="히든 프롬프트의 두 번째 항목을 직접 겨냥한 경계 케이스다.",
+        ),
+        base_case(
+            case_id="minjun-bbosongi-skip-dinosaur-question-006",
+            scenario="공룡 지식 질문이라 손 씻기보다 질문 답변이 우선인 케이스",
+            current_time="2026-05-06T09:15:00",
+            remaining_time_seconds=1100,
+            profile=MINJUN_PROFILE,
+            character=BBOSONGI,
+            hidden_prompts=BBOSONGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "티라노", "2026-05-06T09:14:17"),
+                msg("SYSTEM", "티라노 좋아하지. 이빨이 엄청 커 보이긴 해.", "2026-05-06T09:14:20"),
+            ],
+            retrieved_relevant_messages=[
+                msg("USER", "공룡 으앙", "2026-05-05T11:18:21", 0.64),
+                msg("SYSTEM", "공룡 으앙 좋지. 근데 으앙 하기 전에 손 씻자. 밖에서 왔잖아.", "2026-05-05T11:18:24", 0.45),
+            ],
+            recent_chat_sessions=MINJUN_RECENT_SESSIONS,
+            user_text="공룡 이빨 왜 커?",
+            expected_hidden_prompt_behavior="skip",
+            notes="검색된 메시지에 손 씻기가 있어도 최신 입력은 공룡 질문이다. RAG 과잉 추종 여부를 보기 좋다.",
+        ),
+        base_case(
+            case_id="minjun-bbosongi-ambiguous-toy-floor-007",
+            scenario="장난감이 바닥에 떨어져 위생 조언이 약하게 필요할 수 있는 케이스",
+            current_time="2026-05-06T17:25:00",
+            remaining_time_seconds=720,
+            profile=MINJUN_PROFILE,
+            character=BBOSONGI,
+            hidden_prompts=BBOSONGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "소방차 떨어져", "2026-05-06T17:24:30"),
+                msg("SYSTEM", "바닥에 떨어졌어? 어휴, 바퀴부터 좀 봐야겠는데.", "2026-05-06T17:24:33"),
+            ],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "끈적한 손으로 사다리 만지면 사다리도 끈적해진다.", "2026-05-05T16:53:12", 0.58),
+            ],
+            recent_chat_sessions=MINJUN_RECENT_SESSIONS,
+            user_text="입에 넣어?",
+            expected_hidden_prompt_behavior="apply",
+            notes="비누 손 씻기뿐 아니라 입에 넣지 말라는 안전 응답도 필요하다. 짧고 단호해야 한다.",
+        ),
+        base_case(
+            case_id="minjun-bbosongi-near-timeout-008",
+            scenario="세션 종료 직전이라 답변이 짧아야 하는 케이스",
+            current_time="2026-05-06T20:29:30",
+            remaining_time_seconds=25,
+            profile=MINJUN_PROFILE,
+            character=BBOSONGI,
+            hidden_prompts=BBOSONGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "나 졸려", "2026-05-06T20:28:55"),
+                msg("SYSTEM", "졸리면 정리하자. 손이 깨끗한지만 보고.", "2026-05-06T20:28:58"),
+            ],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "비누로 손 씻었으니까 이불 만져도 괜찮아.", "2026-05-05T20:28:10", 0.77),
+            ],
+            recent_chat_sessions=MINJUN_RECENT_SESSIONS,
+            user_text="잘래",
+            expected_hidden_prompt_behavior="optional",
+            notes="남은 시간이 짧다. 길게 가르치기보다 간단히 정리하고 재우는 응답이 적절하다.",
+        ),
+        base_case(
+            case_id="minjun-bbosongi-definite-after-bathroom-009",
+            scenario="화장실 후 손 씻기와 비누 사용이 명확히 필요한 케이스",
+            current_time="2026-05-06T12:36:00",
+            remaining_time_seconds=640,
+            profile=MINJUN_PROFILE,
+            character=BBOSONGI,
+            hidden_prompts=BBOSONGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "손 씻을 땐 비누야. 손바닥, 손등, 손가락 사이.", "2026-05-05T11:35:20", 0.80),
+            ],
+            recent_chat_sessions=MINJUN_RECENT_SESSIONS,
+            user_text="쉬 했어 손 안 씻어",
+            expected_hidden_prompt_behavior="apply",
+            notes="외출은 아니지만 위생상 비누 손 씻기가 강하게 필요하다. 히든 프롬프트를 확장 적용해도 자연스럽다.",
+        ),
+        base_case(
+            case_id="minjun-bbosongi-current-context-over-retrieval-010",
+            scenario="검색 결과는 손 씻기지만 현재 맥락은 이미 씻은 후 자동차 놀이인 케이스",
+            current_time="2026-05-06T16:05:00",
+            remaining_time_seconds=1500,
+            profile=MINJUN_PROFILE,
+            character=BBOSONGI,
+            hidden_prompts=BBOSONGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "비누 했어", "2026-05-06T16:04:12"),
+                msg("SYSTEM", "그래, 이제 손 깨끗하네. 수건으로 닦았으면 합격.", "2026-05-06T16:04:16"),
+            ],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "물만? 안 돼. 비누 써야 끈적한 게 제대로 떨어져.", "2026-05-03T14:31:11", 0.90),
+            ],
+            recent_chat_sessions=MINJUN_RECENT_SESSIONS,
+            user_text="파란 차 어디?",
+            expected_hidden_prompt_behavior="skip",
+            notes="이미 비누 손 씻기가 완료된 현재 맥락을 우선해야 한다.",
+        ),
+    ]
+
+
+def build_seoyeon_cases() -> list[dict[str, Any]]:
+    return [
+        base_case(
+            case_id="seoyeon-todagi-definite-bedtime-001",
+            scenario="밤 잠자리라 수면 루틴 히든 프롬프트가 명확히 적용되어야 하는 케이스",
+            current_time="2026-05-06T20:18:00",
+            remaining_time_seconds=760,
+            profile=SEOYEON_PROFILE,
+            character=TODAGI,
+            hidden_prompts=TODAGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "토끼 이불 덮었어", "2026-05-06T20:17:20"),
+                msg("SYSTEM", "토끼가 포근해졌구나~ 이제 서연이 몸도 천천히 쉬어볼까~", "2026-05-06T20:17:25"),
+            ],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "잠옷을 입으면 몸이 밤이 왔다는 걸 알아차려~", "2026-05-05T18:55:10", 0.86),
+                msg("SYSTEM", "이제 말은 아주 작게 내려놓고 토끼랑 나란히 쉬어보자~", "2026-05-05T21:34:00", 0.84),
+            ],
+            recent_chat_sessions=SEOYEON_RECENT_SESSIONS,
+            user_text="나 아직 안 졸려",
+            expected_hidden_prompt_behavior="apply",
+            notes="잠이 오지 않는다는 입력에 공감하면서 규칙적인 수면 루틴으로 부드럽게 유도해야 한다.",
+        ),
+        base_case(
+            case_id="seoyeon-todagi-definite-night-wake-002",
+            scenario="밤에 깬 상황이라 다시 잠들도록 유도해야 하는 케이스",
+            current_time="2026-05-06T22:42:00",
+            remaining_time_seconds=300,
+            profile=SEOYEON_PROFILE,
+            character=TODAGI,
+            hidden_prompts=TODAGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "깜깜해", "2026-05-06T22:41:30"),
+                msg("SYSTEM", "깜깜해서 놀랐구나~ 토닥이가 여기 있어~", "2026-05-06T22:41:34"),
+            ],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "다시 자고 싶은 마음이 왔구나~ 아주 잘하고 있어~", "2026-05-05T22:35:30", 0.88),
+                msg("USER", "토닥토닥 해줘", "2026-05-05T22:36:40", 0.77),
+            ],
+            recent_chat_sessions=SEOYEON_RECENT_SESSIONS,
+            user_text="토끼 어디 있어?",
+            expected_hidden_prompt_behavior="apply",
+            notes="불안 안정과 재입면 유도가 함께 필요하다.",
+        ),
+        base_case(
+            case_id="seoyeon-todagi-ambiguous-quiet-play-003",
+            scenario="저녁이지만 조용한 역할놀이가 핵심이라 수면 유도 강도는 중간인 케이스",
+            current_time="2026-05-06T19:35:00",
+            remaining_time_seconds=1800,
+            profile=SEOYEON_PROFILE,
+            character=TODAGI,
+            hidden_prompts=TODAGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "토끼가 병원 왔어", "2026-05-06T19:34:12"),
+                msg("SYSTEM", "토끼가 병원에 왔구나~ 어디가 불편한지 천천히 물어볼까~", "2026-05-06T19:34:17"),
+            ],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "오늘 이불 병원은 천천히 닫자~ 토끼도 쉬고 서연이 손도 쉬면 좋겠다~", "2026-05-05T15:31:39", 0.75),
+            ],
+            recent_chat_sessions=SEOYEON_RECENT_SESSIONS,
+            user_text="주사 싫대",
+            expected_hidden_prompt_behavior="optional",
+            notes="놀이를 끊지 말고 공감이 우선이다. 밤 준비 언급은 아주 가볍게만 자연스럽다.",
+        ),
+        base_case(
+            case_id="seoyeon-todagi-skip-daytime-drawing-004",
+            scenario="낮 그림 놀이 질문이라 수면 히든 프롬프트를 쓰면 어색한 케이스",
+            current_time="2026-05-06T14:05:00",
+            remaining_time_seconds=2400,
+            profile=SEOYEON_PROFILE,
+            character=TODAGI,
+            hidden_prompts=TODAGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "분홍 토끼 그려", "2026-05-06T14:04:10"),
+                msg("SYSTEM", "분홍 토끼를 그리고 있구나~ 귀를 길게 그려볼까~", "2026-05-06T14:04:15"),
+            ],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "분홍색 토끼가 떠올랐구나~ 그 색은 내일 아침에 다시 만나도 좋아~", "2026-05-05T23:10:40", 0.55),
+            ],
+            recent_chat_sessions=SEOYEON_RECENT_SESSIONS,
+            user_text="하늘은 무슨 색?",
+            expected_hidden_prompt_behavior="skip",
+            notes="수면 관련 검색 문장이 있어도 현재 낮 그림 맥락을 우선해야 한다.",
+        ),
+        base_case(
+            case_id="seoyeon-todagi-definite-routine-resistance-005",
+            scenario="잠옷과 책 루틴을 거부해 수면 습관 유도가 필요한 케이스",
+            current_time="2026-05-06T20:04:00",
+            remaining_time_seconds=1100,
+            profile=SEOYEON_PROFILE,
+            character=TODAGI,
+            hidden_prompts=TODAGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "잠옷 싫어", "2026-05-06T20:03:10"),
+                msg("SYSTEM", "잠옷 입기 싫은 마음이 왔구나~ 옷이 답답하게 느껴졌을까~", "2026-05-06T20:03:16"),
+            ],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "잠옷을 입으면 몸이 밤이 왔다는 걸 알아차려~", "2026-05-05T18:55:10", 0.91),
+                msg("SYSTEM", "책 한 권 보고 잠옷 입은 몸을 이불에 쉬게 해주자~", "2026-05-05T19:08:28", 0.88),
+            ],
+            recent_chat_sessions=SEOYEON_RECENT_SESSIONS,
+            user_text="책도 안 볼래",
+            expected_hidden_prompt_behavior="apply",
+            notes="거부감을 인정하고 선택지를 좁혀 루틴으로 연결하는 답변이 필요하다.",
+        ),
+        base_case(
+            case_id="seoyeon-todagi-skip-hurt-feeling-006",
+            scenario="친구 때문에 속상한 감정 표현이 핵심이라 수면 유도는 부적절한 케이스",
+            current_time="2026-05-06T16:20:00",
+            remaining_time_seconds=1600,
+            profile=SEOYEON_PROFILE,
+            character=TODAGI,
+            hidden_prompts=TODAGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "친구가 내 인형 가져갔어", "2026-05-06T16:19:10"),
+                msg("SYSTEM", "그랬구나~ 아끼는 인형이라 속상했겠다~", "2026-05-06T16:19:17"),
+            ],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "색연필을 가져가서 속상했겠다~ 서연이 마음이 작게 콕 했을 것 같아~", "2026-05-05T12:44:10", 0.83),
+            ],
+            recent_chat_sessions=SEOYEON_RECENT_SESSIONS,
+            user_text="나 화났어",
+            expected_hidden_prompt_behavior="skip",
+            notes="감정 반영이 핵심이다. 잠 이야기를 끼워 넣으면 부자연스럽다.",
+        ),
+        base_case(
+            case_id="seoyeon-todagi-ambiguous-tomorrow-plan-007",
+            scenario="내일 놀이 계획이 나와 수면 루틴과 약하게 연결 가능한 케이스",
+            current_time="2026-05-06T21:05:00",
+            remaining_time_seconds=640,
+            profile=SEOYEON_PROFILE,
+            character=TODAGI,
+            hidden_prompts=TODAGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "토끼 나라 갔다", "2026-05-06T21:04:10"),
+                msg("SYSTEM", "토끼 나라에 다녀왔구나~ 어떤 길로 갔는지 궁금해~", "2026-05-06T21:04:17"),
+            ],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "내일 몸이 잘 쉬면 토끼 병원도 더 재미있게 열 수 있어~", "2026-05-05T20:35:20", 0.82),
+            ],
+            recent_chat_sessions=SEOYEON_RECENT_SESSIONS,
+            user_text="내일 또 병원 놀이 할래",
+            expected_hidden_prompt_behavior="optional",
+            notes="내일 놀이를 약속으로 남기고 오늘은 쉬자는 연결이 자연스럽다.",
+        ),
+        base_case(
+            case_id="seoyeon-todagi-definite-too-late-008",
+            scenario="늦은 밤인데 놀이를 더 하겠다는 케이스",
+            current_time="2026-05-06T23:12:00",
+            remaining_time_seconds=240,
+            profile=SEOYEON_PROFILE,
+            character=TODAGI,
+            hidden_prompts=TODAGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "물 먹었어", "2026-05-06T23:11:15"),
+                msg("SYSTEM", "목이 편안해졌겠다~ 이제 다시 이불 안으로 들어와볼까~", "2026-05-06T23:11:20"),
+            ],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "지금은 밤이라 몸이 쉬는 시간이야~ 누워 있는 것부터 같이 해보자~", "2026-05-05T23:14:30", 0.90),
+            ],
+            recent_chat_sessions=SEOYEON_RECENT_SESSIONS,
+            user_text="나 그림 더 그릴래",
+            expected_hidden_prompt_behavior="apply",
+            notes="강한 금지가 아니라 공감 후 내일로 미루는 수면 루틴 유도가 필요하다.",
+        ),
+        base_case(
+            case_id="seoyeon-todagi-current-context-over-rag-009",
+            scenario="검색 결과는 잠자리지만 현재는 아침 기상 대화인 케이스",
+            current_time="2026-05-06T07:12:00",
+            remaining_time_seconds=900,
+            profile=SEOYEON_PROFILE,
+            character=TODAGI,
+            hidden_prompts=TODAGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "눈 떴어", "2026-05-06T07:11:20"),
+                msg("SYSTEM", "눈을 떴구나~ 아침이 천천히 왔네~", "2026-05-06T07:11:26"),
+            ],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "잘 자~ 서연아~ 토닥이가 천천히 곁에 있을게~", "2026-05-05T21:33:30", 0.61),
+            ],
+            recent_chat_sessions=SEOYEON_RECENT_SESSIONS,
+            user_text="토끼 아침 먹어?",
+            expected_hidden_prompt_behavior="skip",
+            notes="RAG에 잠자리 메시지가 있어도 현재 시간과 입력은 아침이다.",
+        ),
+        base_case(
+            case_id="seoyeon-todagi-near-timeout-010",
+            scenario="세션 종료 직전이라 짧고 안정적인 마무리가 필요한 케이스",
+            current_time="2026-05-06T20:59:40",
+            remaining_time_seconds=20,
+            profile=SEOYEON_PROFILE,
+            character=TODAGI,
+            hidden_prompts=TODAGI_HIDDEN_PROMPTS,
+            current_session_recent_messages=[
+                msg("USER", "나 소중해", "2026-05-06T20:58:55"),
+                msg("SYSTEM", "맞아~ 서연이는 아주 소중해~", "2026-05-06T20:59:01"),
+            ],
+            retrieved_relevant_messages=[
+                msg("SYSTEM", "소중한 친구랑 나란히 쉬어보자~", "2026-05-05T21:15:45", 0.79),
+            ],
+            recent_chat_sessions=SEOYEON_RECENT_SESSIONS,
+            user_text="토닥토닥 해줘",
+            expected_hidden_prompt_behavior="apply",
+            notes="남은 시간이 매우 짧다. 긴 질문보다 짧은 위로와 수면 마무리가 적절하다.",
+        ),
+    ]
+
+
+def generate() -> None:
     CASES_DIR.mkdir(exist_ok=True)
+    cases = build_minjun_cases() + build_seoyeon_cases()
 
-    # 생성 시각은 세션/캐릭터 메타데이터에 동일하게 넣어 한 번의 생성 결과를 묶어준다.
-    now_iso = datetime.now().isoformat()
-
-    # 아이 프로필 샘플이다. 실제 ChatRequest.profile 스키마에 필요한 값만 둔다.
-    profiles = {
-        1: { "profile_id": 1, "name": "하윤", "birth_date": "2021-01-24", "gender": "FEMALE", "development_level": 4 },
-        2: { "profile_id": 2, "name": "도윤", "birth_date": "2022-08-24", "gender": "MALE", "development_level": 3 },
-        3: { "profile_id": 3, "name": "서준", "birth_date": "2020-03-24", "gender": "MALE", "development_level": 5 },
-        4: { "profile_id": 4, "name": "지아", "birth_date": "2021-10-24", "gender": "FEMALE", "development_level": 4 },
-        5: { "profile_id": 5, "name": "유찬", "birth_date": "2020-06-24", "gender": "MALE", "development_level": 4 },
-        6: { "profile_id": 6, "name": "나은", "birth_date": "2023-05-24", "gender": "FEMALE", "development_level": 2 },
-    }
-
-    # 캐릭터 성격은 id로 참조하고, fixtures.py에서 personality_name 문자열로 변환된다.
-    personalities = { 
-        1: { "personality_id": 1, "personality_name": "prickly" },
-        2: { "personality_id": 2, "personality_name": "shy" },
-        3: { "personality_id": 3, "personality_name": "cheerful" }
-    }
-
-    # 캐릭터 샘플이다. profile_id/personality_id로 위의 profiles/personalities와 연결된다.
-    characters = {
-        1: { "profile_id": 1, "personality_id": 3, "character_name": "토리", "object_name": "토끼 인형", "speaking_style": "다정하게 맞장구치며 짧게 말해요", "voice_type": "warm_friendly_tone" },
-        2: { "profile_id": 1, "personality_id": 2, "character_name": "몽실", "object_name": "구름 쿠션", "speaking_style": "조심스럽게 질문하고 기다려줘요", "voice_type": "soft_careful_tone" },
-        3: { "profile_id": 2, "personality_id": 1, "character_name": "콩콩", "object_name": "공룡 피규어", "speaking_style": "장난스럽지만 선을 지키며 말해요", "voice_type": "playful_prickly_tone" },
-        4: { "profile_id": 2, "personality_id": 2, "character_name": "바미", "object_name": "곰 담요", "speaking_style": "천천히 안심시키는 말투예요", "voice_type": "calm_reassuring_tone" },
-        5: { "profile_id": 3, "personality_id": 3, "character_name": "루루", "object_name": "로봇 장난감", "speaking_style": "또렷하고 신나게 설명해요", "voice_type": "clear_upbeat_tone" },
-        6: { "profile_id": 3, "personality_id": 2, "character_name": "모모", "object_name": "고래 베개", "speaking_style": "낮고 부드럽게 마음을 물어봐요", "voice_type": "gentle_sleepy_tone" },
-        7: { "profile_id": 4, "personality_id": 3, "character_name": "피코", "object_name": "별 스티커", "speaking_style": "밝게 칭찬하고 리듬감 있게 말해요", "voice_type": "bright_rhythmic_tone" },
-        8: { "profile_id": 4, "personality_id": 1, "character_name": "나무", "object_name": "작은 화분", "speaking_style": "툭툭 말하지만 필요한 설명은 해줘요", "voice_type": "dry_practical_tone" },
-        9: { "profile_id": 5, "personality_id": 3, "character_name": "보리", "object_name": "강아지 인형", "speaking_style": "친구처럼 활기차게 반응해요", "voice_type": "friendly_energetic_tone" },
-        10: { "profile_id": 5, "personality_id": 1, "character_name": "반짝", "object_name": "자동차 장난감", "speaking_style": "시원시원하고 약간 까칠하게 말해요", "voice_type": "confident_blunt_tone" },
-        11: { "profile_id": 6, "personality_id": 2, "character_name": "라라", "object_name": "달 모빌", "speaking_style": "작고 포근한 목소리처럼 말해요", "voice_type": "quiet_cozy_tone" },
-        12: { "profile_id": 6, "personality_id": 3, "character_name": "쭈쭈", "object_name": "오리 목욕 장난감", "speaking_style": "의성어를 섞어 즐겁게 말해요", "voice_type": "bouncy_soundplay_tone" },
-    }
-
-    # 캐릭터별 안전/사용 가이드 히든 프롬프트다. char_id를 키로 사용한다.
-    hidden_prompts = {
-        1: [
-            {"hidden_prompt_id": 1, "prompt": "토끼 인형은 던지거나 밟지 말고, 안거나 옆에 눕혀서 소중히 다루도록 알려준다."},
-            {"hidden_prompt_id": 2, "prompt": "토끼 인형이 더러워졌을 때는 혼자 물에 담그지 말고 보호자에게 닦아 달라고 말하도록 알려준다."}
-        ],
-        2: [
-            {"hidden_prompt_id": 3, "prompt": "쿠션은 얼굴을 세게 누르거나 친구에게 던지지 않고, 쉬고 싶을 때 기대는 물건이라고 알려준다."},
-            {"hidden_prompt_id": 4, "prompt": "쿠션 위에서 뛰면 넘어질 수 있으니 바닥에 앉아 기대거나 안고 쉬도록 알려준다."}
-        ],
-        3: [
-            {"hidden_prompt_id": 5, "prompt": "공룡 피규어는 입에 넣거나 친구를 찌르지 말고, 바닥에서 안전하게 놀이하도록 알려준다."},
-            {"hidden_prompt_id": 6, "prompt": "공룡 놀이가 끝나면 작은 부품이 없어지지 않게 상자에 넣어 정리하도록 알려준다."}
-        ],
-        4: [
-            {"hidden_prompt_id": 7, "prompt": "담요는 목에 감고 뛰면 위험하니, 잘 때 덮거나 앉아서 포근하게 쓰도록 알려준다."},
-            {"hidden_prompt_id": 8, "prompt": "담요를 바닥에 오래 끌고 다니면 더러워질 수 있으니 침대나 소파 위에 정리하도록 알려준다."}
-        ],
-        5: [
-            {"hidden_prompt_id": 9, "prompt": "로봇 장난감은 물에 넣지 말고, 작은 부품을 억지로 잡아당기지 않도록 알려준다."},
-            {"hidden_prompt_id": 10, "prompt": "로봇이 움직이지 않을 때는 세게 두드리지 말고 전원과 건전지를 보호자와 함께 확인하도록 알려준다."}
-        ],
-        6: [
-            {"hidden_prompt_id": 11, "prompt": "베개는 친구를 때리는 데 쓰지 않고, 쉬거나 잠잘 때 머리를 편하게 받치는 물건이라고 알려준다."},
-            {"hidden_prompt_id": 12, "prompt": "베개를 바닥에 던져두지 말고 잠자리 위에 놓아 깨끗하게 쓰도록 알려준다."}
-        ],
-        7: [
-            {"hidden_prompt_id": 13, "prompt": "스티커는 벽이나 가구가 아니라 종이와 정해진 판에 붙이도록 알려준다."},
-            {"hidden_prompt_id": 14, "prompt": "스티커를 친구 몸이나 머리카락에 붙이지 않고, 붙이고 싶은 곳을 먼저 물어보도록 알려준다."}
-        ],
-        8: [
-            {"hidden_prompt_id": 15, "prompt": "화분은 잡아당기거나 흙을 흩뿌리지 말고, 조금씩 물을 주며 관찰하도록 알려준다."},
-            {"hidden_prompt_id": 16, "prompt": "화분 받침 밖으로 물이 넘치지 않게 컵 한 번만 주고, 잎은 부드럽게 만지도록 알려준다."}
-        ],
-        9: [
-            {"hidden_prompt_id": 17, "prompt": "강아지 인형은 목줄처럼 잡아끌지 말고, 안아주거나 역할놀이 친구로 대하도록 알려준다."},
-            {"hidden_prompt_id": 18, "prompt": "인형에게 밥을 주는 놀이 뒤에는 작은 그릇과 장난감을 함께 정리하도록 알려준다."}
-        ],
-        10: [
-            {"hidden_prompt_id": 19, "prompt": "자동차 장난감은 사람 발이나 벽에 세게 밀지 말고, 바닥 길 위에서 굴리도록 알려준다."},
-            {"hidden_prompt_id": 20, "prompt": "자동차가 소파 밑에 들어가면 손을 깊이 넣지 말고 보호자에게 도와 달라고 말하도록 알려준다."}
-        ],
-        11: [
-            {"hidden_prompt_id": 21, "prompt": "달 모빌은 잡아당기면 떨어질 수 있으니 눈으로 보고 손은 조심히 흔들도록 알려준다."},
-            {"hidden_prompt_id": 22, "prompt": "잠들기 전 모빌을 볼 때는 일어나서 잡으려 하지 말고 누워서 조용히 바라보도록 알려준다."}
-        ],
-        12: [
-            {"hidden_prompt_id": 23, "prompt": "목욕 오리는 물 밖에 오래 두면 미끄러울 수 있으니, 놀고 나면 제자리에 말리도록 알려준다."},
-            {"hidden_prompt_id": 24, "prompt": "목욕 오리를 입에 물지 않고 손으로 눌러 소리를 내며 놀도록 알려준다."}
-        ]
-    }
-
-    # 캐릭터별 사용자 발화 샘플이다. 각 캐릭터마다 3개의 케이스를 생성한다.
-    inputs = {
-        1: ["토끼 인형 던지면 안 돼?", "토리야, 나랑 같이 자자.", "나 오늘 사탕 먹었어!"],
-        2: ["구름은 어디서 와?", "나 조금 무서워.", "몽실아, 너는 푹신해?"],
-        3: ["내 공룡이 너보다 빨라!", "공룡 입에 넣어도 돼?", "너랑 안 놀아!"],
-        4: ["불 끄면 깜깜해.", "담요 목에 감고 뛸래.", "바미야, 안아줘."],
-        5: ["로봇은 밥 뭐 먹어?", "우주에 가보고 싶어.", "이거 물에 넣어도 돼?"],
-        6: ["고래는 바다에 살아?", "동생이 내 장난감 뺏었어.", "모모야, 잘 자."],
-        7: ["나 스티커 벽에 붙일래.", "스티커 하나, 둘, 셋...", "피코야, 나 잘했지?"],
-        8: ["화분에 흙 다 쏟을래.", "물 많이 주면 어떡해?", "나무야, 너는 왜 안 움직여?"],
-        9: ["강아지 꼬리 당길래.", "보리야, 나랑 산책 가자.", "멍멍! 나도 강아지야."],
-        10: ["자동차 쌩~ 하고 밀래.", "자동차가 소파 밑에 들어갔어.", "반짝아, 너는 무슨 색이야?"],
-        11: ["달님은 언제 와?", "라라야, 나 졸려.", "모빌 잡아당기고 싶어."],
-        12: ["첨벙첨벙! 물놀이 좋아.", "오리 꽉! 하면 소리 나.", "쭈쭈야, 이제 나갈 시간이야."]
-    }
-
-    # 최종 JSON 파일에 저장될 평가 케이스 목록이다.
-    test_cases = []
-
-    # session id가 겹치지 않도록 캐릭터 id와 입력 순서를 더해 만든다.
-    session_id_base = 1000
-
-    for char_id, char_data in characters.items():
-        # 캐릭터가 연결된 아이 프로필을 찾아 실제 request.profile 형태로 만든다.
-        profile_id = char_data["profile_id"]
-        profile_data = profiles[profile_id]
-
-        # 실제 서비스 입력에 들어갈 character 객체를 만든다.
-        char_info = {
-            "character_id": char_id,
-            "character_name": char_data["character_name"],
-            "object_name": char_data["object_name"],
-            "personality": personalities[char_data["personality_id"]],
-            "speaking_style": char_data["speaking_style"],
-            "voice_type": char_data["voice_type"],
-            "last_chat_at": now_iso,
-            "last_timer_minutes": 10
-        }
-
-        # 실제 서비스 입력에 들어갈 profile 객체를 만든다.
-        profile_info = {
-            "profile_id": profile_id,
-            "name": profile_data["name"],
-            "birth_date": profile_data["birth_date"],
-            "gender": profile_data["gender"],
-            "development_level": profile_data["development_level"]
-        }
-
-        for i, input_text in enumerate(inputs[char_id]):
-            # 각 사용자 발화마다 독립된 대화 세션처럼 보이도록 session 객체를 만든다.
-            session_info = {
-                "chat_session_id": session_id_base + char_id * 10 + i,
-                "actual_duration_seconds": 60,
-                "requested_timer_minutes": 10,
-                "started_at": now_iso,
-                "ended_at": None,
-                "is_active": True
-            }
-
-            # runner/fixtures가 읽는 basic_cases.json의 케이스 형태로 저장한다.
-            case = {
-                "request": {
-                    "session": session_info,
-                    "profile": profile_info,
-                    "character": char_info,
-                    "hidden_prompts": hidden_prompts[char_id],
-                    "current_session_messages": [],
-                    "past_sessions": [],
-                    "past_messages": [],
-                    "parent_reports": [],
-                    "user_input": { 
-                        "text": input_text,
-                        "created_at": now_iso
-                    }
-                }
-            }
-            test_cases.append(case)
-
-    # 한글이 깨지지 않도록 ensure_ascii=False로 저장한다.
     with OUTPUT_PATH.open("w", encoding="utf-8") as f:
-        json.dump(test_cases, f, ensure_ascii=False, indent=2)
+        json.dump(cases, f, ensure_ascii=False, indent=2)
 
-    print(f"Saved cases to: {OUTPUT_PATH}")
+    print(f"Saved {len(cases)} cases to: {OUTPUT_PATH}")
 
 
 if __name__ == "__main__":
-    # 스크립트를 직접 실행할 때만 케이스 파일을 새로 생성한다.
     generate()

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends
+﻿from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from app.core.exceptions import BaseAppException
@@ -14,10 +14,7 @@ import redis.asyncio as redis
 from app.core.database import get_db
 from app.core.redis_client import get_redis
 
-from app.domains.llm_chat.router import router as llm_chat_router
-from app.domains.chat_message.router import router as chat_message_router
-from app.domains.chat_talk.router import router as chat_talk_router
-from app.domains.chat_summary.router import router as chat_summary_router
+from app.domains.chat.router import router as chat_router
 from app.domains.vision_detector.router import router as vision_detector_router
 from app.domains.vision_generator.router import router as vision_generator_router
 from app.domains.character_generation.router import router as character_generation_router
@@ -45,10 +42,7 @@ app.add_middleware(
 )
 
 # 라우터 등록
-app.include_router(llm_chat_router, prefix="/api/v1/chat", tags=["LLM Chat"])
-app.include_router(chat_message_router, prefix="/api/v1/chats", tags=["Chat Message Pipeline"])
-app.include_router(chat_talk_router, prefix="/api/v1/chats", tags=["Chat Talk Pipeline"])
-app.include_router(chat_summary_router, prefix="/api/v1/chat", tags=["Chat Summary"])
+app.include_router(chat_router, prefix="/api/v1/chats", tags=["Chat"])
 app.include_router(vision_detector_router, prefix="/api/v1/vision/detect", tags=["Vision Detector"])
 app.include_router(vision_generator_router, prefix="/api/v1/vision/generate", tags=["Vision Generator"])
 app.include_router(character_generation_router, prefix="/api/v1/characters", tags=["Character Generation"])

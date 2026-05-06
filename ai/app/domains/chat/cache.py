@@ -1,9 +1,9 @@
-import logging
+﻿import logging
 
 from redis.asyncio import Redis
 
 from app.core.exceptions import ChatRedisException
-from app.domains.chat_message.schemas import ChatSessionContext, ChatSessionInitRequest
+from app.domains.chat.schemas import ChatSessionContext, ChatSessionInitRequest
 
 logger = logging.getLogger(__name__)
 

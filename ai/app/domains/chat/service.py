@@ -1,4 +1,4 @@
-import logging
+﻿import logging
 import time
 
 from fastapi import UploadFile
@@ -7,23 +7,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.exceptions import (
-    BaseAppException,
     ChatSessionContextNotFoundException,
     ChatValidationException,
 )
-from app.domains.chat_message.cache import (
+from app.domains.chat.cache import (
     delete_chat_session_context,
     find_chat_session_context,
     save_chat_session_context,
 )
-from app.domains.chat_message.generation import generate_chat_reply
-from app.domains.chat_message.repository import (
+from app.domains.chat.generation import generate_chat_reply
+from app.domains.chat.repository import (
     find_all_session_messages,
     insert_processed_chat_messages,
     update_finalized_chat_session,
     upsert_chat_session,
 )
-from app.domains.chat_message.schemas import (
+from app.domains.chat.schemas import (
     ChatMessageProcessAiData,
     ChatMessageProcessData,
     ChatMessageProcessMetrics,
@@ -37,8 +36,8 @@ from app.domains.chat_message.schemas import (
     ChatSessionInitResponse,
     ChatSessionPayload,
 )
-from app.domains.chat_message.summary import generate_conversation_summary
-from app.domains.chat_talk.audio import delete_temp_file, save_upload_as_stt_wav
+from app.domains.chat.summary import generate_conversation_summary
+from app.domains.stt.file_utils import delete_temp_file, save_upload_to_temp_wav
 from app.domains.stt.service import transcribe_audio
 from app.domains.tts.schemas import TtsSynthesizeRequest
 from app.domains.tts.service import synthesize_speech
@@ -81,7 +80,7 @@ async def process_chat_message(
 ) -> ChatMessageProcessResponse:
     pipeline_start_time = time.perf_counter()
     context = await _require_chat_session_context(redis_client, chat_session_id)
-    wav_path = await save_upload_as_stt_wav(file)
+    wav_path = await save_upload_to_temp_wav(file)
 
     try:
         user_text = await transcribe_audio(wav_path)

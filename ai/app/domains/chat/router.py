@@ -1,17 +1,17 @@
-from fastapi import APIRouter, Depends, File, Form, Path, UploadFile
+﻿from fastapi import APIRouter, Depends, File, Form, Path, UploadFile
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.redis_client import get_redis
-from app.domains.chat_message.schemas import (
+from app.domains.chat.schemas import (
     ChatMessageProcessResponse,
     ChatSessionFinalizeRequest,
     ChatSessionFinalizeResponse,
     ChatSessionInitRequest,
     ChatSessionInitResponse,
 )
-from app.domains.chat_message.service import (
+from app.domains.chat.service import (
     finalize_chat_session,
     initialize_chat_session,
     process_chat_message,

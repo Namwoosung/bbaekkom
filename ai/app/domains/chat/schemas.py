@@ -1,55 +1,33 @@
 from datetime import date, datetime
+from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, Field
-
-from app.domains.llm_chat.schemas import Animation, Emotion, Gender, MemoryData, SenderType
-
-
-class ChatMessageUserResponse(BaseModel):
-    text: str
+from pydantic import BaseModel, Field
 
 
-class ChatMessageTtsResponse(BaseModel):
-    content_type: str
-    encoding: str
-    sample_rate_hertz: int
-    base64: str
+class Gender(str, Enum):
+    MALE = "MALE"
+    FEMALE = "FEMALE"
 
 
-class ChatMessageAiResponse(BaseModel):
-    text: str
-    display_text: str
-    tts_text: str
-    emotion: Emotion
-    animation: Animation
-    tts: ChatMessageTtsResponse
+class Emotion(str, Enum):
+    ANGRY = "ANGRY"
+    CRY = "CRY"
+    BORING = "BORING"
+    HAPPY = "HAPPY"
+    LAUGHING = "LAUGHING"
 
 
-class ChatMessagePipelineMetrics(BaseModel):
-    latency_ms: int
-    stt_latency_ms: int
-    tts_latency_ms: int
-    prompt_tokens: int = 0
-    completion_tokens: int = 0
-    model: str = "temporary-chat-message-response"
-    tts_model: str
+class SenderType(str, Enum):
+    USER = "USER"
+    SYSTEM = "SYSTEM"
 
 
-class ChatMessagePipelineData(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
-
-    chat_session_id: int
-    is_interrupted: bool = Field(alias="isInterrupted")
-    user: ChatMessageUserResponse
-    memory: MemoryData
-    response: ChatMessageAiResponse
-    metrics: ChatMessagePipelineMetrics
-
-
-class ChatMessagePipelineResponse(BaseModel):
-    status: int
-    message: str
-    data: ChatMessagePipelineData
+class Animation(str, Enum):
+    BOUNCE = "BOUNCE"
+    WAVE = "WAVE"
+    NOD = "NOD"
+    SHAKE = "SHAKE"
+    NONE = "NONE"
 
 
 class ChatSessionPayload(BaseModel):

@@ -1,4 +1,4 @@
-import json
+﻿import json
 import logging
 import re
 import time
@@ -16,24 +16,25 @@ from app.core.exceptions import (
     ChatSessionNotFoundException,
     LLMException,
 )
-from app.domains.chat_message.cache import find_chat_session_context
-from app.domains.chat_message.prompts import SYSTEM_CHAT_MESSAGE_GENERATION_PROMPT
-from app.domains.chat_message.repository import (
+from app.domains.chat.cache import find_chat_session_context
+from app.domains.chat.prompts import SYSTEM_CHAT_MESSAGE_GENERATION_PROMPT
+from app.domains.chat.repository import (
     find_chat_session,
     find_recent_chat_sessions,
     find_recent_current_messages,
     find_relevant_messages,
 )
-from app.domains.chat_message.schemas import (
+from app.domains.chat.schemas import (
+    Animation,
     ChatGenerationMetrics,
     ChatGenerationResult,
     ChatPromptContext,
     ChatPromptMessage,
     ChatPromptRecentSession,
+    Emotion,
     StoredChatMessage,
     StoredChatSession,
 )
-from app.domains.llm_chat.schemas import Animation, Emotion
 
 logger = logging.getLogger(__name__)
 

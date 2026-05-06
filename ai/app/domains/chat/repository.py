@@ -1,4 +1,4 @@
-import logging
+﻿import logging
 import re
 from datetime import datetime
 
@@ -7,12 +7,12 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ChatDatabaseException
-from app.domains.chat_message.schemas import (
+from app.domains.chat.schemas import (
     ChatSessionPayload,
+    SenderType,
     StoredChatMessage,
     StoredChatSession,
 )
-from app.domains.llm_chat.schemas import SenderType
 
 logger = logging.getLogger(__name__)
 

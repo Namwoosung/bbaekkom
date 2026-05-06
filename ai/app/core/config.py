@@ -32,19 +32,8 @@ class Settings(BaseSettings):
     cloud_tts_audio_encoding: str = "MP3"
     cloud_tts_audio_content_type: str = "audio/mpeg"
     cloud_tts_sample_rate_hertz: int = 24000
-    vision_detector_model: str = "yolo26n-seg.pt"
-    vision_detector_fastsam_model: str = "FastSAM-s.pt"
     vision_detector_sam_model: str = "sam_b.pt"
-    vision_detector_rtdetr_model: str = "rtdetr-l.pt"
-    vision_detector_vlm_model: str = "gemini-2.5-flash"
-    vision_detector_grounding_dino_model: str = "IDEA-Research/grounding-dino-tiny"
     vision_detector_device: str = ""
-    vision_detector_confidence_threshold: float = Field(default=0.35, ge=0.0, le=1.0)
-    vision_detector_fastsam_confidence_threshold: float = Field(default=0.4, ge=0.0, le=1.0)
-    vision_detector_fastsam_iou_threshold: float = Field(default=0.9, ge=0.0, le=1.0)
-    vision_detector_rtdetr_confidence_threshold: float = Field(default=0.35, ge=0.0, le=1.0)
-    vision_detector_grounding_dino_box_threshold: float = Field(default=0.25, ge=0.0, le=1.0)
-    vision_detector_grounding_dino_text_threshold: float = Field(default=0.25, ge=0.0, le=1.0)
     vision_detector_image_size: int = Field(default=1024, ge=320, le=2048)
     vision_detector_max_image_bytes: int = Field(default=5 * 1024 * 1024, gt=0)
     vision_detector_max_candidates: int = Field(default=1, ge=1, le=5)

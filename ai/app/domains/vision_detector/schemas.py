@@ -1,5 +1,3 @@
-from typing import Any
-
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -38,8 +36,6 @@ class ObjectCandidateExtractionData(BaseModel):
     original_image_height: int = Field(alias="originalImageHeight")
     model: str
     candidates: list[ObjectCandidate]
-    vlm: dict[str, Any] | None = None
-    grounding_dino: dict[str, Any] | None = Field(default=None, alias="groundingDino")
 
 
 class ObjectCandidateExtractionResponse(BaseModel):

@@ -115,11 +115,11 @@ pipeline {
                             echo "헬스체크 중... (\$i/12)"
                             
                             # 1. Nginx 자체 헬스체크 확인
-                            NGINX_STATUS=\$(curl -s -o /dev/null -w "%{http_code}" http://localhost/health)
+                            NGINX_STATUS=\$(curl -s -o /dev/null -w "%{http_code}" https://${BACKEND_SERVER_IP}/health)
                             
                             # 2. 백엔드 API 응답 확인 (Nginx를 통해 백엔드에 도달하는지 확인)
                             # 백엔드가 아직 안 떴으면 Nginx가 502(Bad Gateway)를 반환함
-                            BACKEND_STATUS=\$(curl -s -o /dev/null -w "%{http_code}" http://localhost/api/actuator/health || echo '000')
+                            BACKEND_STATUS=\$(curl -s -o /dev/null -w "%{http_code}" https://${BACKEND_SERVER_IP}/api/actuator/health || echo '000')
 
                             if [ "\$NGINX_STATUS" = "200" ] && [ "\$BACKEND_STATUS" = "200" ]; then
                                 echo "✅ 서버 및 백엔드 정상 작동 확인!"

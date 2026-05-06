@@ -7,6 +7,7 @@ import com.samulnori.bbaekkom.common.util.SqidsUtils;
 import com.samulnori.bbaekkom.domain.character.entity.HiddenPrompt;
 import com.samulnori.bbaekkom.domain.character.entity.Character;
 import com.samulnori.bbaekkom.domain.character.repository.HiddenPromptRepository;
+import com.samulnori.bbaekkom.domain.character.dto.response.CharacterRenderResourceResponse;
 import com.samulnori.bbaekkom.domain.character.service.CharacterRenderResourceService;
 import com.samulnori.bbaekkom.domain.chat.client.ChatAiClient;
 import com.samulnori.bbaekkom.domain.chat.client.dto.request.ChatAiFinalizeRequest;
@@ -101,6 +102,8 @@ public class ChatService {
 
         ChatSession chatSession = ChatSession.create(character, request.getRequestedTimerMinutes());
         ChatSession savedSession = chatSessionRepository.save(chatSession);
+        CharacterRenderResourceResponse characterResource =
+                characterRenderResourceService.getRenderResource(savedSession.getCharacter());
 
         chatAiClient.initializeSession(createSessionInitRequest(savedSession));
 
@@ -108,7 +111,7 @@ public class ChatService {
 
         return ChatCreateResponse.builder()
                 .chatSessionId(encodedId)
-                .character(characterRenderResourceService.getRenderResource(savedSession.getCharacter()))
+                .character(characterResource)
                 .build();
     }
 
@@ -278,7 +281,7 @@ public class ChatService {
         ChatAiFinalizeResponse finalizeResponse = chatAiClient.finalizeSession(
                 chatSession.getId(),
                 createFinalizeRequest(chatSession));
-        chatSession.updateConversationSummary(resolveConversationSummary(finalizeResponse));
+        chatSession.updateConversationSummary(resolveConversationSummary(chatSession.getId(), finalizeResponse));
         chatSseService.completeSession(chatSession.getId());
 
         return ChatEndResponse.builder()
@@ -301,9 +304,12 @@ public class ChatService {
                 .build();
     }
 
-    private String resolveConversationSummary(ChatAiFinalizeResponse response) {
+    private String resolveConversationSummary(Long chatSessionId, ChatAiFinalizeResponse response) {
         if (response == null || response.getConversationSummary() == null
                 || response.getConversationSummary().isBlank()) {
+            throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
+        }
+        if (!chatSessionId.equals(response.getChatSessionId())) {
             throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
         }
         return response.getConversationSummary();

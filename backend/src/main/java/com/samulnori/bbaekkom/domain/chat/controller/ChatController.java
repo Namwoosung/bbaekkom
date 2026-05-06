@@ -8,6 +8,7 @@ import com.samulnori.bbaekkom.domain.chat.dto.response.ChatMessageListResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatRecentTimerResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatReportDetailResponse;
 import com.samulnori.bbaekkom.domain.chat.service.ChatService;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
@@ -42,7 +43,7 @@ public class ChatController {
     public ResponseEntity<ApiResponse<ChatCreateResponse>> createChatSession(
             @AuthenticationPrincipal Long currentUserId,
             @PathVariable("profile_id") @Positive Long profileId,
-            @RequestBody ChatCreateRequest request) {
+            @RequestBody @Valid ChatCreateRequest request) {
 
         ChatCreateResponse response = chatService.createChatSession(currentUserId, profileId, request);
 

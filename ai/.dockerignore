@@ -4,8 +4,8 @@ __pycache__/
 *.pyo
 *.pyd
 
-# 평가/테스트 코드 (프로덕션 불필요)
-evals/
+# 평가 결과물 (로컬 실행 산출물)
+evals/**/reports/
 
 # 문서
 *.md

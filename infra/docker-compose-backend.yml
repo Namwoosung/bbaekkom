@@ -8,13 +8,25 @@ services:
       - "80:80"
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
-    depends_on:
-      - bbaekkom-backend
+      - ./nginx/upstream.conf:/etc/nginx/conf.d/upstream_backend.inc
     restart: always
 
-  bbaekkom-backend:
+  bbaekkom-backend-blue:
     image: ${DOCKER_HUB_USERNAME}/bbaekkom-backend:latest
-    container_name: bbaekkom-backend-prod
+    container_name: bbaekkom-backend-blue-prod
+    env_file:
+      - ../.env
+    environment:
+      - TZ=Asia/Seoul
+      - JAVA_OPTS=-Xms512m -Xmx512m
+      - SPRING_PROFILES_ACTIVE=prod
+    depends_on:
+      - bbaekkom-redis
+    restart: always
+
+  bbaekkom-backend-green:
+    image: ${DOCKER_HUB_USERNAME}/bbaekkom-backend:latest
+    container_name: bbaekkom-backend-green-prod
     env_file:
       - ../.env
     environment:

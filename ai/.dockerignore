@@ -10,12 +10,3 @@ evals/**/reports/
 # 문서
 *.md
 *.bat
-
-# 버전 관리
-.git
-.gitignore
-
-# 환경
-.env
-.venv
-venv/

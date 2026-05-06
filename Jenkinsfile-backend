@@ -89,6 +89,7 @@ pipeline {
                         scp -o StrictHostKeyChecking=no infra/nginx/default.conf ${BACKEND_SERVER_USER}@${BACKEND_SERVER_IP}:${DEPLOY_PATH}/infra/nginx/
                         scp -o StrictHostKeyChecking=no infra/promtail/config.yml ${BACKEND_SERVER_USER}@${BACKEND_SERVER_IP}:${DEPLOY_PATH}/infra/promtail/
                         scp -o StrictHostKeyChecking=no infra/deploy-backend.sh ${BACKEND_SERVER_USER}@${BACKEND_SERVER_IP}:${DEPLOY_PATH}/infra/
+                        scp -o StrictHostKeyChecking=no infra/init-letsencrypt.sh ${BACKEND_SERVER_USER}@${BACKEND_SERVER_IP}:${DEPLOY_PATH}/infra/
 
                         # 4. 최신 이미지 Pull 및 컨테이너 재실행
                         ssh -o StrictHostKeyChecking=no ${BACKEND_SERVER_USER}@${BACKEND_SERVER_IP} '

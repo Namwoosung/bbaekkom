@@ -9,8 +9,10 @@ import com.samulnori.bbaekkom.domain.character.entity.Character;
 import com.samulnori.bbaekkom.domain.character.repository.HiddenPromptRepository;
 import com.samulnori.bbaekkom.domain.character.service.CharacterRenderResourceService;
 import com.samulnori.bbaekkom.domain.chat.client.ChatAiClient;
+import com.samulnori.bbaekkom.domain.chat.client.dto.request.ChatAiFinalizeRequest;
 import com.samulnori.bbaekkom.domain.chat.client.dto.request.ChatAiMessageRequest;
 import com.samulnori.bbaekkom.domain.chat.client.dto.request.ChatAiSessionInitRequest;
+import com.samulnori.bbaekkom.domain.chat.client.dto.response.ChatAiFinalizeResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.request.ChatCreateRequest;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatCreateResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatEndResponse;
@@ -273,6 +275,10 @@ public class ChatService {
         }
 
         chatSession.end();
+        ChatAiFinalizeResponse finalizeResponse = chatAiClient.finalizeSession(
+                chatSession.getId(),
+                createFinalizeRequest(chatSession));
+        chatSession.updateConversationSummary(resolveConversationSummary(finalizeResponse));
         chatSseService.completeSession(chatSession.getId());
 
         return ChatEndResponse.builder()
@@ -280,6 +286,27 @@ public class ChatService {
                 .actualDurationSeconds(chatSession.getActualDurationSeconds())
                 .endedAt(chatSession.getEndedAt())
                 .build();
+    }
+
+    private ChatAiFinalizeRequest createFinalizeRequest(ChatSession chatSession) {
+        return ChatAiFinalizeRequest.builder()
+                .session(ChatAiFinalizeRequest.Session.builder()
+                        .chatSessionId(chatSession.getId())
+                        .requestedTimerMinutes(chatSession.getRequestedTimerMinutes())
+                        .actualDurationSeconds(chatSession.getActualDurationSeconds())
+                        .startedAt(chatSession.getStartedAt())
+                        .endedAt(chatSession.getEndedAt())
+                        .isActive(chatSession.getIsActive())
+                        .build())
+                .build();
+    }
+
+    private String resolveConversationSummary(ChatAiFinalizeResponse response) {
+        if (response == null || response.getConversationSummary() == null
+                || response.getConversationSummary().isBlank()) {
+            throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
+        }
+        return response.getConversationSummary();
     }
 
     private ChatSession findOwnedActiveSession(Long userId, Long profileId, String encodedSessionId) {

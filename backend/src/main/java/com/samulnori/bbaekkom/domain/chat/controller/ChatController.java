@@ -8,7 +8,6 @@ import com.samulnori.bbaekkom.domain.chat.dto.response.ChatMessageListResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatRecentTimerResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatReportDetailResponse;
 import com.samulnori.bbaekkom.domain.chat.service.ChatService;
-import com.samulnori.bbaekkom.domain.chat.service.ChatTalkMvpService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
@@ -38,7 +37,6 @@ public class ChatController {
     private static final int MAX_MESSAGE_PAGE_SIZE = 50;
 
     private final ChatService chatService;
-    private final ChatTalkMvpService chatTalkMvpService;
 
     @PostMapping
     public ResponseEntity<ApiResponse<ChatCreateResponse>> createChatSession(
@@ -104,8 +102,7 @@ public class ChatController {
             @RequestParam("isInterrupted") Boolean isInterrupted) {
 
         // TODO. Redis 세션 컨텍스트 전환 후 기존 dispatchVoiceMessageToAi 흐름으로 정리한다.
-        // chatService.dispatchVoiceMessageToAi(currentUserId, profileId, chatSessionId, audio, isInterrupted);
-        chatTalkMvpService.dispatchTalkMessage(currentUserId, profileId, chatSessionId, audio, isInterrupted);
+        chatService.dispatchVoiceMessageToAi(currentUserId, profileId, chatSessionId, audio, isInterrupted);
 
         return ResponseEntity
                 .status(HttpStatus.ACCEPTED)

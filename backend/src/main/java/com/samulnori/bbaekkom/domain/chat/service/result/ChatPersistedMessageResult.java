@@ -1,4 +1,4 @@
-package com.samulnori.bbaekkom.domain.chat.service;
+package com.samulnori.bbaekkom.domain.chat.service.result;
 
 import com.samulnori.bbaekkom.domain.chat.entity.ChatMessage;
 import lombok.Builder;

@@ -72,7 +72,7 @@ public class ChatService {
     private final ChatSessionRepository chatSessionRepository;
     private final ChatMessageRepository chatMessageRepository;
     private final ChatSseService chatSseService;
-    private final ChatAiMessageDispatcher chatAiMessageDispatcher;
+    private final ChatAiMessageProcessor chatAiMessageProcessor;
     private final ChatAiClient chatAiClient;
     private final HiddenPromptRepository hiddenPromptRepository;
     private final ReportDevelopmentLevelRepository reportDevelopmentLevelRepository;
@@ -253,8 +253,8 @@ public class ChatService {
         ChatSession chatSession = findOwnedActiveSession(userId, profileId, encodedSessionId);
         ChatAiMessageRequest aiMessageRequest = createAiMessageRequest(audio);
 
-        // TODO. STT/AI 응답 메시지 저장 로직 추가 시 저장 범위에 맞는 @Transactional 경계를 명시한다.
-        chatAiMessageDispatcher.dispatch(chatSession.getId(), aiMessageRequest, isInterrupted);
+        chatAiMessageProcessor.process(chatSession.getId(), aiMessageRequest, isInterrupted)
+                .subscribe();
 
         log.info(
                 "Chat voice message accepted - chatSessionId: {}, contentType: {}, size: {}, isInterrupted: {}",

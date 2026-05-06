@@ -101,7 +101,6 @@ public class ChatController {
             @RequestParam("audio") MultipartFile audio,
             @RequestParam("isInterrupted") Boolean isInterrupted) {
 
-        // TODO. Redis 세션 컨텍스트 전환 후 기존 dispatchVoiceMessageToAi 흐름으로 정리한다.
         chatService.dispatchVoiceMessageToAi(currentUserId, profileId, chatSessionId, audio, isInterrupted);
 
         return ResponseEntity

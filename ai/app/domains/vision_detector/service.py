@@ -185,9 +185,8 @@ def _build_candidates(
 
     candidates: list[ObjectCandidate] = []
     for index in ordered_indices:
-        confidence = float(boxes.conf[index].item())
-        class_id = int(boxes.cls[index].item())
-        object_name = str(result.names.get(class_id, class_id))
+        confidence = _extract_confidence(boxes, index)
+        object_name = _extract_object_name(result, boxes, index)
         bounding_box = _extract_bounding_box(boxes.xyxy[index], image.width, image.height)
         original_bounding_box = _scale_bounding_box(
             bounding_box,
@@ -204,7 +203,7 @@ def _build_candidates(
                 confidence=round(confidence, 4),
                 boundingBox=bounding_box,
                 originalBoundingBox=original_bounding_box,
-                cutoutImage=_create_cutout_image(image, mask, bounding_box),
+                cutoutImage=_create_cutout_image(image, bounding_box),
                 maskImage=_create_mask_image(mask)
                 if settings.vision_detector_include_mask_image
                 else None,
@@ -214,8 +213,48 @@ def _build_candidates(
     return candidates
 
 
+def _build_box_candidates(
+    image: Image.Image,
+    result,
+    original_width: int,
+    original_height: int,
+) -> list[ObjectCandidate]:
+    if result is None or result.boxes is None or len(result.boxes) == 0:
+        return []
+
+    boxes = result.boxes
+    max_candidates = max(1, settings.vision_detector_max_candidates)
+    ordered_indices = _sort_detection_indices(boxes, image.width, image.height)[:max_candidates]
+
+    candidates: list[ObjectCandidate] = []
+    for index in ordered_indices:
+        confidence = _extract_confidence(boxes, index)
+        object_name = _extract_object_name(result, boxes, index)
+        bounding_box = _extract_bounding_box(boxes.xyxy[index], image.width, image.height)
+        original_bounding_box = _scale_bounding_box(
+            bounding_box,
+            source_width=image.width,
+            source_height=image.height,
+            target_width=original_width,
+            target_height=original_height,
+        )
+
+        candidates.append(
+            ObjectCandidate(
+                objectName=object_name,
+                confidence=round(confidence, 4),
+                boundingBox=bounding_box,
+                originalBoundingBox=original_bounding_box,
+                cutoutImage=_create_cutout_image(image, bounding_box),
+                maskImage=None,
+            )
+        )
+
+    return candidates
+
+
 def _sort_detection_indices(boxes, image_width: int, image_height: int) -> list[int]:
-    confidences = boxes.conf.detach().cpu().numpy()
+    confidences = _extract_confidences(boxes)
     xyxy_boxes = boxes.xyxy.detach().cpu().numpy()
     image_area = image_width * image_height
 
@@ -241,6 +280,30 @@ def _sort_detection_indices(boxes, image_width: int, image_height: int) -> list[
         scores.append((index, score))
 
     return [index for index, _ in sorted(scores, key=lambda item: item[1], reverse=True)]
+
+
+def _extract_confidences(boxes) -> np.ndarray:
+    if getattr(boxes, "conf", None) is None:
+        return np.ones(len(boxes), dtype=np.float32)
+    return boxes.conf.detach().cpu().numpy()
+
+
+def _extract_confidence(boxes, index: int) -> float:
+    if getattr(boxes, "conf", None) is None:
+        return 1.0
+    return float(max(0.0, min(1.0, boxes.conf[index].item())))
+
+
+def _extract_object_name(result, boxes, index: int) -> str:
+    if getattr(boxes, "cls", None) is None:
+        return "object"
+
+    class_id = int(boxes.cls[index].item())
+    names = getattr(result, "names", None)
+    if isinstance(names, dict):
+        object_name = str(names.get(class_id, class_id))
+        return "object" if object_name.isdigit() else object_name
+    return "object"
 
 
 def _extract_bounding_box(box, image_width: int, image_height: int) -> BoundingBox:
@@ -292,13 +355,9 @@ def _extract_mask(mask_tensor, image_size: tuple[int, int]) -> Image.Image:
 
 def _create_cutout_image(
     image: Image.Image,
-    mask: Image.Image,
     bounding_box: BoundingBox,
 ) -> CandidateImage:
-    rgba = image.convert("RGBA")
-    rgba.putalpha(mask)
-
-    cropped = rgba.crop((
+    cropped = image.crop((
         bounding_box.x,
         bounding_box.y,
         bounding_box.x + bounding_box.width,

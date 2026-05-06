@@ -50,6 +50,17 @@ class Settings(BaseSettings):
     vision_detector_max_candidates: int = Field(default=1, ge=1, le=5)
     vision_detector_include_mask_image: bool = False
 
+    # Database Settings
+    db_host: str = "localhost"
+    db_port: int = 5432
+    ai_postgres_user: str
+    ai_postgres_password: str
+    ai_postgres_db: str
+
+    # Redis Settings
+    redis_host: str = "localhost"
+    redis_port: int = 6380
+
     project_name: str = "Bbaekkom AI Server"
 
     class Config:

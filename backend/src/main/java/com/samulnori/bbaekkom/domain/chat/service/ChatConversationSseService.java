@@ -11,6 +11,7 @@ import com.samulnori.bbaekkom.domain.chat.dto.response.ChatConversationErrorResp
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatConversationResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatConversationSystemExtraResponse;
 import com.samulnori.bbaekkom.domain.chat.dto.response.ChatConversationTtsResponse;
+import com.samulnori.bbaekkom.domain.chat.service.result.ChatPersistedMessageResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

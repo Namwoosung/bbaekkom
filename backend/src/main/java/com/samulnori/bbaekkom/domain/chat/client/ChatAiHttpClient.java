@@ -3,7 +3,10 @@ package com.samulnori.bbaekkom.domain.chat.client;
 import com.samulnori.bbaekkom.common.dto.AiApiResponse;
 import com.samulnori.bbaekkom.common.exception.BbaekkomException;
 import com.samulnori.bbaekkom.common.exception.ErrorCode;
+import com.samulnori.bbaekkom.domain.chat.client.dto.request.ChatAiFinalizeRequest;
 import com.samulnori.bbaekkom.domain.chat.client.dto.request.ChatAiMessageRequest;
+import com.samulnori.bbaekkom.domain.chat.client.dto.request.ChatAiSessionInitRequest;
+import com.samulnori.bbaekkom.domain.chat.client.dto.response.ChatAiFinalizeResponse;
 import com.samulnori.bbaekkom.domain.chat.client.dto.response.ChatAiMessageResponse;
 import java.util.concurrent.TimeoutException;
 import lombok.extern.slf4j.Slf4j;
@@ -22,12 +25,20 @@ import reactor.core.publisher.Mono;
 @Component
 public class ChatAiHttpClient implements ChatAiClient {
 
+    private static final String INIT_SESSION_URI = "/api/v1/chats/sessions/init";
     private static final String PROCESS_MESSAGE_URI = "/api/v1/chats/{chatSessionId}/messages/process";
+    private static final String FINALIZE_SESSION_URI = "/api/v1/chats/{chatSessionId}/finalize";
     private static final String FILE_PART_NAME = "file";
     private static final String IS_INTERRUPTED_PART_NAME = "isInterrupted";
     private static final String DEFAULT_FILE_NAME = "audio.wav";
     private static final MediaType DEFAULT_CONTENT_TYPE = MediaType.APPLICATION_OCTET_STREAM;
-    private static final ParameterizedTypeReference<AiApiResponse<ChatAiMessageResponse>> RESPONSE_TYPE =
+    private static final ParameterizedTypeReference<AiApiResponse<Void>> VOID_RESPONSE_TYPE =
+            new ParameterizedTypeReference<>() {
+            };
+    private static final ParameterizedTypeReference<AiApiResponse<ChatAiMessageResponse>> MESSAGE_RESPONSE_TYPE =
+            new ParameterizedTypeReference<>() {
+            };
+    private static final ParameterizedTypeReference<AiApiResponse<ChatAiFinalizeResponse>> FINALIZE_RESPONSE_TYPE =
             new ParameterizedTypeReference<>() {
             };
 
@@ -35,6 +46,23 @@ public class ChatAiHttpClient implements ChatAiClient {
 
     public ChatAiHttpClient(@Qualifier("aiWebClient") WebClient aiWebClient) {
         this.aiWebClient = aiWebClient;
+    }
+
+    @Override
+    public void initializeSession(ChatAiSessionInitRequest request) {
+        try {
+            AiApiResponse<Void> response = aiWebClient.post()
+                    .uri(INIT_SESSION_URI)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue(request)
+                    .retrieve()
+                    .bodyToMono(VOID_RESPONSE_TYPE)
+                    .block();
+
+            validateResponse(response);
+        } catch (RuntimeException e) {
+            throw mapException(e, ErrorCode.AI_CHAT_MESSAGE_PROCESSING_FAILED);
+        }
     }
 
     @Override
@@ -55,16 +83,39 @@ public class ChatAiHttpClient implements ChatAiClient {
                     .contentType(MediaType.MULTIPART_FORM_DATA)
                     .bodyValue(multipartBodyBuilder.build())
                     .retrieve()
-                    .bodyToMono(RESPONSE_TYPE)
+                    .bodyToMono(MESSAGE_RESPONSE_TYPE)
                     .map(this::resolveResponse);
-        }).onErrorMap(this::mapException);
+        }).onErrorMap(e -> mapException(e, ErrorCode.AI_CHAT_MESSAGE_PROCESSING_FAILED));
     }
 
-    private ChatAiMessageResponse resolveResponse(AiApiResponse<ChatAiMessageResponse> response) {
+    @Override
+    public ChatAiFinalizeResponse finalizeSession(Long chatSessionId, ChatAiFinalizeRequest request) {
+        try {
+            AiApiResponse<ChatAiFinalizeResponse> response = aiWebClient.post()
+                    .uri(FINALIZE_SESSION_URI, chatSessionId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue(request)
+                    .retrieve()
+                    .bodyToMono(FINALIZE_RESPONSE_TYPE)
+                    .block();
+
+            return resolveResponse(response);
+        } catch (RuntimeException e) {
+            throw mapException(e, ErrorCode.AI_CHAT_SUMMARY_PROCESSING_FAILED);
+        }
+    }
+
+    private <T> T resolveResponse(AiApiResponse<T> response) {
         if (response == null || !response.isSuccess() || response.getData() == null) {
             throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
         }
         return response.getData();
+    }
+
+    private void validateResponse(AiApiResponse<Void> response) {
+        if (response == null || !response.isSuccess()) {
+            throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
+        }
     }
 
     private ByteArrayResource createFileResource(ChatAiMessageRequest request) {
@@ -90,9 +141,9 @@ public class ChatAiHttpClient implements ChatAiClient {
         return MediaType.parseMediaType(contentType);
     }
 
-    private Throwable mapException(Throwable e) {
+    private BbaekkomException mapException(Throwable e, ErrorCode fallbackCode) {
         if (e instanceof BbaekkomException) {
-            return e;
+            return (BbaekkomException) e;
         }
         if (e instanceof WebClientResponseException responseException) {
             log.warn(
@@ -107,7 +158,7 @@ public class ChatAiHttpClient implements ChatAiClient {
         if (e instanceof WebClientRequestException) {
             return new BbaekkomException(ErrorCode.AI_SERVER_CONNECTION_FAILED);
         }
-        return new BbaekkomException(ErrorCode.AI_CHAT_MESSAGE_PROCESSING_FAILED);
+        return new BbaekkomException(fallbackCode);
     }
 
     private boolean isTimeout(Throwable e) {

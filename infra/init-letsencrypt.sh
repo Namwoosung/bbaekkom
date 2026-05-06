@@ -13,7 +13,7 @@ fi
 
 domains=(bbaekkom.cloud www.bbaekkom.cloud)
 rsa_key_size=4096
-data_path="./certbot"
+data_path="./infra/certbot"
 email="${CERTBOT_EMAIL}"
 staging=0 # 1이면 테스트 발급, 0이면 실제 발급
 
@@ -30,22 +30,29 @@ curl -s https://raw.githubusercontent.com/certbot/certbot/master/certbot-nginx/c
 curl -s https://raw.githubusercontent.com/certbot/certbot/master/certbot/certbot/ssl-dhparams.pem > "$data_path/conf/ssl-dhparams.pem"
 
 echo "### 2. 더미(가짜) 인증서 생성 중..."
-path="/etc/letsencrypt/live/$domains"
-mkdir -p "$data_path/conf/live/$domains"
-docker compose -f infra/docker-compose-backend.yml run --rm --entrypoint "\
-  openssl req -x509 -nodes -newkey rsa:$rsa_key_size -days 1\
-    -keyout '$path/privkey.pem' \
-    -out '$path/fullchain.pem' \
-    -subj '/CN=localhost'" certbot
+domain_name="${domains[0]}"
+path="/etc/letsencrypt/live/$domain_name"
+
+mkdir -p "$data_path/conf/live/$domain_name"
+
+docker compose -f infra/docker-compose-backend.yml run --rm --entrypoint /bin/sh certbot -c "\
+  mkdir -p $path && \
+  openssl req -x509 -nodes -newkey rsa:$rsa_key_size -days 1 \
+    -keyout $path/privkey.pem \
+    -out $path/fullchain.pem \
+    -subj '/CN=localhost'"
 
 echo "### 3. Nginx 컨테이너 시작 중..."
 docker compose -f infra/docker-compose-backend.yml up --force-recreate -d bbaekkom-nginx
 
+# Nginx가 켜질 때까지 잠시 대기
+sleep 3
+
 echo "### 4. 더미(가짜) 인증서 삭제 중..."
-docker compose -f infra/docker-compose-backend.yml run --rm --entrypoint "\
-  rm -Rf /etc/letsencrypt/live/$domains && \
-  rm -Rf /etc/letsencrypt/archive/$domains && \
-  rm -Rf /etc/letsencrypt/renewal/$domains.conf" certbot
+docker compose -f infra/docker-compose-backend.yml run --rm --entrypoint /bin/sh certbot -c "\
+  rm -Rf /etc/letsencrypt/live/$domain_name && \
+  rm -Rf /etc/letsencrypt/archive/$domain_name && \
+  rm -Rf /etc/letsencrypt/renewal/$domain_name.conf"
 
 echo "### 5. Let's Encrypt에 진짜 인증서 발급 요청 중..."
 domain_args=""
@@ -62,14 +69,14 @@ esac
 # 테스트 옵션
 if [ $staging != "0" ]; then staging_arg="--staging"; else staging_arg=""; fi
 
-docker compose -f infra/docker-compose-backend.yml run --rm --entrypoint "\
+docker compose -f infra/docker-compose-backend.yml run --rm --entrypoint /bin/sh certbot -c "\
   certbot certonly --webroot -w /var/www/certbot \
     $staging_arg \
     $email_arg \
     $domain_args \
     --rsa-key-size $rsa_key_size \
     --agree-tos \
-    --force-renewal" certbot
+    --force-renewal"
 
 echo "### 6. Nginx Reload하여 진짜 인증서 적용 중..."
 docker compose -f infra/docker-compose-backend.yml exec bbaekkom-nginx nginx -s reload

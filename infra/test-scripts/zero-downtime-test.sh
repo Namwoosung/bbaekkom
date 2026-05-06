@@ -5,7 +5,7 @@
 
 # 실행할 때 뒤에 IP를 안 적으면 localhost를 기본값으로 사용합니다.
 SERVER_IP="${1:-localhost}"
-API_URL="http://${SERVER_IP}/api/actuator/health"
+API_URL="https://${SERVER_IP}/api/actuator/health"
 
 echo "=============================================="
 echo "🎯 무중단 배포 모니터링을 시작합니다."

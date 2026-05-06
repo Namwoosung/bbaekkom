@@ -107,6 +107,12 @@ async def _summarize_messages(
 
     llm_content = response.choices[0].message.content
     llm_content = llm_content.strip() if llm_content else ""
+    logger.info(
+        "Chat summary LLM raw response - messageCount=%s finishReason=%s content=%s",
+        len(messages),
+        response.choices[0].finish_reason,
+        llm_content,
+    )
     if not llm_content:
         raise ChatSummaryGenerationException(
             message="대화 요약 응답이 비어있습니다.",
@@ -118,6 +124,11 @@ async def _summarize_messages(
 
     summary_json = _parse_llm_json(llm_content)
     conversation_summary = str(summary_json.get("conversation_summary", "")).strip()
+    logger.info(
+        "Chat summary parsed response - keys=%s summaryLength=%s",
+        list(summary_json.keys()),
+        len(conversation_summary),
+    )
     if not conversation_summary:
         raise ChatSummaryGenerationException(
             message="대화 요약 결과가 비어있습니다.",

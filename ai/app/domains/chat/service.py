@@ -156,9 +156,15 @@ async def finalize_chat_session(
 ) -> ChatSessionFinalizeResponse:
     _validate_finalize_request(chat_session_id, request.session)
     context = await _require_chat_session_context(redis_client, chat_session_id)
+    logger.info("Chat session finalize started - chatSessionId=%s", chat_session_id)
 
     try:
         messages = await find_all_session_messages(db=db, chat_session_id=chat_session_id)
+        logger.info(
+            "Chat session finalize messages loaded - chatSessionId=%s messageCount=%s",
+            chat_session_id,
+            len(messages),
+        )
         if not messages:
             raise ChatValidationException(
                 message="요약할 대화 메시지가 없습니다.",
@@ -170,17 +176,24 @@ async def finalize_chat_session(
             context=context,
             messages=messages,
         )
+        logger.info(
+            "Chat session finalize summary generated - chatSessionId=%s summaryLength=%s",
+            chat_session_id,
+            len(conversation_summary),
+        )
         await update_finalized_chat_session(
             db=db,
             session=request.session,
             conversation_summary=conversation_summary,
         )
         await db.commit()
+        logger.info("Chat session finalize committed - chatSessionId=%s", chat_session_id)
     except Exception:
         await db.rollback()
         raise
 
     await delete_chat_session_context(redis_client=redis_client, chat_session_id=chat_session_id)
+    logger.info("Chat session finalize context deleted - chatSessionId=%s", chat_session_id)
 
     return ChatSessionFinalizeResponse(
         status=200,

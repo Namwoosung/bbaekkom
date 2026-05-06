@@ -68,6 +68,12 @@ async def generate_chat_reply(
 
     system_prompt = _build_system_prompt(prompt_context)
     messages = _build_llm_messages(prompt_context, system_prompt)
+    _log_llm_input(
+        chat_session_id=chat_session_id,
+        prompt_context=prompt_context,
+        system_prompt=system_prompt,
+        messages=messages,
+    )
 
     try:
         response = await client.chat.completions.create(
@@ -199,6 +205,29 @@ def _build_llm_messages(context: ChatPromptContext, system_prompt: str) -> list[
         }
     )
     return messages
+
+
+def _log_llm_input(
+    chat_session_id: int,
+    prompt_context: ChatPromptContext,
+    system_prompt: str,
+    messages: list[dict[str, str]],
+) -> None:
+    logger.info(
+        "Chat LLM prompt context - chatSessionId=%s context=%s",
+        chat_session_id,
+        prompt_context.model_dump_json(indent=2),
+    )
+    logger.info(
+        "Chat LLM system prompt - chatSessionId=%s systemPrompt=%s",
+        chat_session_id,
+        system_prompt,
+    )
+    logger.info(
+        "Chat LLM messages - chatSessionId=%s messages=%s",
+        chat_session_id,
+        json.dumps(messages, ensure_ascii=False, indent=2),
+    )
 
 
 def _build_user_payload(context: ChatPromptContext) -> dict[str, Any]:

@@ -309,7 +309,7 @@ async def find_recent_chat_sessions(
                     conversation_summary
                 FROM chat_sessions
                 WHERE character_id = :character_id
-                   OR chat_session_id = :chat_session_id
+                  AND chat_session_id <> :chat_session_id
                 ORDER BY started_at DESC, chat_session_id DESC
                 LIMIT :limit
                 """

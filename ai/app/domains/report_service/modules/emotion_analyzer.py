@@ -5,17 +5,10 @@ from pydantic import BaseModel, field_validator
 
 from app.core.config import settings
 from app.core.exceptions import LLMException
+from app.domains.report_service.constants import EMOTION_LABELS
 from app.domains.report_service.prompts import EMOTION_ANALYSIS_PROMPT
 
 logger = logging.getLogger(__name__)
-
-EMOTION_LABELS: list[str] = [
-    "행복함", "자랑스러움", "신남",
-    "평온함", "만족스러움", "감사함",
-    "화남", "불안함", "무서움",
-    "슬픔", "피곤함", "실망스러움",
-    "호기심", "당황함", "지루함",
-]
 
 _client = AsyncOpenAI(
     api_key=settings.gms_key,

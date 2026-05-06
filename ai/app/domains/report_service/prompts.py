@@ -94,44 +94,34 @@ DEVELOPMENT_ANALYSIS_PROMPT = (
 )
 
 # ── emotion_analyzer ─────────────────────────────────────────────────
+from app.domains.report_service.constants import EMOTION_LABELS as _EMOTION_LABELS
+
+_labels_line = ", ".join(_EMOTION_LABELS)
+_scores_json_lines = ",\n".join(f'    "{label}": 0.0' for label in _EMOTION_LABELS)
+
 EMOTION_ANALYSIS_PROMPT = (
-    "아래는 AI 사물 친구와 아이의 전체 대화야.\n"
-    "전체 대화 흐름과 맥락을 바탕으로 아이의 감정 상태를 분석해줘.\n\n"
+    "Below is the full conversation between the AI companion and the child.\n"
+    "Analyze the child's emotional state based on the overall flow and context of the conversation.\n\n"
 
-    "## 주의사항\n"
-    "- \"응\", \"아니\" 같은 단답은 앞 대화 맥락과 연결하여 감정을 판단할 것.\n"
-    "  예: AI가 \"무서웠어?\" 라고 물었을 때 아이가 \"응\" 이라고 답하면 무서움으로 판단.\n"
-    "- 아이의 발화뿐만 아니라 AI의 질문도 맥락 파악에 활용할 것.\n"
-    "- 대화 전반에 걸친 감정 흐름을 종합적으로 판단할 것.\n\n"
+    "## Notes\n"
+    "- Short responses like 'yes' or 'no' should be interpreted in context of the preceding conversation.\n"
+    "  Example: If the AI asked 'Were you scared?' and the child said 'yes', interpret it as fear.\n"
+    "- Use the AI's questions as well as the child's responses to understand emotional context.\n"
+    "- Assess the overall emotional trend throughout the entire conversation.\n\n"
 
-    "## 전체 대화\n"
+    "## Full Conversation\n"
     "{conversation_text}\n\n"
 
-    "## 평가 항목\n"
-    "아래 15개 감정 항목 각각에 대해 0.0 ~ 1.0 사이의 점수를 매기고,\n"
-    "전체 감정 상태에 대한 요약 코멘트를 2~3문장으로 작성해줘.\n\n"
-    "감정 항목: 행복함, 자랑스러움, 신남, 평온함, 만족스러움, 감사함,\n"
-    "화남, 불안함, 무서움, 슬픔, 피곤함, 실망스러움, 호기심, 당황함, 지루함\n\n"
+    "## Instructions\n"
+    f"Score each of the following {len(_EMOTION_LABELS)} emotion labels from 0.0 to 1.0,\n"
+    "and write a 2-3 sentence summary of the child's overall emotional state.\n\n"
+    f"Emotion labels: {_labels_line}\n\n"
 
-    "반드시 아래 JSON 형식만 출력하라. 다른 텍스트는 포함하지 마.\n"
+    "Output ONLY the JSON below. Do not include any other text.\n"
     "{{\n"
     "  \"emotion_scores\": {{\n"
-    "    \"행복함\": 0.0,\n"
-    "    \"자랑스러움\": 0.0,\n"
-    "    \"신남\": 0.0,\n"
-    "    \"평온함\": 0.0,\n"
-    "    \"만족스러움\": 0.0,\n"
-    "    \"감사함\": 0.0,\n"
-    "    \"화남\": 0.0,\n"
-    "    \"불안함\": 0.0,\n"
-    "    \"무서움\": 0.0,\n"
-    "    \"슬픔\": 0.0,\n"
-    "    \"피곤함\": 0.0,\n"
-    "    \"실망스러움\": 0.0,\n"
-    "    \"호기심\": 0.0,\n"
-    "    \"당황함\": 0.0,\n"
-    "    \"지루함\": 0.0\n"
+    f"{_scores_json_lines}\n"
     "  }},\n"
-    "  \"summary_comment\": \"아이의 이번 주 감정 상태 요약 ...\"\n"
+    "  \"summary_comment\": \"Summary of the child's emotional state this week ...\"\n"
     "}}\n"
 )

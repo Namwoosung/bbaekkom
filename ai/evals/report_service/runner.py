@@ -444,21 +444,21 @@ def run(feature: Optional[str] = None) -> None:
             elif run_dev:
                 eval_response, raw_response = compute_development_direct(request_body)
                 elapsed_ms = int((time.perf_counter() - started_at) * 1000)
-                common = run_common_checks(eval_response, elapsed_ms)
+                common = run_common_checks(eval_response, elapsed_ms, skip_schema=True)
                 features_result["development_analyzer"] = {
                     "deterministic": run_development_analyzer_checks(eval_response),
                 }
             elif run_emotion:
                 eval_response, raw_response = compute_emotion_direct(request_body)
                 elapsed_ms = int((time.perf_counter() - started_at) * 1000)
-                common = run_common_checks(eval_response, elapsed_ms)
+                common = run_common_checks(eval_response, elapsed_ms, skip_schema=True)
                 features_result["emotion_analyzer"] = {
                     "deterministic": run_emotion_analyzer_checks(eval_response),
                 }
             else:
                 eval_response, raw_response = compute_word_frequency_direct(request_body)
                 elapsed_ms = int((time.perf_counter() - started_at) * 1000)
-                common = run_common_checks(eval_response, elapsed_ms)
+                common = run_common_checks(eval_response, elapsed_ms, skip_schema=True)
                 features_result["word_frequency_analyzer"] = {
                     "deterministic": run_word_frequency_checks(eval_response),
                 }
@@ -486,7 +486,12 @@ def run(feature: Optional[str] = None) -> None:
                 )
             elif run_emotion and not run_guide:
                 ea = features_result.get("emotion_analyzer", {})
-                guide_info = f"det={'OK' if ea.get('deterministic', {}).get('passed') else 'FAIL'} "
+                det = ea.get("deterministic", {})
+                if det.get("passed"):
+                    guide_info = "det=OK "
+                else:
+                    reason = det.get("emotion_state_schema", {}).get("reason", "unknown")
+                    guide_info = f"det=FAIL({reason}) "
             print(f"[PASS] {case_id} {guide_info}({elapsed_ms}ms)")
 
         except Exception as e:

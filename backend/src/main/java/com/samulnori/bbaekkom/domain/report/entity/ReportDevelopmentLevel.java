@@ -14,6 +14,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 @Entity
 @Getter
@@ -46,9 +47,16 @@ public class ReportDevelopmentLevel {
             BigDecimal mluScore) {
         ReportDevelopmentLevel reportDevelopmentLevel = new ReportDevelopmentLevel();
         reportDevelopmentLevel.report = report;
-        reportDevelopmentLevel.sentenceCompletenessPct = sentenceCompletenessPct;
-        reportDevelopmentLevel.contextUnderstandingScore = contextUnderstandingScore;
-        reportDevelopmentLevel.mluScore = mluScore;
+        reportDevelopmentLevel.sentenceCompletenessPct = normalizeOneDecimal(sentenceCompletenessPct);
+        reportDevelopmentLevel.contextUnderstandingScore = normalizeOneDecimal(contextUnderstandingScore);
+        reportDevelopmentLevel.mluScore = normalizeOneDecimal(mluScore);
         return reportDevelopmentLevel;
+    }
+
+    private static BigDecimal normalizeOneDecimal(BigDecimal value) {
+        if (value == null) {
+            return null;
+        }
+        return value.setScale(1, RoundingMode.HALF_UP);
     }
 }

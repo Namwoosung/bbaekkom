@@ -61,13 +61,19 @@ public class ReportGenerationService {
     private final TransactionTemplate transactionTemplate;
     private final OwnershipValidator ownershipValidator;
 
-    public void generateWeeklyReports(LocalDate generationDate) {
+    public WeeklyReportGenerationBatchResult generateWeeklyReports(LocalDate generationDate) {
         ReportPeriod reportPeriod = ReportPeriod.from(generationDate);
+        WeeklyReportGenerationCounter counter = new WeeklyReportGenerationCounter();
 
         profileRepository.findAll()
                 .forEach(profile -> generateWeeklyReportSafely(
                         profile,
-                        reportPeriod));
+                        reportPeriod,
+                        counter));
+
+        return new WeeklyReportGenerationBatchResult(
+                counter.getRequestedCount(),
+                counter.getCompletedCount());
     }
 
     public WeeklyReportGenerationResponse generateWeeklyReport(
@@ -82,9 +88,14 @@ public class ReportGenerationService {
 
     private void generateWeeklyReportSafely(
             Profile profile,
-            ReportPeriod reportPeriod) {
+            ReportPeriod reportPeriod,
+            WeeklyReportGenerationCounter counter) {
         try {
-            transactionTemplate.executeWithoutResult(status -> generateWeeklyReportIfNeeded(profile, reportPeriod));
+            WeeklyReportGenerationResponse response = transactionTemplate.execute(
+                    status -> generateWeeklyReportIfNeeded(profile, reportPeriod, counter));
+            if (response != null && Boolean.TRUE.equals(response.getGenerated())) {
+                counter.increaseCompletedCount();
+            }
         } catch (RuntimeException e) {
             log.warn(
                     "Weekly report generation failed - profileId: {}, periodStartDate: {}, periodEndDate: {}",
@@ -97,7 +108,8 @@ public class ReportGenerationService {
 
     private WeeklyReportGenerationResponse generateWeeklyReportIfNeeded(
             Profile profile,
-            ReportPeriod reportPeriod) {
+            ReportPeriod reportPeriod,
+            WeeklyReportGenerationCounter counter) {
         if (reportRepository.existsByProfileIdAndPeriodStartDateAndPeriodEndDate(
                 profile.getId(),
                 reportPeriod.periodStartDate(),
@@ -113,7 +125,7 @@ public class ReportGenerationService {
             return createSkippedResponse(profile, reportPeriod, "NO_ENDED_CHAT_SESSIONS");
         }
 
-        return generateWeeklyReport(profile, reportPeriod, chatSessions);
+        return generateWeeklyReport(profile, reportPeriod, chatSessions, counter);
     }
 
     private WeeklyReportGenerationResponse generateWeeklyReport(
@@ -134,8 +146,19 @@ public class ReportGenerationService {
             Profile profile,
             ReportPeriod reportPeriod,
             List<ChatSession> chatSessions) {
+        return generateWeeklyReport(profile, reportPeriod, chatSessions, null);
+    }
+
+    private WeeklyReportGenerationResponse generateWeeklyReport(
+            Profile profile,
+            ReportPeriod reportPeriod,
+            List<ChatSession> chatSessions,
+            WeeklyReportGenerationCounter counter) {
 
         ReportAiGenerateRequest request = createRequest(profile, chatSessions);
+        if (counter != null) {
+            counter.increaseRequestedCount();
+        }
         ReportAiGenerateResponse response = reportAiClient.generateReport(request);
         validateResponseProfile(profile, response);
         Report report = saveReport(profile, reportPeriod, chatSessions, response);
@@ -348,7 +371,7 @@ public class ReportGenerationService {
     private WeeklyReportGenerationResponse createAlreadyExistsResponse(
             Profile profile,
             ReportPeriod reportPeriod) {
-        Long reportId = reportRepository.findByProfileIdAndPeriodStartDateAndPeriodEndDate(
+        Long reportId = reportRepository.findFirstByProfileIdAndPeriodStartDateAndPeriodEndDateOrderByIdDesc(
                         profile.getId(),
                         reportPeriod.periodStartDate(),
                         reportPeriod.periodEndDate())
@@ -379,6 +402,33 @@ public class ReportGenerationService {
                     periodEndDate,
                     periodStartDate.atStartOfDay(),
                     generationDate.atStartOfDay());
+        }
+    }
+
+    public record WeeklyReportGenerationBatchResult(
+            int requestedCount,
+            int completedCount) {
+    }
+
+    private static class WeeklyReportGenerationCounter {
+
+        private int requestedCount;
+        private int completedCount;
+
+        private void increaseRequestedCount() {
+            requestedCount++;
+        }
+
+        private void increaseCompletedCount() {
+            completedCount++;
+        }
+
+        private int getRequestedCount() {
+            return requestedCount;
+        }
+
+        private int getCompletedCount() {
+            return completedCount;
         }
     }
 }

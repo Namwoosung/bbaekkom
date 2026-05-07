@@ -1,6 +1,7 @@
 ﻿import json
 import logging
 import time
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -60,6 +61,14 @@ client = AsyncOpenAI(
 )
 
 
+@dataclass(frozen=True)
+class ChatPromptBuildResult:
+    context: ChatPromptContext
+    embedding_latency_ms: int
+    rag_search_latency_ms: int
+    rag_result_count: int
+
+
 def _build_chat_generation_response_format() -> dict[str, Any]:
     return {
         "type": "json_schema",
@@ -97,24 +106,25 @@ async def generate_chat_reply(
     chat_session_id: int,
     user_text: str,
 ) -> ChatGenerationResult:
-    start_time = time.perf_counter()
-    prompt_context = await build_prompt_context(
+    text_generation_start_time = time.perf_counter()
+    prompt_build_result = await build_prompt_context(
         db=db,
         redis_client=redis_client,
         chat_session_id=chat_session_id,
         user_text=user_text,
     )
+    prompt_context = prompt_build_result.context
 
     system_prompt = _build_system_prompt(prompt_context)
     messages = _build_llm_messages(prompt_context, system_prompt)
-    _log_llm_input(
+    _log_llm_request_summary(
         chat_session_id=chat_session_id,
         prompt_context=prompt_context,
-        system_prompt=system_prompt,
         messages=messages,
     )
 
     try:
+        llm_start_time = time.perf_counter()
         response = await client.chat.completions.create(
             model=settings.gms_model,
             messages=messages,
@@ -123,7 +133,7 @@ async def generate_chat_reply(
             reasoning_effort=CHAT_GENERATION_REASONING_EFFORT,
             verbosity=CHAT_GENERATION_VERBOSITY,
         )
-
+        llm_latency_ms = _elapsed_ms(llm_start_time)
         llm_content = response.choices[0].message.content
         llm_content = llm_content.strip() if llm_content else ""
         if not llm_content:
@@ -138,10 +148,38 @@ async def generate_chat_reply(
             emotion=_read_emotion(llm_json),
             animation=_read_animation(llm_json),
             metrics=ChatGenerationMetrics(
-                latency_ms=int((time.perf_counter() - start_time) * 1000),
+                latency_ms=llm_latency_ms,
                 prompt_tokens=response.usage.prompt_tokens if response.usage else 0,
                 completion_tokens=response.usage.completion_tokens if response.usage else 0,
                 model=settings.gms_model,
+            ),
+        )
+        total_text_latency_ms = _elapsed_ms(text_generation_start_time)
+        logger.info(
+            "Chat LLM response payload - %s",
+            json.dumps(
+                {
+                    "chat_session_id": chat_session_id,
+                    "raw_output": llm_content,
+                    "parsed_output": {
+                        "text": result.text,
+                        "emotion": result.emotion.value,
+                        "animation": result.animation.value,
+                    },
+                    "finish_reason": response.choices[0].finish_reason,
+                    "metrics": {
+                        "embedding_ms": prompt_build_result.embedding_latency_ms,
+                        "rag_search_ms": prompt_build_result.rag_search_latency_ms,
+                        "rag_result_count": prompt_build_result.rag_result_count,
+                        "llm_ms": llm_latency_ms,
+                        "total_text_ms": total_text_latency_ms,
+                        "prompt_tokens": response.usage.prompt_tokens if response.usage else 0,
+                        "completion_tokens": response.usage.completion_tokens if response.usage else 0,
+                        "model": settings.gms_model,
+                    },
+                },
+                ensure_ascii=False,
+                indent=2,
             ),
         )
         return result
@@ -160,7 +198,7 @@ async def build_prompt_context(
     redis_client: Redis,
     chat_session_id: int,
     user_text: str,
-) -> ChatPromptContext:
+) -> ChatPromptBuildResult:
     session_context = await find_chat_session_context(redis_client, chat_session_id)
     if session_context is None:
         raise ChatSessionContextNotFoundException(chat_session_id)
@@ -178,7 +216,11 @@ async def build_prompt_context(
         limit=CURRENT_SESSION_RECENT_MESSAGE_LIMIT,
     )
 
+    embedding_start_time = time.perf_counter()
     user_embedding = (await create_chat_message_embeddings([user_text]))[0]
+    embedding_latency_ms = _elapsed_ms(embedding_start_time)
+
+    rag_search_start_time = time.perf_counter()
     relevant_messages = await find_relevant_messages(
         db=db,
         query_embedding=user_embedding,
@@ -190,6 +232,7 @@ async def build_prompt_context(
         recency_boost_weight=RELEVANT_MESSAGE_RECENCY_BOOST_WEIGHT,
         recency_half_life_days=RELEVANT_MESSAGE_RECENCY_HALF_LIFE_DAYS,
     )
+    rag_search_latency_ms = _elapsed_ms(rag_search_start_time)
 
     recent_sessions = await find_recent_chat_sessions(
         db=db,
@@ -198,22 +241,27 @@ async def build_prompt_context(
         limit=RECENT_SESSION_LIMIT,
     )
 
-    return ChatPromptContext(
-        current_time=current_time,
-        remaining_time_seconds=remaining_time_seconds,
-        profile=session_context.profile,
-        character=session_context.character,
-        hidden_prompts=session_context.hidden_prompts,
-        current_session_recent_messages=[
-            _to_prompt_message(message) for message in current_messages
-        ],
-        retrieved_relevant_messages=[
-            _to_prompt_message(message) for message in relevant_messages
-        ],
-        recent_chat_sessions=[
-            _to_prompt_recent_session(session) for session in recent_sessions
-        ],
-        user_text=user_text,
+    return ChatPromptBuildResult(
+        context=ChatPromptContext(
+            current_time=current_time,
+            remaining_time_seconds=remaining_time_seconds,
+            profile=session_context.profile,
+            character=session_context.character,
+            hidden_prompts=session_context.hidden_prompts,
+            current_session_recent_messages=[
+                _to_prompt_message(message) for message in current_messages
+            ],
+            retrieved_relevant_messages=[
+                _to_prompt_message(message) for message in relevant_messages
+            ],
+            recent_chat_sessions=[
+                _to_prompt_recent_session(session) for session in recent_sessions
+            ],
+            user_text=user_text,
+        ),
+        embedding_latency_ms=embedding_latency_ms,
+        rag_search_latency_ms=rag_search_latency_ms,
+        rag_result_count=len(relevant_messages),
     )
 
 
@@ -281,26 +329,33 @@ def _build_user_prompt(context: ChatPromptContext) -> str:
     )
 
 
-def _log_llm_input(
+def _log_llm_request_summary(
     chat_session_id: int,
     prompt_context: ChatPromptContext,
-    system_prompt: str,
     messages: list[dict[str, str]],
 ) -> None:
+    system_message = messages[0]["content"] if messages else ""
+    user_message = messages[1]["content"] if len(messages) > 1 else ""
+    log_payload = {
+        "chat_session_id": chat_session_id,
+        "summary": {
+            "user_text_chars": len(prompt_context.user_text),
+            "prompt_chars": sum(len(message["content"]) for message in messages),
+            "current_message_count": len(prompt_context.current_session_recent_messages),
+            "rag_message_count": len(prompt_context.retrieved_relevant_messages),
+            "recent_session_count": len(prompt_context.recent_chat_sessions),
+            "hidden_prompt_count": len(prompt_context.hidden_prompts),
+            "character_id": prompt_context.character.character_id,
+            "remaining_time_seconds": prompt_context.remaining_time_seconds,
+        },
+        "prompt_context": prompt_context.model_dump(mode="json"),
+        "system_prompt": system_message,
+        "user_prompt": user_message,
+        "messages": messages,
+    }
     logger.info(
-        "Chat LLM prompt context - chatSessionId=%s context=%s",
-        chat_session_id,
-        prompt_context.model_dump_json(indent=2),
-    )
-    logger.info(
-        "Chat LLM system prompt - chatSessionId=%s systemPrompt=%s",
-        chat_session_id,
-        system_prompt,
-    )
-    logger.info(
-        "Chat LLM messages - chatSessionId=%s messages=%s",
-        chat_session_id,
-        json.dumps(messages, ensure_ascii=False, indent=2),
+        "Chat LLM request payload - %s",
+        json.dumps(log_payload, ensure_ascii=False, indent=2),
     )
 
 
@@ -370,6 +425,10 @@ def _calculate_remaining_time_seconds(
     elapsed_seconds = int((current_time - session.started_at).total_seconds())
     requested_seconds = session.requested_timer_minutes * 60
     return max(0, requested_seconds - max(0, elapsed_seconds))
+
+
+def _elapsed_ms(start_time: float) -> int:
+    return int((time.perf_counter() - start_time) * 1000)
 
 
 def _to_prompt_message(message: StoredChatMessage) -> ChatPromptMessage:

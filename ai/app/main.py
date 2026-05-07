@@ -1,4 +1,6 @@
 ﻿from fastapi import FastAPI, Depends
+import logging
+
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from app.core.exceptions import BaseAppException
@@ -22,6 +24,18 @@ from app.domains.character_persona.router import router as character_persona_rou
 from app.domains.stt.router import router as stt_router
 from app.domains.tts.router import router as tts_router
 from app.domains.report_service.router import router as report_service_router
+
+logging.basicConfig(
+    level=logging.WARNING,
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
+
+for logger_name in [
+    "app.domains.vision_detector.service",
+    "app.domains.vision_generator.background_removal",
+    "app.domains.vision_generator.face_parts",
+]:
+    logging.getLogger(logger_name).setLevel(logging.INFO)
 
 app = FastAPI(
     title="Bbaekkom AI Server",

@@ -1,5 +1,6 @@
 ﻿import json
 import logging
+import time
 from dataclasses import asdict, dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -658,6 +659,7 @@ def _load_grounding_dino():
     import torch
     from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
 
+    started_at = time.perf_counter()
     if torch.cuda.is_available():
         device = "cuda"
     elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
@@ -666,17 +668,35 @@ def _load_grounding_dino():
         device = "cpu"
 
     try:
+        logger.info(
+            "GroundingDINO 얼굴 파츠 탐지 모델 로드를 시작합니다. 모델=%s 장치=%s 로컬파일만사용=%s",
+            GROUNDING_DINO_MODEL_ID,
+            device,
+            True,
+        )
         processor = AutoProcessor.from_pretrained(GROUNDING_DINO_MODEL_ID, local_files_only=True)
         model = AutoModelForZeroShotObjectDetection.from_pretrained(
             GROUNDING_DINO_MODEL_ID,
             local_files_only=True,
         ).to(device)
     except OSError:
+        logger.info(
+            "GroundingDINO 얼굴 파츠 탐지 모델 로드를 시작합니다. 모델=%s 장치=%s 로컬파일만사용=%s",
+            GROUNDING_DINO_MODEL_ID,
+            device,
+            False,
+        )
         processor = AutoProcessor.from_pretrained(GROUNDING_DINO_MODEL_ID)
         model = AutoModelForZeroShotObjectDetection.from_pretrained(
             GROUNDING_DINO_MODEL_ID,
         ).to(device)
     model.eval()
+    logger.info(
+        "GroundingDINO 얼굴 파츠 탐지 모델 로드 완료. 모델=%s 장치=%s 소요시간Ms=%s",
+        GROUNDING_DINO_MODEL_ID,
+        device,
+        int((time.perf_counter() - started_at) * 1000),
+    )
     return model, processor, device
 
 
@@ -711,6 +731,7 @@ def _load_sam():
     import torch
     from transformers import SamModel, SamProcessor
 
+    started_at = time.perf_counter()
     if torch.cuda.is_available():
         device = "cuda"
     elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
@@ -719,12 +740,30 @@ def _load_sam():
         device = "cpu"
 
     try:
+        logger.info(
+            "SAM 얼굴 파츠 분할 모델 로드를 시작합니다. 모델=%s 장치=%s 로컬파일만사용=%s",
+            SAM_MODEL_ID,
+            device,
+            True,
+        )
         processor = SamProcessor.from_pretrained(SAM_MODEL_ID, local_files_only=True)
         model = SamModel.from_pretrained(SAM_MODEL_ID, local_files_only=True).to(device)
     except OSError:
+        logger.info(
+            "SAM 얼굴 파츠 분할 모델 로드를 시작합니다. 모델=%s 장치=%s 로컬파일만사용=%s",
+            SAM_MODEL_ID,
+            device,
+            False,
+        )
         processor = SamProcessor.from_pretrained(SAM_MODEL_ID)
         model = SamModel.from_pretrained(SAM_MODEL_ID).to(device)
     model.eval()
+    logger.info(
+        "SAM 얼굴 파츠 분할 모델 로드 완료. 모델=%s 장치=%s 소요시간Ms=%s",
+        SAM_MODEL_ID,
+        device,
+        int((time.perf_counter() - started_at) * 1000),
+    )
     return model, processor, device
 
 
@@ -881,11 +920,18 @@ def _try_lama_inpaint(rgb: np.ndarray, mask: np.ndarray) -> np.ndarray | None:
 
 @lru_cache(maxsize=1)
 def _load_lama():
+    started_at = time.perf_counter()
     _ensure_lama_cv2_compatibility()
 
     from simple_lama_inpainting import SimpleLama
 
-    return SimpleLama()
+    logger.info("LaMa 얼굴 파츠 제거 인페인팅 모델 로드를 시작합니다.")
+    model = SimpleLama()
+    logger.info(
+        "LaMa 얼굴 파츠 제거 인페인팅 모델 로드 완료. 소요시간Ms=%s",
+        int((time.perf_counter() - started_at) * 1000),
+    )
+    return model
 
 
 def _ensure_lama_cv2_compatibility() -> None:

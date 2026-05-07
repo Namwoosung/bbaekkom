@@ -13,7 +13,7 @@ MINJUN_PROFILE = {
     "gender": "MALE",
     "latest_report_development_level": {
         "sentence_completeness_pct": 45.0,
-        "context_understanding_score": 40.0,
+        "context_understanding_score": 2.0,
         "mlu_score": 2.10,
     },
 }
@@ -24,7 +24,7 @@ SEOYEON_PROFILE = {
     "gender": "FEMALE",
     "latest_report_development_level": {
         "sentence_completeness_pct": 65.0,
-        "context_understanding_score": 60.0,
+        "context_understanding_score": 3.4,
         "mlu_score": 3.20,
     },
 }

@@ -59,15 +59,13 @@ def load_llm_response_results(input_path: Path) -> List[Dict[str, Any]]:
 
 def build_context(row: Dict[str, Any]) -> List[str]:
     """
-    raw result의 request/response 정보를 G-Eval context 문자열로 만든다.
+    실제 LLM request/response 정보를 G-Eval context 문자열로 만든다.
     """
-    request = row["request"]
-    response = row["response"]
-
     return [
-        f"input_context: {json.dumps(request, ensure_ascii=False)}",
-        f"display_text: {response['data']['response']['display_text']}",
-        f"tts_text: {response['data']['response']['tts_text']}",
+        f"case_input_context: {json.dumps(row['input_context'], ensure_ascii=False)}",
+        f"actual_llm_system_prompt: {row['llm_input']['system_prompt']}",
+        f"actual_llm_user_prompt: {row['llm_input']['user_prompt']}",
+        f"actual_llm_raw_response: {row['llm_output']['raw_content']}",
     ]
 
 
@@ -76,8 +74,8 @@ def build_test_case(row: Dict[str, Any]) -> LLMTestCase:
     raw result 한 건을 DeepEval LLMTestCase로 변환한다.
     """
     return LLMTestCase(
-        input=row["request"]["user_text"],
-        actual_output=row["response"]["data"]["response"]["text"],
+        input=row["input_context"]["user_text"],
+        actual_output=row["llm_output"]["result"]["text"],
         context=build_context(row),
     )
 

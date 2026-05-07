@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, StatusBar, Text, useColorScheme, View } from 'react-native';
+import { Alert, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
   launchCamera,
@@ -43,8 +43,6 @@ import { useSelectedProfileStore } from './src/store/useSelectedProfileStore';
 import type { ScreenName } from './src/types/navigation';
 
 function App() {
-  const isDarkMode = useColorScheme() === 'dark';
-
   useEffect(() => {
     initializeGoogleSignIn();
     initializeKakao();
@@ -53,7 +51,7 @@ function App() {
   return (
     <SafeAreaProvider>
       <QueryProvider>
-        <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
+        <StatusBar hidden />
         <AppContent />
       </QueryProvider>
     </SafeAreaProvider>
@@ -245,10 +243,7 @@ function AppContent() {
   }
 
   return (
-    <SafeAreaView
-      className="flex-1 bg-background-base"
-      edges={['top', 'bottom']}
-    >
+    <SafeAreaView className="flex-1 bg-white" edges={['top', 'bottom']}>
       <View className="flex-1">
         <View className="flex-1">
           <CurrentScreen

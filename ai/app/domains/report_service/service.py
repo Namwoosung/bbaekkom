@@ -82,7 +82,7 @@ async def generate_weekly_report(request: ReportRequest) -> ReportResponse:
         )
 
     keywords = await _analyze_keywords(request)
-    parenting_recommendation, metrics = await _analyze_guide(request)
+    parenting_recommendation = await _analyze_guide(request)
     emotion_state = await _analyze_emotions(request)
     development_status = await _analyze_development(request)
 
@@ -92,5 +92,4 @@ async def generate_weekly_report(request: ReportRequest) -> ReportResponse:
         parenting_recommendation=parenting_recommendation,
         emotion_state=emotion_state,
         development_status=development_status,
-        metrics=metrics,
     )

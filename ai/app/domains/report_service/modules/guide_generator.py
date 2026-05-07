@@ -7,7 +7,6 @@ LLM 기반 육아 가이드 생성 모듈.
 import json
 import logging
 import re
-import time
 from datetime import date
 from typing import List
 
@@ -22,7 +21,6 @@ from app.domains.report_service.schemas import (
     GuideStep,
     ParentingGuide,
     ParentingRecommendation,
-    ReportMetrics,
     ReportRequest,
 )
 
@@ -62,18 +60,16 @@ def _build_chat_history_text(chat_history: List[ChatSession]) -> str:
 
 async def generate_guide(
     request: ReportRequest,
-) -> tuple[ParentingRecommendation, ReportMetrics]:
+) -> ParentingRecommendation:
     """
-    주간 대화 기록을 LLM으로 분석해 육아 가이드와 응답 메트릭을 반환합니다.
+    주간 대화 기록을 LLM으로 분석해 육아 가이드를 반환합니다.
 
     Args:
         request: 프로필 정보와 주간 대화 기록이 담긴 요청 객체.
 
     Returns:
-        (ParentingRecommendation, ReportMetrics) 튜플.
+        ParentingRecommendation 객체.
     """
-    start_time = time.time()
-
     today = date.today()
     age_description = _compute_age_description(request.birth_date, today)
     chat_history_text = _build_chat_history_text(request.chat_history)
@@ -99,9 +95,6 @@ async def generate_guide(
             messages=[{"role": "user", "content": formatted_prompt}],
             max_completion_tokens=4000,
         )
-
-        end_time = time.time()
-        latency_ms = int((end_time - start_time) * 1000)
 
         llm_content = response.choices[0].message.content
         if not llm_content or not llm_content.strip():
@@ -144,14 +137,7 @@ async def generate_guide(
                 "parenting_recommendation_summary", ""
             ),
         )
-        metrics = ReportMetrics(
-            latency_ms=latency_ms,
-            prompt_tokens=response.usage.prompt_tokens,
-            completion_tokens=response.usage.completion_tokens,
-            model=settings.gms_model,
-        )
-
-        return parenting_recommendation, metrics
+        return parenting_recommendation
 
     except LLMException:
         raise

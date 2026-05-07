@@ -14,6 +14,7 @@ from PIL import Image, UnidentifiedImageError
 from app.core.config import settings
 from app.core.exceptions import LLMException, ValidationException
 from app.domains.character_persona.prompts import (
+    AvailableVoiceType,
     CHARACTER_PERSONA_SYSTEM_PROMPT,
     build_character_persona_user_prompt,
 )
@@ -83,13 +84,29 @@ async def generate_character_persona_data(
 ) -> CharacterPersonaData:
     _validate_request(request)
 
-    available_voice_types = sorted(VOICE_PROFILES.keys())
+    available_voice_options = _build_available_voice_options()
     llm_json = await _request_character_persona(
         request=request,
         image=uploaded_image,
-        available_voice_types=available_voice_types,
+        available_voice_types=available_voice_options,
     )
-    return _parse_character_persona(llm_json, request, available_voice_types)
+    return _parse_character_persona(llm_json, request, _extract_available_voice_type_names(available_voice_options))
+
+
+def _build_available_voice_options() -> list[AvailableVoiceType]:
+    return [
+        {
+            "voiceType": profile.voice_type,
+            "stylePrompt": profile.style_prompt,
+        }
+        for profile in sorted(VOICE_PROFILES.values(), key=lambda item: item.voice_type)
+    ]
+
+
+def _extract_available_voice_type_names(
+    available_voice_types: list[AvailableVoiceType],
+) -> list[str]:
+    return [option["voiceType"] for option in available_voice_types]
 
 
 def _validate_request(request: CharacterPersonaGenerateRequest) -> None:
@@ -166,7 +183,7 @@ def _prepare_required_cutout_image(
 async def _request_character_persona(
     request: CharacterPersonaGenerateRequest,
     image: UploadedCutoutImage,
-    available_voice_types: list[str],
+    available_voice_types: list[AvailableVoiceType],
 ) -> dict[str, Any]:
     if not settings.gms_key:
         raise LLMException(message="GMS API key is not configured.")
@@ -208,7 +225,7 @@ async def _request_character_persona(
 def _build_gemini_persona_payload(
     request: CharacterPersonaGenerateRequest,
     image: UploadedCutoutImage,
-    available_voice_types: list[str],
+    available_voice_types: list[AvailableVoiceType],
 ) -> dict[str, Any]:
     encoded_image = base64.b64encode(image.content).decode("utf-8")
     text_prompt = "\n\n".join(

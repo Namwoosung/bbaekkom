@@ -96,6 +96,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         .flatMap((page) => page.messages)
     : [];
   const historyMessages = mergeMessages(apiHistoryMessages, messages);
+  const visibleErrorMessage = errorMessage ?? recorder.error;
 
   useEffect(() => {
     if (!profileId || !chatSessionId) {
@@ -253,10 +254,10 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         </View>
       </View>
 
-      {errorMessage ? (
+      {visibleErrorMessage ? (
         <View className="mt-4 rounded-2xl bg-white px-5 py-4">
           <Text className="font-extrabold text-base text-error">
-            {errorMessage}
+            {visibleErrorMessage}
           </Text>
         </View>
       ) : null}

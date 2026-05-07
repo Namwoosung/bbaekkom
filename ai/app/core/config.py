@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     vision_detector_max_image_bytes: int = Field(default=5 * 1024 * 1024, gt=0)
     vision_detector_max_candidates: int = Field(default=1, ge=1, le=5)
     vision_detector_include_mask_image: bool = False
+    vision_generator_background_removal_enabled: bool = True
+    vision_generator_birefnet_model: str = "ZhengPeng7/BiRefNet"
+    vision_generator_birefnet_device: str = ""
+    vision_generator_birefnet_image_size: int = Field(default=1024, ge=512, le=2048)
+    vision_generator_keep_intermediate_files: bool = False
 
     # Database Settings
     db_host: str = "localhost"

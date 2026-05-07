@@ -14,7 +14,7 @@ class Category(str, Enum):
 class CharacterInfo(BaseModel):
     character_id: int
     personality_name: str
-    hidden_prompt: Optional[str] = None
+    hidden_prompt: Optional[List[str]] = None
 
 
 class Message(BaseModel):
@@ -26,9 +26,9 @@ class Message(BaseModel):
 class ChatSession(BaseModel):
     chat_session_id: int
     start_at: datetime
-    end_at: Optional[datetime] = None
+    end_at: datetime
     character_info: CharacterInfo
-    messages: List[Message] = []
+    messages: List[Message]
 
 
 class ReportRequest(BaseModel):
@@ -37,7 +37,7 @@ class ReportRequest(BaseModel):
     birth_date: date
     gender: str
     development_level: int
-    chat_history: List[ChatSession] = []
+    chat_history: List[ChatSession]
 
 
 # -- Response Schema --
@@ -82,29 +82,21 @@ class ParentingRecommendation(BaseModel):
 
 # 감정 상태
 class EmotionScore(BaseModel):
-    emotion_name: str = Field(description="감정 이름 (예: 호기심, 조심스러움)")
+    emotion_name: str = Field(description="감정 이름 (예: CURIOSITY, HAPPINESS)")
     score: float = Field(description="감정 강도 (0.0 ~ 1.0)")
 
 
 class EmotionState(BaseModel):
-    emotion_scores: List[EmotionScore] = Field(description="주요 감정별 점수 목록 - 가장 우세한 감정 3개에 대한 각각의 백분율")
+    emotion_scores: List[EmotionScore] = Field(description="주요 감정별 점수 목록 - 가장 우세한 감정 3개에 대한 각각의 비율")
     emotion_summary: str = Field(description="이번 주 감정 상태 요약")
 
 
 # 언어 발달 지표
 class DevelopmentStatus(BaseModel):
     mlu_score: float = Field(description="형태소 기준 평균 발화 길이 (MLU-m), Max 10.0. 10.0 이상은 10.0으로 저장되며 UI에서 '10.0+'로 표시")
-    sentence_completeness_pct: Optional[float] = Field(default=None, description="완전한 문장 사용 비율 (%)")
-    context_understanding_score: Optional[float] = Field(default=None, description="문맥 이해 점수 (0.0 ~ 5.0)")
-    development_summary: Optional[str] = Field(default=None, description="이번 주 언어 발달 상태 요약")
-
-
-# 평가용 메트릭 (최종 때 삭제 예정)
-class ReportMetrics(BaseModel):
-    latency_ms: int
-    prompt_tokens: int
-    completion_tokens: int
-    model: str
+    sentence_completeness_pct: float = Field(description="완전한 문장 사용 비율 (%)")
+    context_understanding_score: float = Field(description="문맥 이해 점수 (0.0 ~ 5.0)")
+    development_summary: str = Field(description="이번 주 언어 발달 상태 요약")
 
 
 # 최종 응답
@@ -114,4 +106,3 @@ class ReportResponse(BaseModel):
     parenting_recommendation: ParentingRecommendation = Field(description="카테고리별 육아 가이드")
     emotion_state: EmotionState = Field(description="이번 주 감정 상태 분석 결과")
     development_status: DevelopmentStatus = Field(description="언어 발달 지표")
-    metrics: ReportMetrics = Field(description="응답 메트릭 (평가용, 최종 때 삭제 예정)")

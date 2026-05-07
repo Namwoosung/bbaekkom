@@ -27,5 +27,5 @@ public interface CharacterRepository extends JpaRepository<Character, Long> {
 
     Page<Character> findAllByProfileId(Long profileId, Pageable pageable);
 
-    Optional<Character> findFirstByProfileIdOrderByLastChatAtDesc(Long profileId);
+    Optional<Character> findFirstByProfileIdAndLastChatAtIsNotNullOrderByLastChatAtDesc(Long profileId);
 }

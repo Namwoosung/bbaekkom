@@ -24,6 +24,8 @@ logger = logging.getLogger(__name__)
 _kiwi = Kiwi()
 _MLU_CAP: float = 10.0
 _CROSS_VALIDATION_THRESHOLD: float = 30.0
+# SF: 마침표/물음표/느낌표, SP: 쉼표/콜론, SS: 따옴표/괄호, SE: 줄임표, SO: 붙임표, SW: 기타 기호
+_PUNCTUATION_TAGS: frozenset[str] = frozenset({"SF", "SP", "SS", "SE", "SO", "SW"})
 
 _client = AsyncOpenAI(
     api_key=settings.gms_key,
@@ -87,8 +89,9 @@ def _compute_rule_metrics(utterances: list[str]) -> tuple[float, float]:
     predicate_count = 0
     for utt in valid:
         tokens = _kiwi.tokenize(utt)
-        total_morphemes += len(tokens)
-        if any(t.tag.startswith("V") for t in tokens):
+        content_tokens = [t for t in tokens if t.tag not in _PUNCTUATION_TAGS]
+        total_morphemes += len(content_tokens)
+        if any(t.tag.startswith("V") for t in content_tokens):
             predicate_count += 1
 
     mlu = round(min(total_morphemes / len(valid), _MLU_CAP), 1)

@@ -1,11 +1,13 @@
 import logging
 
 from app.core.exceptions import ValidationException
+from app.domains.report_service.modules.emotion_analyzer import analyze_emotion_state
 from app.domains.report_service.modules.guide_generator import generate_guide
 from app.domains.report_service.modules.word_frequency_analyzer import analyze_word_frequency
 from app.domains.report_service.modules.development_analyzer import analyze_development_status
 from app.domains.report_service.schemas import (
     DevelopmentStatus,
+    EmotionScore,
     EmotionState,
     KeywordData,
     Keywords,
@@ -37,9 +39,20 @@ async def _analyze_guide(request: ReportRequest):
     return await generate_guide(request)
 
 
-def _analyze_emotions(request: ReportRequest) -> EmotionState:
-    # TODO: modules/emotion_analyzer.py 구현 후 연동
-    return EmotionState(emotion_scores=[], emotion_summary="")
+async def _analyze_emotions(request: ReportRequest) -> EmotionState:
+    conversation = [
+        {"role": "child" if msg.sender_type == "USER" else "ai", "message": msg.content}
+        for session in request.chat_history
+        for msg in session.messages
+    ]
+    result = await analyze_emotion_state(conversation)
+    return EmotionState(
+        emotion_scores=[
+            EmotionScore(emotion_name=e.emotion_name, score=e.score)
+            for e in result.emotion_scores
+        ],
+        emotion_summary=result.emotion_summary,
+    )
 
 
 async def _analyze_development(request: ReportRequest) -> DevelopmentStatus:
@@ -69,8 +82,8 @@ async def generate_weekly_report(request: ReportRequest) -> ReportResponse:
         )
 
     keywords = await _analyze_keywords(request)
-    parenting_recommendation, metrics = await _analyze_guide(request)
-    emotion_state = _analyze_emotions(request)
+    parenting_recommendation = await _analyze_guide(request)
+    emotion_state = await _analyze_emotions(request)
     development_status = await _analyze_development(request)
 
     return ReportResponse(
@@ -79,5 +92,4 @@ async def generate_weekly_report(request: ReportRequest) -> ReportResponse:
         parenting_recommendation=parenting_recommendation,
         emotion_state=emotion_state,
         development_status=development_status,
-        metrics=metrics,
     )

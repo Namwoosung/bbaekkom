@@ -1,96 +1,96 @@
 name: bbaekkom-local
 
 services:
-  bbaekkom-mysql:
-    image: mysql:8.0
-    container_name: bbaekkom-mysql-local
-    ports:
-      - "3307:3306"
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${MYSQL_DATABASE}
-      TZ: Asia/Seoul
-    command:
-      - --default-time-zone=+09:00
-    volumes:
-      - mysql-data:/var/lib/mysql
+    bbaekkom-mysql:
+        image: mysql:8.0
+        container_name: bbaekkom-mysql-local
+        ports:
+            - "3307:3306"
+        environment:
+            MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+            MYSQL_DATABASE: ${MYSQL_DATABASE}
+            TZ: Asia/Seoul
+        command:
+            - --default-time-zone=+09:00
+        volumes:
+            - mysql-data:/var/lib/mysql
 
-  bbaekkom-backend:
-    container_name: bbaekkom-backend-local
-    build:
-      context: ../backend
-      dockerfile: Dockerfile
-    ports:
-      - "8080:8080"
-    env_file:
-      - ../.env
-    environment:
-      - TZ=Asia/Seoul
-      - JAVA_OPTS=-Xms512m -Xmx512m
-      - SPRING_PROFILES_ACTIVE=local
-      - REDIS_HOST=bbaekkom-redis
-      - REDIS_PORT=6379
-    depends_on:
-      - bbaekkom-redis
-      - bbaekkom-mysql
-    restart: unless-stopped
+    bbaekkom-backend:
+        container_name: bbaekkom-backend-local
+        build:
+            context: ../backend
+            dockerfile: Dockerfile
+        ports:
+            - "8080:8080"
+        env_file:
+            - ../.env
+        environment:
+            - TZ=Asia/Seoul
+            - JAVA_OPTS=-Xms512m -Xmx512m
+            - SPRING_PROFILES_ACTIVE=local
+            - REDIS_HOST=bbaekkom-redis
+            - REDIS_PORT=6379
+        depends_on:
+            - bbaekkom-redis
+            - bbaekkom-mysql
+        restart: unless-stopped
 
-  bbaekkom-redis:
-    image: redis:alpine
-    container_name: bbaekkom-redis-local
-    ports:
-      - "6379:6379"
-    environment:
-      TZ: Asia/Seoul
+    bbaekkom-redis:
+        image: redis:alpine
+        container_name: bbaekkom-redis-local
+        ports:
+            - "6379:6379"
+        environment:
+            TZ: Asia/Seoul
 
-  bbaekkom-ai-postgres:
-    image: postgres:15
-    container_name: bbaekkom-ai-postgres-local
-    ports:
-      - "5432:5432"
-    environment:
-      POSTGRES_USER: ${AI_POSTGRES_USER}
-      POSTGRES_PASSWORD: ${AI_POSTGRES_PASSWORD}
-      POSTGRES_DB: ${AI_POSTGRES_DB}
-      TZ: Asia/Seoul
-    volumes:
-      - ai-postgres-data:/var/lib/postgresql/data
+    bbaekkom-ai-postgres:
+        image: pgvector/pgvector:pg15
+        container_name: bbaekkom-ai-postgres-local
+        ports:
+            - "5432:5432"
+        environment:
+            POSTGRES_USER: ${AI_POSTGRES_USER}
+            POSTGRES_PASSWORD: ${AI_POSTGRES_PASSWORD}
+            POSTGRES_DB: ${AI_POSTGRES_DB}
+            TZ: Asia/Seoul
+        volumes:
+            - ai-postgres-data:/var/lib/postgresql/data
 
-  bbaekkom-ai-redis:
-    image: redis:alpine
-    container_name: bbaekkom-ai-redis-local
-    ports:
-      - "6380:6379"
-    environment:
-      TZ: Asia/Seoul
+    bbaekkom-ai-redis:
+        image: redis:alpine
+        container_name: bbaekkom-ai-redis-local
+        ports:
+            - "6380:6379"
+        environment:
+            TZ: Asia/Seoul
 
-  bbaekkom-ai:
-    container_name: bbaekkom-ai-local
-    build:
-      context: ../ai
-      dockerfile: Dockerfile
-    ports:
-      - "8000:8000"
-    env_file:
-      - ../.env
-    environment:
-      - TZ=Asia/Seoul
-      - REDIS_HOST=bbaekkom-ai-redis
-      - REDIS_PORT=6379
-      - DB_HOST=bbaekkom-ai-postgres
-      - DB_PORT=5432
-    depends_on:
-      - bbaekkom-ai-postgres
-      - bbaekkom-ai-redis
-    restart: unless-stopped
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
+    bbaekkom-ai:
+        container_name: bbaekkom-ai-local
+        build:
+            context: ../ai
+            dockerfile: Dockerfile
+        ports:
+            - "8000:8000"
+        env_file:
+            - ../.env
+        environment:
+            - TZ=Asia/Seoul
+            - REDIS_HOST=bbaekkom-ai-redis
+            - REDIS_PORT=6379
+            - DB_HOST=bbaekkom-ai-postgres
+            - DB_PORT=5432
+        depends_on:
+            - bbaekkom-ai-postgres
+            - bbaekkom-ai-redis
+        restart: unless-stopped
+        deploy:
+            resources:
+                reservations:
+                    devices:
+                        - driver: nvidia
+                          count: all
+                          capabilities: [gpu]
 
 volumes:
-  mysql-data:
-  ai-postgres-data:
+    mysql-data:
+    ai-postgres-data:

@@ -1,4 +1,4 @@
-import json
+﻿import json
 import logging
 from dataclasses import asdict, dataclass
 from functools import lru_cache
@@ -15,7 +15,10 @@ logger = logging.getLogger(__name__)
 FACE_PART_NAMES = ("left_eye", "right_eye", "nose", "mouth")
 SAM_MODEL_ID = "facebook/sam-vit-base"
 GROUNDING_DINO_MODEL_ID = "IDEA-Research/grounding-dino-base"
-GROUNDING_DINO_PROMPT = "left eye. right eye. eyes. nose. mouth. lips."
+GROUNDING_DINO_PROMPT = (
+    "cartoon left eye. cartoon right eye. cartoon eye. "
+    "cartoon nose. cartoon smiling mouth. mouth."
+)
 ROLE_Z_INDEX = {
     "body": 10,
     "left_eye": 30,
@@ -93,7 +96,9 @@ def _extract_face_assets_with_grounded_sam(
     source_path: Path,
     output_root: str | Path,
 ) -> ExtractedFaceAssets:
-    image = Image.open(source_path).convert("RGB")
+    source_rgba = Image.open(source_path).convert("RGBA")
+    source_alpha = np.array(source_rgba)[:, :, 3]
+    image = source_rgba.convert("RGB")
     rgb = np.array(image)
     height, width = rgb.shape[:2]
 
@@ -127,6 +132,7 @@ def _extract_face_assets_with_grounded_sam(
     # 3. 눈/코/입이 제거된 몸통 이미지는 LaMa 인페인팅으로 생성합니다.
     inpainted_image = _save_inpainted_image(
         rgb=rgb,
+        alpha=source_alpha,
         part_masks=part_masks,
         output_dir=output_dir,
         output_path=output_dir / "body_inpainted.png",
@@ -241,32 +247,6 @@ def _infer_grounded_face_role(label: str) -> str | None:
         return "mouth"
     return None
 
-
-def _select_grounded_face_boxes(
-    detections: list[_GroundedDetection],
-    image_width: int,
-    image_height: int,
-) -> dict[str, BoundingBox]:
-    eyes = sorted(
-        [detection for detection in detections if detection.role == "eye"],
-        key=lambda detection: detection.score,
-        reverse=True,
-    )
-    nose = _select_best_grounded_detection(detections, "nose")
-    mouth = _select_best_grounded_detection(detections, "mouth")
-    if nose is None or mouth is None:
-        raise LLMException(
-            message="GroundingDINO가 코 또는 입을 안정적으로 찾지 못했습니다.",
-            data={"detections": [asdict(detection) for detection in detections]},
-        )
-
-    left_eye_box, right_eye_box = _select_grounded_eye_boxes(eyes, image_width, image_height)
-    return {
-        "left_eye": left_eye_box,
-        "right_eye": right_eye_box,
-        "nose": nose.box,
-        "mouth": mouth.box,
-    }
 
 
 def _select_best_grounded_detection(
@@ -827,7 +807,7 @@ def _feature_to_manifest(
 def _bbox_from_mask(mask: np.ndarray) -> BoundingBox:
     ys, xs = np.where(mask > 0)
     if len(xs) == 0 or len(ys) == 0:
-        raise LLMException(message="눈코입 파츠 마스크가 비어 있습니다.")
+        raise LLMException(message="인코딩된 파츠 마스크가 비어 있습니다.")
 
     x1 = int(xs.min())
     y1 = int(ys.min())
@@ -855,11 +835,12 @@ def _save_masked_part_crop(
 
 def _save_inpainted_image(
     rgb: np.ndarray,
+    alpha: np.ndarray,
     part_masks: dict[str, np.ndarray],
     output_dir: Path,
     output_path: Path,
 ) -> FacePartImage:
-    # 파츠 마스크를 합쳐 LaMa 입력 마스크를 만들고 디버깅용 마스크 이미지도 함께 저장합니다.
+    # 파츠 마스크를 합쳐 LaMa 입력 마스크를 만들고 디버깅용 마스크 이미지를 함께 저장합니다.
     mask = np.zeros(rgb.shape[:2], dtype=np.uint8)
     parts_mask = np.zeros(rgb.shape[:2], dtype=np.uint8)
 
@@ -877,7 +858,9 @@ def _save_inpainted_image(
     if lama_output is None:
         raise LLMException(message="LaMa 인페인팅에 실패했습니다.")
 
-    Image.fromarray(lama_output).save(output_path)
+    rgba_output = np.dstack([lama_output, alpha.astype(np.uint8)])
+    rgba_output[rgba_output[:, :, 3] == 0, :3] = 0
+    Image.fromarray(rgba_output, mode="RGBA").save(output_path)
     return _saved_image_from_path(output_path)
 
 
@@ -968,7 +951,7 @@ def _save_animation_manifest(
     inpainted_image: FacePartImage,
     output_path: Path,
 ) -> None:
-    # 프론트에서 몸통/파츠를 다시 조립하고 감정 애니메이션을 적용할 때 쓰는 manifest입니다.
+    # 프론트에서 몸통/파츠를 다시 조립하고 감정 애니메이션을 적용할 때 사용하는 manifest입니다.
     parts = []
     for name in FACE_PART_NAMES:
         box = boxes[name]

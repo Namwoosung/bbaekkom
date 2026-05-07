@@ -18,7 +18,6 @@ import type { ProfileColorTone } from '../../types/mypage';
 import type { ScreenName } from '../../types/navigation';
 
 const DEFAULT_CONVERSATION_MINUTES = 10;
-const SHOULD_USE_RECENT_CHARACTER_API = false;
 
 type HomeScreenProps = {
   navigate: (screen: ScreenName) => void;
@@ -48,12 +47,10 @@ function HomeScreen({ navigate }: HomeScreenProps) {
   const recentCharacterQuery = useQuery({
     queryKey: ['recentCharacter', selectedProfileId],
     queryFn: () => getRecentCharacter(selectedProfileId as number),
-    enabled: SHOULD_USE_RECENT_CHARACTER_API && selectedProfileId !== null,
+    enabled: selectedProfileId !== null,
   });
 
-  const recentCharacter = SHOULD_USE_RECENT_CHARACTER_API
-    ? (recentCharacterQuery.data ?? null)
-    : null;
+  const recentCharacter = recentCharacterQuery.data ?? null;
   const requestedTimerMinutes =
     recentCharacter?.lastTimerMinutes ?? DEFAULT_CONVERSATION_MINUTES;
 
@@ -99,14 +96,13 @@ function HomeScreen({ navigate }: HomeScreenProps) {
         </View>
 
         <View className="flex-1 bg-background-base px-8 pb-5 pt-10">
-          {SHOULD_USE_RECENT_CHARACTER_API && recentCharacterQuery.isLoading ? (
+          {recentCharacterQuery.isLoading ? (
             <RecentCharacterStateCard
               description="최근에 대화한 친구를 확인하고 있어요."
               title="잠시만 기다려주세요"
               type="loading"
             />
-          ) : SHOULD_USE_RECENT_CHARACTER_API &&
-            recentCharacterQuery.isError ? (
+          ) : recentCharacterQuery.isError ? (
             <RecentCharacterStateCard
               description="네트워크 상태를 확인한 뒤 다시 시도해주세요."
               title="최근 친구를 불러오지 못했어요"

@@ -1,6 +1,7 @@
 import base64
 import io
 import logging
+import time
 from dataclasses import dataclass
 from threading import Lock
 from typing import Any
@@ -189,7 +190,20 @@ def _get_sam_model():
         try:
             from ultralytics import SAM
 
+            started_at = time.perf_counter()
+            device = settings.vision_detector_device or "auto"
+            logger.info(
+                "객체 후보 탐지 SAM 모델 로드를 시작합니다. 모델=%s 장치=%s",
+                settings.vision_detector_sam_model,
+                device,
+            )
             _sam_model = SAM(settings.vision_detector_sam_model)
+            logger.info(
+                "객체 후보 탐지 SAM 모델 로드 완료. 모델=%s 장치=%s 소요시간Ms=%s",
+                settings.vision_detector_sam_model,
+                device,
+                int((time.perf_counter() - started_at) * 1000),
+            )
             return _sam_model
         except Exception as exc:
             logger.exception("SAM model loading failed.")

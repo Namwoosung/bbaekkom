@@ -80,12 +80,9 @@ function CompositedCharacterArtwork({
   const selectedFaceAssets = selectFaceAssets(faceAssets, emotion);
 
   return (
-    <View
-      className="overflow-hidden"
-      style={{ height: size, width: size }}
-    >
+    <View className="overflow-hidden" style={{ height: size, width: size }}>
       <Image
-        className="absolute left-0 top-0 h-full w-full"
+        className="absolute left-0 top-0 h-full w-full rounded-xl"
         resizeMode="contain"
         source={{ uri: baseImageUrl }}
       />

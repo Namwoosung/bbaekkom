@@ -93,5 +93,37 @@ DEVELOPMENT_ANALYSIS_PROMPT = (
     "}}\n"
 )
 
-# ── emotion_analyzer (추후 구현) ──────────────────────────────────────
-# EMOTION_ANALYSIS_PROMPT = ""
+# ── emotion_analyzer ─────────────────────────────────────────────────
+from app.domains.report_service.constants import EMOTION_LABELS as _EMOTION_LABELS
+
+_labels_line = ", ".join(_EMOTION_LABELS)
+
+EMOTION_ANALYSIS_PROMPT = (
+    "아래는 AI 친구와 아이 사이의 전체 대화 기록이야.\n"
+    "대화의 전반적인 흐름과 맥락을 바탕으로 아이의 감정 상태를 분석해줘.\n\n"
+
+    "## 주의사항\n"
+    "- '응', '아니' 같은 짧은 대답은 앞선 대화 맥락에서 해석해야 해.\n"
+    "  예: AI가 '무서웠어?'라고 물었을 때 아이가 '응'이라고 했다면, 공포로 해석해.\n"
+    "- AI의 질문과 아이의 대답을 함께 활용해서 감정 맥락을 파악해.\n"
+    "- 대화 전체에서 나타나는 감정의 흐름을 종합적으로 평가해.\n\n"
+
+    "## 전체 대화 기록\n"
+    "{conversation_text}\n\n"
+
+    "## 지침\n"
+    f"아래 {len(_EMOTION_LABELS)}개의 감정 레이블 중 대화에서 가장 두드러진 감정 3개를 선택해.\n"
+    "선택한 3개 감정의 비율(소수점 두 자리)이 합산하여 정확히 1.0이 되도록 작성해.\n"
+    "그리고 아이의 전반적인 감정 상태를 2~3문장으로 요약해줘.\n\n"
+    f"감정 레이블: {_labels_line}\n\n"
+
+    "반드시 아래 JSON 형식만 출력하라. 다른 텍스트는 포함하지 마.\n"
+    "{{\n"
+    "  \"emotion_scores\": [\n"
+    "    {{\"emotion\": \"감정1\", \"score\": 0.00}},\n"
+    "    {{\"emotion\": \"감정2\", \"score\": 0.00}},\n"
+    "    {{\"emotion\": \"감정3\", \"score\": 0.00}}\n"
+    "  ],\n"
+    "  \"summary_comment\": \"이번 주 아이의 감정 상태 요약 ...\"\n"
+    "}}\n"
+)

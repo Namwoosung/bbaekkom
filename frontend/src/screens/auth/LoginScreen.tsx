@@ -21,13 +21,18 @@ import { useAuthStore } from '../../store/useAuthStore';
 import type { ScreenName } from '../../types/navigation';
 
 type LoginScreenProps = {
+  noticeMessage?: string;
   onLogin: () => void;
   navigate: (screen: ScreenName) => void;
 };
 
 type NewUserStep = 'none' | 'notification' | 'pin';
 
-export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
+export default function LoginScreen({
+  noticeMessage = '',
+  onLogin,
+  navigate,
+}: LoginScreenProps) {
   const [isKakaoLoading, setIsKakaoLoading] = useState(false);
   const [kakaoLoginError, setKakaoLoginError] = useState('');
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -261,6 +266,11 @@ export default function LoginScreen({ onLogin, navigate }: LoginScreenProps) {
           <Text className="text-center font-bold text-lg leading-relaxed text-zinc-700">
             우리 아이만의 사물 친구를 만나보세요
           </Text>
+          {noticeMessage ? (
+            <Text className="mt-4 text-center font-bold text-sm text-error">
+              {noticeMessage}
+            </Text>
+          ) : null}
         </View>
 
         <View className="mt-4 flex-1 items-center justify-start px-2">

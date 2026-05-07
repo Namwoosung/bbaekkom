@@ -37,6 +37,7 @@ import { useImageUploadModalStore } from './src/store/useImageUploadModalStore';
 import { useObjectPhotoStore } from './src/store/useObjectPhotoStore';
 import type { ReportVisibleMonth } from './src/types/report';
 import type { ScreenName } from './src/types/navigation';
+import { validateImageAsset } from './src/utils/imageValidation';
 
 function App() {
   const isDarkMode = useColorScheme() === 'dark';
@@ -202,16 +203,13 @@ function AppContent() {
     activeScreen !== 'ChatReportDetail' &&
     activeScreen !== 'ChatDetail';
 
-  const handleImagePickerResponse = (result: ImagePickerResponse) => {
+  const handleImagePickerResponse = async (result: ImagePickerResponse) => {
     if (result.didCancel) {
       return;
     }
 
     if (result.errorCode) {
-      Alert.alert(
-        '이미지 선택 실패',
-        result.errorMessage ?? '이미지를 선택하지 못했어요.',
-      );
+      Alert.alert('이미지 선택 실패', '이미지를 선택하지 못했어요.');
       return;
     }
 
@@ -222,8 +220,25 @@ function AppContent() {
       return;
     }
 
-    setSelectedImage(image);
-    navigate('ObjectPhotoConfirm');
+    try {
+      const validation = await validateImageAsset(image);
+
+      if (!validation.isValid) {
+        Alert.alert('이미지 선택 실패', validation.message);
+        return;
+      }
+
+      setSelectedImage({
+        ...image,
+        type: validation.mimeType,
+      });
+      navigate('ObjectPhotoConfirm');
+    } catch {
+      Alert.alert(
+        '이미지 선택 실패',
+        '이미지 파일을 확인하지 못했어요. 다시 선택해 주세요.',
+      );
+    }
   };
 
   const handleCameraPress = async () => {
@@ -235,7 +250,7 @@ function AppContent() {
       saveToPhotos: false,
     });
 
-    handleImagePickerResponse(result);
+    await handleImagePickerResponse(result);
   };
 
   const handleImageUploadPress = async () => {
@@ -247,7 +262,7 @@ function AppContent() {
       selectionLimit: 1,
     });
 
-    handleImagePickerResponse(result);
+    await handleImagePickerResponse(result);
   };
 
   if (authStatus === 'checking') {

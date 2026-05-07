@@ -172,8 +172,8 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
     <View className="flex-1 bg-background-base">
       <Animated.View className="flex-1" style={animatedStyle}>
         {/* Profile Representative Card */}
-        <View className="mb-6 px-6 pt-12">
-          <View className="rounded-[40px] border border-black/5 bg-white p-8 shadow-sm">
+        <View>
+          <View className="bg-white p-8">
             <View className="flex-row items-center justify-between">
               <Pressable
                 accessibilityLabel="프로필 수정 열기"
@@ -213,8 +213,8 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
         </View>
 
         {/* Menu Section */}
-        <View className="flex-1 pt-2">
-          <View className="mb-6">
+        <View className="flex-1">
+          <View className="my-6">
             <MyPageMenuItem
               label="리포트 보기"
               onPress={() => navigate('Report')}
@@ -226,8 +226,7 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
               showChevron
             />
           </View>
-
-          <View className="mt-auto pb-10">
+          <View>
             <MyPageMenuItem
               label={logoutMutation.isPending ? '로그아웃 중...' : '로그아웃'}
               onPress={logoutMutation.isPending ? undefined : handleLogout}
@@ -278,12 +277,7 @@ function getAgeInMonths(birthDate: string | null | undefined) {
 }
 
 function getCardTone(index: number): ProfileColorTone {
-  const tones: ProfileColorTone[] = [
-    'blue',
-    'yellow',
-    'pink',
-    'green',
-  ];
+  const tones: ProfileColorTone[] = ['blue', 'yellow', 'pink', 'green'];
   return tones[index % tones.length];
 }
 

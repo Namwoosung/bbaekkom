@@ -127,7 +127,10 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
     }
 
     setPinModalErrorMessage(
-      getApiErrorMessage(verifyPinMutation.error, '현재 PIN이 일치하지 않아요.'),
+      getApiErrorMessage(
+        verifyPinMutation.error,
+        '현재 PIN이 일치하지 않아요.',
+      ),
     );
   }, [
     setPinModalErrorMessage,
@@ -164,12 +167,12 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
       <DetailHeader title="설정" onBack={() => navigate('Profile')} />
 
       <Animated.ScrollView
-        className="flex-1 pt-6"
+        className="flex-1"
         showsVerticalScrollIndicator={false}
         style={animatedStyle}
       >
-        <SettingsSection title="일반">
-          <View className="min-h-16 flex-row items-center justify-between px-6 py-5">
+        <SettingsSection title="알림">
+          <View className="min-h-16 flex-row items-center justify-between bg-white px-8 py-5">
             <Text className="font-bold text-lg text-black">앱 알림</Text>
             <SettingToggle
               value={isNotificationEnabled}
@@ -195,7 +198,7 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
         <SettingsSection title="서비스 정보">
           <View className="min-h-16 flex-row items-center justify-between px-8 py-5">
             <Text className="font-bold text-lg text-black">앱 버전</Text>
-            <Text className="font-bold text-lg text-black/40">v 1.0.0</Text>
+            <Text className="text-lg text-black/40">v 1.0.0</Text>
           </View>
         </SettingsSection>
 
@@ -219,12 +222,9 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
   );
 }
 
-function SettingsSection({
-  title,
-  children,
-}: SettingsSectionProps) {
+function SettingsSection({ title, children }: SettingsSectionProps) {
   return (
-    <View className="mb-8">
+    <View className="mb-6 bg-white py-4">
       <Text className="mb-3 px-8 font-bold text-lg text-black/30">{title}</Text>
       <View>{children}</View>
     </View>

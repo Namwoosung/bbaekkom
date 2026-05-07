@@ -12,6 +12,14 @@ services:
       - ../.env
     environment:
       - TZ=Asia/Seoul
+      - HF_HOME=/root/.cache/huggingface
+      - TRANSFORMERS_CACHE=/root/.cache/huggingface/transformers
+      - TORCH_HOME=/root/.cache/torch
+      - XDG_CACHE_HOME=/root/.cache
+    volumes:
+      - bbaekkom-ai-huggingface-cache:/root/.cache/huggingface
+      - bbaekkom-ai-torch-cache:/root/.cache/torch
+      - bbaekkom-ai-ultralytics-cache:/root/.config/Ultralytics
     restart: unless-stopped
     deploy:
       resources:
@@ -20,3 +28,8 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+
+volumes:
+  bbaekkom-ai-huggingface-cache:
+  bbaekkom-ai-torch-cache:
+  bbaekkom-ai-ultralytics-cache:

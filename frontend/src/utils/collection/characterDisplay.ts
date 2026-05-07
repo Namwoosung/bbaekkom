@@ -23,14 +23,16 @@ export function getCharacterDescription(
   character: CharacterDetail | CharacterSummary,
 ) {
   if (isCharacterDetail(character) && character.objectName) {
-    return `${character.objectName}에서 태어난 ${character.characterName}이에요.`;
+    return `${character.objectName}에서 태어난 ${getCharacterName(character)}이에요.`;
   }
 
   return '아이와 대화하며 조금씩 친해지는 캐릭터예요.';
 }
 
-export function getCharacterSettingsDescription(characterName: string) {
-  return `${characterName}${getParticle(characterName, '이', '가')} 아이와 대화하면서 알려줄 내용이나 지켜야 할 내용을 정해주세요.`;
+export function getCharacterSettingsDescription(characterName: string | null) {
+  const name = getDisplayText(characterName, '친구');
+
+  return `${name}${getParticle(name, '이', '가')} 아이와 대화하면서 알려줄 내용이나 지켜야 할 내용을 정해주세요.`;
 }
 
 export function getCharacterMinutes(
@@ -68,10 +70,14 @@ export function getPastelCardClassName(index: number) {
 }
 
 export function getParticle(
-  text: string,
+  text: string | null | undefined,
   withBatchim: string,
   withoutBatchim: string,
 ) {
+  if (!text) {
+    return withoutBatchim;
+  }
+
   const lastCharCode = text.charCodeAt(text.length - 1);
   const hangulBaseCode = 0xac00;
   const hangulEndCode = 0xd7a3;
@@ -85,12 +91,31 @@ export function getParticle(
     : withBatchim;
 }
 
+function getCharacterName(character: CharacterDetail | CharacterSummary) {
+  return getDisplayText(character.characterName, '친구');
+}
+
+function getDisplayText(text: string | null | undefined, fallback: string) {
+  return text?.trim() || fallback;
+}
+
 export const PASTEL_CARD_CLASS_NAMES = ['bg-background-yellow/40'];
 
 export const HERO_MESSAGE_TEMPLATES = [
-  (name: string) => `${name}${getParticle(name, '이', '가')} 심심해해요`,
-  (name: string) => `${name}${getParticle(name, '이', '가')} 기다리고 있어요`,
-  (name: string) => `${name}${getParticle(name, '이', '가')} 같이 놀고 싶대요`,
-  (name: string) =>
-    `${name}${getParticle(name, '이', '가')} 이야기를 들려달래요`,
+  (name: string | null) => {
+    const displayName = getDisplayText(name, '친구');
+    return `${displayName}${getParticle(displayName, '이', '가')} 심심해해요`;
+  },
+  (name: string | null) => {
+    const displayName = getDisplayText(name, '친구');
+    return `${displayName}${getParticle(displayName, '이', '가')} 기다리고 있어요`;
+  },
+  (name: string | null) => {
+    const displayName = getDisplayText(name, '친구');
+    return `${displayName}${getParticle(displayName, '이', '가')} 같이 놀고 싶대요`;
+  },
+  (name: string | null) => {
+    const displayName = getDisplayText(name, '친구');
+    return `${displayName}${getParticle(displayName, '이', '가')} 이야기를 들려달래요`;
+  },
 ];

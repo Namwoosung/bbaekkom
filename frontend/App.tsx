@@ -49,7 +49,12 @@ function App() {
   return (
     <SafeAreaProvider>
       <QueryProvider>
-        <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
+        <StatusBar
+          backgroundColor="#FFFFFF"
+          barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+          hidden={false}
+          translucent={false}
+        />
         <AppContent />
       </QueryProvider>
     </SafeAreaProvider>
@@ -260,10 +265,7 @@ function AppContent() {
   }
 
   return (
-    <SafeAreaView
-      className="flex-1 bg-background-base"
-      edges={['top', 'bottom']}
-    >
+    <SafeAreaView className="flex-1 bg-white" edges={['top', 'bottom']}>
       <View className="flex-1">
         <View className="flex-1">
           <CurrentScreen

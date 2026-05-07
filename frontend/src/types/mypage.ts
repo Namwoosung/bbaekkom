@@ -68,11 +68,13 @@ export type ProfileColorTone = 'blue' | 'yellow' | 'pink' | 'green';
 
 export type ProfileAvatarProps = {
   colorTone?: ProfileColorTone;
+  faceSize?: 'default' | 'small';
   sizeClassName?: string;
 };
 
 export type ProfileFaceIconProps = {
   colorTone: ProfileColorTone;
+  faceSize: 'default' | 'small';
 };
 
 export type SettingToggleProps = {

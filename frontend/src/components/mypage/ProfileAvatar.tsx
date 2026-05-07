@@ -10,6 +10,7 @@ import type {
 
 function ProfileAvatar({
   colorTone = 'yellow',
+  faceSize = 'default',
   sizeClassName = 'h-28 w-28',
 }: ProfileAvatarProps) {
   return (
@@ -24,7 +25,7 @@ function ProfileAvatar({
         accessibilityRole="image"
         className={`${sizeClassName} items-center justify-center overflow-hidden rounded-full border-4 border-white ${PROFILE_BG_CLASS[colorTone]} shadow-sm`}
       >
-        <FaceIcon colorTone={colorTone} />
+        <FaceIcon colorTone={colorTone} faceSize={faceSize} />
       </View>
     </View>
   );
@@ -37,19 +38,34 @@ const PROFILE_BG_CLASS: Record<ProfileColorTone, string> = {
   green: 'bg-profile-green',
 };
 
-function FaceIcon({ colorTone }: ProfileFaceIconProps) {
+function FaceIcon({ colorTone, faceSize }: ProfileFaceIconProps) {
+  const size = FACE_ICON_SIZE[faceSize];
+
   switch (colorTone) {
     case 'blue':
-      return <Face1Icon height={48} width={78} />;
+      return <Face1Icon height={size.face1.height} width={size.face1.width} />;
     case 'yellow':
-      return <Face2Icon height={58} width={78} />;
+      return <Face2Icon height={size.face2.height} width={size.face2.width} />;
     case 'pink':
-      return <Face3Icon height={58} width={78} />;
+      return <Face3Icon height={size.face3.height} width={size.face3.width} />;
     case 'green':
-      return <Face1Icon height={48} width={78} />;
+      return <Face1Icon height={size.face1.height} width={size.face1.width} />;
     default:
-      return <Face1Icon height={48} width={78} />;
+      return <Face1Icon height={size.face1.height} width={size.face1.width} />;
   }
 }
+
+const FACE_ICON_SIZE = {
+  default: {
+    face1: { height: 48, width: 78 },
+    face2: { height: 58, width: 78 },
+    face3: { height: 58, width: 78 },
+  },
+  small: {
+    face1: { height: 28, width: 44 },
+    face2: { height: 34, width: 46 },
+    face3: { height: 34, width: 46 },
+  },
+};
 
 export default ProfileAvatar;

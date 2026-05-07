@@ -27,15 +27,11 @@ public class ReportGenerationScheduler {
             zone = "${report.generation.zone:Asia/Seoul}")
     public void generateWeeklyReports() {
         LocalDate generationDate = LocalDate.now(ZoneId.of(scheduleZone));
-        log.info("Weekly report generation started - generationDate: {}", generationDate);
+        log.info("(이번 주 주간 레포트 생성 요청 개수) Weekly report generation started - generationDate: {}", generationDate);
         WeeklyReportGenerationBatchResult result = reportGenerationService.generateWeeklyReports(generationDate);
         log.info(
-                "Weekly report generation finished - generationDate: {}, requestedCount: {}, completedCount: {}",
+                "(주간 레포트 요청/생성 개수) Weekly report generation finished - generationDate: {}, requestedCount: {}, completedCount: {}",
                 generationDate,
-                result.requestedCount(),
-                result.completedCount());
-        log.info(
-                "Weekly report generation summary - weeklyReportRequests: {}, weeklyReportCompleted: {}",
                 result.requestedCount(),
                 result.completedCount());
     }

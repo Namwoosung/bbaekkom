@@ -144,20 +144,13 @@ public class ReportGenerationService {
         Map<Long, List<String>> promptsByCharacterId = findPromptsByCharacterId(chatSessions);
 
         List<ReportAiGenerateRequest.ChatHistory> chatHistory = chatSessions.stream()
-                .map(chatSession -> createChatHistory(
+                .map(chatSession -> ReportAiGenerateRequest.ChatHistory.from(
                         chatSession,
                         messagesBySessionId.getOrDefault(chatSession.getId(), Collections.emptyList()),
                         promptsByCharacterId.getOrDefault(chatSession.getCharacter().getId(), Collections.emptyList())))
                 .toList();
 
-        return ReportAiGenerateRequest.builder()
-                .profileId(profile.getId())
-                .name(profile.getName())
-                .birthDate(profile.getBirthDate())
-                .gender(profile.getGender())
-                .developmentLevel(profile.getDevelopmentLevel())
-                .chatHistory(chatHistory)
-                .build();
+        return ReportAiGenerateRequest.from(profile, chatHistory);
     }
 
     private Map<Long, List<ChatMessage>> findMessagesBySessionId(List<ChatSession> chatSessions) {
@@ -183,39 +176,6 @@ public class ReportGenerationService {
                 .collect(Collectors.groupingBy(
                         hiddenPrompt -> hiddenPrompt.getCharacter().getId(),
                         Collectors.mapping(HiddenPrompt::getPrompt, Collectors.toList())));
-    }
-
-    private ReportAiGenerateRequest.ChatHistory createChatHistory(
-            ChatSession chatSession,
-            List<ChatMessage> messages,
-            List<String> hiddenPrompts) {
-        return ReportAiGenerateRequest.ChatHistory.builder()
-                .characterInfo(createCharacterInfo(chatSession, hiddenPrompts))
-                .chatSessionId(chatSession.getId())
-                .startAt(chatSession.getStartedAt())
-                .endAt(chatSession.getEndedAt())
-                .messages(messages.stream()
-                        .map(this::createMessage)
-                        .toList())
-                .build();
-    }
-
-    private ReportAiGenerateRequest.CharacterInfo createCharacterInfo(
-            ChatSession chatSession,
-            List<String> hiddenPrompts) {
-        return ReportAiGenerateRequest.CharacterInfo.builder()
-                .characterId(chatSession.getCharacter().getId())
-                .personalityName(chatSession.getCharacter().getPersonality().getPersonalityName())
-                .hiddenPrompt(hiddenPrompts)
-                .build();
-    }
-
-    private ReportAiGenerateRequest.Message createMessage(ChatMessage chatMessage) {
-        return ReportAiGenerateRequest.Message.builder()
-                .chatMessageId(chatMessage.getId())
-                .senderType(chatMessage.getSenderType())
-                .content(chatMessage.getContent())
-                .build();
     }
 
     private ReportAiGenerateResponse generateValidatedReport(

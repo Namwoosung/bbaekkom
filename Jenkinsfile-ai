@@ -18,7 +18,8 @@ pipeline {
         AI_SERVER_USER = "bbaekkom"
         AI_SERVER_IP = credentials('ai-server-ip')
 
-        DEPLOY_PATH = "/home/ubuntu/bbaekkom"
+        // {username}/{projectname}
+        DEPLOY_PATH = "/home/bbaekkom/bbaekkom" 
     }
 
     stages {

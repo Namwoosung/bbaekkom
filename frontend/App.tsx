@@ -30,16 +30,15 @@ import ChatReportDetailScreen from './src/screens/report/ChatReportDetailScreen'
 import WeeklyReportDetailScreen from './src/screens/report/WeeklyReportDetailScreen';
 import SettingsScreen from './src/screens/settings/SettingsScreen';
 import {
-  clearRefreshToken,
   getRefreshToken,
   saveRefreshToken,
 } from './src/services/authTokenStorage';
+import { clearAuthSession } from './src/services/authSession';
 import { useAuthStore } from './src/store/useAuthStore';
 import { useCaptureGuideModalStore } from './src/store/useCaptureGuideModalStore';
 import { useImageUploadModalStore } from './src/store/useImageUploadModalStore';
 import { useObjectPhotoStore } from './src/store/useObjectPhotoStore';
 import type { ReportVisibleMonth } from './src/types/report';
-import { useSelectedProfileStore } from './src/store/useSelectedProfileStore';
 import type { ScreenName } from './src/types/navigation';
 
 function App() {
@@ -81,10 +80,8 @@ function AppContent() {
     string | null
   >(null);
   const setAccessToken = useAuthStore((state) => state.setAccessToken);
-  const clearAccessToken = useAuthStore((state) => state.clearAccessToken);
-  const clearSelectedProfileId = useSelectedProfileStore(
-    (state) => state.clearSelectedProfileId,
-  );
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const authResetVersion = useAuthStore((state) => state.authResetVersion);
   const closeCaptureGuideModal = useCaptureGuideModalStore(
     (state) => state.close,
   );
@@ -123,16 +120,27 @@ function AppContent() {
           setNeedsPinSetup(true);
         }
       } catch {
-        clearAccessToken();
-        clearSelectedProfileId();
-        await clearRefreshToken();
+        await clearAuthSession();
       } finally {
         setIsBootstrappingAuth(false);
       }
     };
 
     bootstrapAuth();
-  }, [clearAccessToken, clearSelectedProfileId, setAccessToken]);
+  }, [setAccessToken]);
+
+  useEffect(() => {
+    if (isBootstrappingAuth || !isAuthenticated || accessToken) {
+      return;
+    }
+
+    setIsAuthenticated(false);
+    setNeedsPinSetup(false);
+    setPinErrorMessage('');
+    setActiveScreen('Login');
+    setSelectedWeeklyReportId(null);
+    setSelectedChatSessionId(null);
+  }, [accessToken, authResetVersion, isAuthenticated, isBootstrappingAuth]);
 
   const handleLogin = () => {
     setIsAuthenticated(true);

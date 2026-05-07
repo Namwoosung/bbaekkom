@@ -2,10 +2,10 @@ import EventSource, { type EventSourceEvent } from 'react-native-sse';
 import { BASE_URL } from '../api';
 import { refreshAccessToken } from '../auth/refreshAccessToken';
 import {
-  clearRefreshToken,
   getRefreshToken,
   saveRefreshToken,
 } from '../../services/authTokenStorage';
+import { clearAuthSession } from '../../services/authSession';
 import { useAuthStore } from '../../store/useAuthStore';
 import type {
   ChatConversationEvent,
@@ -64,9 +64,7 @@ export function subscribeConversation({
         if (!didClose) {
           didClose = true;
           onError?.(
-            error instanceof Error
-              ? error
-              : new Error('SSE connection error.'),
+            error instanceof Error ? error : new Error('SSE connection error.'),
           );
           eventSource.close();
         }
@@ -168,6 +166,5 @@ async function refreshAuthToken() {
 }
 
 async function clearAuthState() {
-  useAuthStore.getState().clearAccessToken();
-  await clearRefreshToken();
+  await clearAuthSession();
 }

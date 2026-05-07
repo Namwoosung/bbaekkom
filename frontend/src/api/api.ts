@@ -2,10 +2,10 @@ import { API_BASE_URL } from '@env';
 import axios, { AxiosHeaders } from 'axios';
 import { tokenRefreshClient } from './auth/tokenRefreshClient';
 import {
-  clearRefreshToken,
   getRefreshToken,
   saveRefreshToken,
 } from '../services/authTokenStorage';
+import { clearAuthSession } from '../services/authSession';
 import { useAuthStore } from '../store/useAuthStore';
 
 declare module 'axios' {
@@ -58,8 +58,7 @@ async function requestTokenRefresh(refreshToken: string) {
 }
 
 async function clearAuthState() {
-  useAuthStore.getState().clearAccessToken();
-  await clearRefreshToken();
+  await clearAuthSession();
 }
 
 api.interceptors.response.use(

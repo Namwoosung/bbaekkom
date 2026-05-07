@@ -11,7 +11,6 @@ import static org.mockito.Mockito.when;
 
 import com.samulnori.bbaekkom.common.enums.Gender;
 import com.samulnori.bbaekkom.common.enums.SenderType;
-import com.samulnori.bbaekkom.common.util.OwnershipValidator;
 import com.samulnori.bbaekkom.domain.character.entity.Character;
 import com.samulnori.bbaekkom.domain.character.entity.HiddenPrompt;
 import com.samulnori.bbaekkom.domain.character.entity.Personality;
@@ -76,8 +75,6 @@ class ReportGenerationServiceTest {
     @Mock
     private TransactionTemplate transactionTemplate;
     @Mock
-    private OwnershipValidator ownershipValidator;
-    @Mock
     private Profile profile;
 
     private ReportGenerationService reportGenerationService;
@@ -96,8 +93,7 @@ class ReportGenerationServiceTest {
                 reportDevelopmentLevelRepository,
                 emotionRepository,
                 reportAiClient,
-                transactionTemplate,
-                ownershipValidator);
+                transactionTemplate);
 
         when(profile.getId()).thenReturn(1L);
         when(transactionTemplate.execute(any())).thenAnswer(invocation -> {

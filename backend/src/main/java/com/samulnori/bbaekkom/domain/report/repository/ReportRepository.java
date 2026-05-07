@@ -36,9 +36,4 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
             Long profileId,
             LocalDate periodStartDate,
             LocalDate periodEndDate);
-
-    Optional<Report> findFirstByProfileIdAndPeriodStartDateAndPeriodEndDateOrderByIdDesc(
-            Long profileId,
-            LocalDate periodStartDate,
-            LocalDate periodEndDate);
 }

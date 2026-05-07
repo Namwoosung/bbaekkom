@@ -3,7 +3,6 @@ package com.samulnori.bbaekkom.domain.report.service;
 import com.samulnori.bbaekkom.common.enums.Category;
 import com.samulnori.bbaekkom.common.exception.BbaekkomException;
 import com.samulnori.bbaekkom.common.exception.ErrorCode;
-import com.samulnori.bbaekkom.common.util.OwnershipValidator;
 import com.samulnori.bbaekkom.domain.character.entity.HiddenPrompt;
 import com.samulnori.bbaekkom.domain.character.repository.HiddenPromptRepository;
 import com.samulnori.bbaekkom.domain.chat.entity.ChatMessage;
@@ -15,7 +14,6 @@ import com.samulnori.bbaekkom.domain.profile.repository.ProfileRepository;
 import com.samulnori.bbaekkom.domain.report.client.ReportAiClient;
 import com.samulnori.bbaekkom.domain.report.client.dto.request.ReportAiGenerateRequest;
 import com.samulnori.bbaekkom.domain.report.client.dto.response.ReportAiGenerateResponse;
-import com.samulnori.bbaekkom.domain.report.dto.response.WeeklyReportGenerationResponse;
 import com.samulnori.bbaekkom.domain.report.entity.Emotion;
 import com.samulnori.bbaekkom.domain.report.entity.Report;
 import com.samulnori.bbaekkom.domain.report.entity.ReportDevelopmentLevel;
@@ -61,7 +59,6 @@ public class ReportGenerationService {
     private final EmotionRepository emotionRepository;
     private final ReportAiClient reportAiClient;
     private final TransactionTemplate transactionTemplate;
-    private final OwnershipValidator ownershipValidator;
 
     public WeeklyReportGenerationBatchResult generateWeeklyReports(LocalDate generationDate) {
         ReportPeriod reportPeriod = ReportPeriod.from(generationDate);
@@ -78,33 +75,12 @@ public class ReportGenerationService {
                 counter.getCompletedCount());
     }
 
-    public WeeklyReportGenerationResponse generateWeeklyReport(
-            Long userId,
-            Long profileId,
-            LocalDate generationDate) {
-        ReportPeriod reportPeriod = ReportPeriod.from(generationDate);
-        Profile profile = ownershipValidator.validateProfileOwner(profileId, userId);
-
-        List<ChatSession> chatSessions = chatSessionRepository.findEndedSessionsByProfileIdAndEndedAtRange(
-                profile.getId(),
-                reportPeriod.periodStartDateTime(),
-                reportPeriod.periodEndExclusiveDateTime());
-        if (chatSessions.isEmpty()) {
-            return createSkippedResponse(profile, reportPeriod, "NO_ENDED_CHAT_SESSIONS");
-        }
-
-        return generateWeeklyReport(profile, reportPeriod, chatSessions, null);
-    }
-
     private void generateWeeklyReportSafely(
             Profile profile,
             ReportPeriod reportPeriod,
             WeeklyReportGenerationCounter counter) {
         try {
-            WeeklyReportGenerationResponse response = generateWeeklyReportIfNeeded(profile, reportPeriod, counter);
-            if (response != null && Boolean.TRUE.equals(response.getGenerated())) {
-                counter.increaseCompletedCount();
-            }
+            generateWeeklyReportIfNeeded(profile, reportPeriod, counter);
         } catch (RuntimeException e) {
             log.warn(
                     "Weekly report generation failed - profileId: {}, periodStartDate: {}, periodEndDate: {}",
@@ -115,7 +91,7 @@ public class ReportGenerationService {
         }
     }
 
-    private WeeklyReportGenerationResponse generateWeeklyReportIfNeeded(
+    private void generateWeeklyReportIfNeeded(
             Profile profile,
             ReportPeriod reportPeriod,
             WeeklyReportGenerationCounter counter) {
@@ -123,7 +99,7 @@ public class ReportGenerationService {
                 profile.getId(),
                 reportPeriod.periodStartDate(),
                 reportPeriod.periodEndDate())) {
-            return createAlreadyExistsResponse(profile, reportPeriod);
+            return;
         }
 
         List<ChatSession> chatSessions = chatSessionRepository.findEndedSessionsByProfileIdAndEndedAtRange(
@@ -131,13 +107,13 @@ public class ReportGenerationService {
                 reportPeriod.periodStartDateTime(),
                 reportPeriod.periodEndExclusiveDateTime());
         if (chatSessions.isEmpty()) {
-            return createSkippedResponse(profile, reportPeriod, "NO_ENDED_CHAT_SESSIONS");
+            return;
         }
 
-        return generateWeeklyReport(profile, reportPeriod, chatSessions, counter);
+        generateWeeklyReport(profile, reportPeriod, chatSessions, counter);
     }
 
-    private WeeklyReportGenerationResponse generateWeeklyReport(
+    private void generateWeeklyReport(
             Profile profile,
             ReportPeriod reportPeriod,
             List<ChatSession> chatSessions,
@@ -146,18 +122,21 @@ public class ReportGenerationService {
         ReportAiGenerateRequest request = createRequest(profile, chatSessions);
         if (counter != null) {
             counter.increaseRequestedCount();
+            log.info(
+                    "Weekly report generation request - profileId: {}, requestedCount: {}",
+                    profile.getId(),
+                    counter.getRequestedCount());
         }
         ReportAiGenerateResponse response = generateValidatedReport(profile, request);
-        Report report = transactionTemplate.execute(
+        transactionTemplate.execute(
                 status -> saveReport(profile, reportPeriod, chatSessions, response));
-        return WeeklyReportGenerationResponse.builder()
-                .profileId(profile.getId())
-                .reportId(report == null ? null : report.getId())
-                .periodStartDate(reportPeriod.periodStartDate())
-                .periodEndDate(reportPeriod.periodEndDate())
-                .generated(true)
-                .reason("GENERATED")
-                .build();
+        if (counter != null) {
+            counter.increaseCompletedCount();
+            log.info(
+                    "Weekly report generation progress - completedCount: {}/{}",
+                    counter.getCompletedCount(),
+                    counter.getRequestedCount());
+        }
     }
 
     private ReportAiGenerateRequest createRequest(Profile profile, List<ChatSession> chatSessions) {
@@ -431,40 +410,6 @@ public class ReportGenerationService {
                 developmentStatus.getSentenceCompletenessPct(),
                 developmentStatus.getContextUnderstandingScore(),
                 developmentStatus.getMluScore()));
-    }
-
-    private WeeklyReportGenerationResponse createSkippedResponse(
-            Profile profile,
-            ReportPeriod reportPeriod,
-            String reason) {
-        return WeeklyReportGenerationResponse.builder()
-                .profileId(profile.getId())
-                .reportId(null)
-                .periodStartDate(reportPeriod.periodStartDate())
-                .periodEndDate(reportPeriod.periodEndDate())
-                .generated(false)
-                .reason(reason)
-                .build();
-    }
-
-    private WeeklyReportGenerationResponse createAlreadyExistsResponse(
-            Profile profile,
-            ReportPeriod reportPeriod) {
-        Long reportId = reportRepository.findFirstByProfileIdAndPeriodStartDateAndPeriodEndDateOrderByIdDesc(
-                        profile.getId(),
-                        reportPeriod.periodStartDate(),
-                        reportPeriod.periodEndDate())
-                .map(Report::getId)
-                .orElse(null);
-
-        return WeeklyReportGenerationResponse.builder()
-                .profileId(profile.getId())
-                .reportId(reportId)
-                .periodStartDate(reportPeriod.periodStartDate())
-                .periodEndDate(reportPeriod.periodEndDate())
-                .generated(false)
-                .reason("ALREADY_EXISTS")
-                .build();
     }
 
     private record ReportPeriod(

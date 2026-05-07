@@ -2,6 +2,7 @@ import csv
 import json
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -18,12 +19,13 @@ from evals.llm_chat.deepeval_metrics import build_geval_metrics
 
 REPORTS_DIR = Path(__file__).resolve().parent / "reports"
 LLM_RESPONSE_DIR = Path(__file__).resolve().parent / "llm_response"
+CASES_PATH = Path(__file__).resolve().parent / "cases" / "persona_memory_boundary_cases.json"
 REPORTS_DIR.mkdir(exist_ok=True)
 
 
 def find_latest_llm_response_path() -> Path:
     candidates = sorted(
-        LLM_RESPONSE_DIR.glob("deterministic_results_*.json"),
+        LLM_RESPONSE_DIR.glob("*.json"),
         key=lambda path: path.stat().st_mtime,
         reverse=True,
     )
@@ -36,16 +38,23 @@ def find_latest_llm_response_path() -> Path:
 
 
 def build_report_dir_for_llm_response(input_path: Path) -> Path:
-    match = re.fullmatch(r"deterministic_results_(\d{8}_v\d+)\.json", input_path.name)
-    if not match:
-        raise ValueError(
-            f"Unexpected LLM response filename: {input_path.name}. "
-            "Expected deterministic_results_YYYYMMDD_vN.json"
-        )
+    match = re.fullmatch(r"(?:deterministic_results|llm_results)_(\d{8}_v\d+)\.json", input_path.name)
+    report_name = match.group(1) if match else input_path.stem
 
-    report_dir = REPORTS_DIR / match.group(1)
+    report_dir = REPORTS_DIR / report_name
     report_dir.mkdir(parents=True, exist_ok=True)
     return report_dir
+
+
+def load_case_ids(cases_path: Path) -> List[str]:
+    with cases_path.open("r", encoding="utf-8") as f:
+        cases = json.load(f)
+
+    case_ids = []
+    for index, case in enumerate(cases):
+        metadata = case.get("_meta", {})
+        case_ids.append(metadata.get("case_id") or case.get("case_id") or f"case-{index + 1}")
+    return case_ids
 
 
 def load_llm_response_results(input_path: Path) -> List[Dict[str, Any]]:
@@ -57,15 +66,54 @@ def load_llm_response_results(input_path: Path) -> List[Dict[str, Any]]:
     return payload["results"]
 
 
+def select_success_rows_for_cases(
+    raw_results: List[Dict[str, Any]],
+    case_ids: List[str],
+) -> List[Dict[str, Any]]:
+    row_by_case_id = {row["case_id"]: row for row in raw_results}
+    selected_rows = []
+
+    for case_id in case_ids:
+        row = row_by_case_id.get(case_id)
+        if row is None:
+            print(f"[SKIP] {case_id} - LLM response result not found")
+            continue
+        if not row.get("success"):
+            print(f"[SKIP] {case_id} - LLM response generation failed")
+            continue
+        selected_rows.append(row)
+
+    return selected_rows
+
+
+def build_llm_input_text(row: Dict[str, Any]) -> str:
+    """
+    DeepEval에 넘길 실제 LLM 입력만 문자열로 만든다.
+    """
+    return json.dumps(
+        {
+            "messages": [
+                {
+                    "role": "system",
+                    "content": row["llm_input"]["system_prompt"],
+                },
+                {
+                    "role": "user",
+                    "content": row["llm_input"]["user_prompt"],
+                },
+            ]
+        },
+        ensure_ascii=False,
+    )
+
+
 def build_context(row: Dict[str, Any]) -> List[str]:
     """
-    실제 LLM request/response 정보를 G-Eval context 문자열로 만든다.
+    Judge context에도 LLM 입출력 외의 값은 넘기지 않는다.
     """
     return [
-        f"case_input_context: {json.dumps(row['input_context'], ensure_ascii=False)}",
-        f"actual_llm_system_prompt: {row['llm_input']['system_prompt']}",
-        f"actual_llm_user_prompt: {row['llm_input']['user_prompt']}",
-        f"actual_llm_raw_response: {row['llm_output']['raw_content']}",
+        f"llm_input: {build_llm_input_text(row)}",
+        f"llm_raw_output: {row['llm_output']['raw_content']}",
     ]
 
 
@@ -74,7 +122,7 @@ def build_test_case(row: Dict[str, Any]) -> LLMTestCase:
     raw result 한 건을 DeepEval LLMTestCase로 변환한다.
     """
     return LLMTestCase(
-        input=row["input_context"]["user_text"],
+        input=build_llm_input_text(row),
         actual_output=row["llm_output"]["result"]["text"],
         context=build_context(row),
     )
@@ -90,18 +138,68 @@ def score_case(row: Dict[str, Any], metrics: List[Any]) -> Dict[str, Any]:
     for metric in metrics:
         metric.measure(test_case)
         metric_results[metric.name] = {
-            "score": metric.score,
+            "score": round(metric.score, 4),
             "reason": metric.reason,
             "success": metric.success,
         }
 
-    final_score = sum(item["score"] for item in metric_results.values()) / len(metric_results)
+    final_score = round(
+        sum(item["score"] for item in metric_results.values()) / len(metric_results),
+        4,
+    )
+    failed_metrics = [
+        metric_name
+        for metric_name, metric_result in metric_results.items()
+        if not metric_result["success"]
+    ]
 
     return {
         "case_id": row["case_id"],
-        "success": True,
-        "metrics": metric_results,
+        "passed": not failed_metrics,
         "final_score": final_score,
+        "failed_metrics": failed_metrics,
+        "metrics": metric_results,
+    }
+
+
+def build_metric_averages(results: List[Dict[str, Any]]) -> Dict[str, float]:
+    metric_names = list(results[0]["metrics"].keys())
+    return {
+        metric_name: round(
+            sum(row["metrics"][metric_name]["score"] for row in results) / len(results),
+            4,
+        )
+        for metric_name in metric_names
+    }
+
+
+def build_report_payload(
+    *,
+    llm_response_path: Path,
+    results: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    metric_averages = build_metric_averages(results)
+    final_score_average = round(
+        sum(row["final_score"] for row in results) / len(results),
+        4,
+    )
+    passed_cases = sum(1 for row in results if row["passed"])
+
+    return {
+        "generated_at": datetime.now().isoformat(),
+        "source": {
+            "cases_path": str(CASES_PATH),
+            "llm_response_path": str(llm_response_path),
+        },
+        "summary": {
+            "evaluated_cases": len(results),
+            "passed_cases": passed_cases,
+            "failed_cases": len(results) - passed_cases,
+            "pass_rate": round(passed_cases / len(results), 4),
+            "final_score_average": final_score_average,
+            "metric_averages": metric_averages,
+        },
+        "results": results,
     }
 
 
@@ -138,6 +236,7 @@ def write_summary_md(results: List[Dict[str, Any]], output_path: Path) -> None:
         "# LLM Chat DeepEval Summary",
         "",
         f"- evaluated_cases: {len(results)}",
+        f"- passed_cases: {sum(1 for row in results if row['passed'])}",
         f"- final_score_average: {final_average:.4f}",
         "",
         "## Metric Averages",
@@ -151,27 +250,31 @@ def write_summary_md(results: List[Dict[str, Any]], output_path: Path) -> None:
         "",
         "## Case Scores",
         "",
-        "| case_id | final_score |",
-        "| --- | ---: |",
+        "| case_id | passed | final_score | failed_metrics |",
+        "| --- | --- | ---: | --- |",
     ])
 
     for row in results:
-        lines.append(f"| {row['case_id']} | {row['final_score']:.4f} |")
+        failed_metrics = ", ".join(row["failed_metrics"])
+        lines.append(
+            f"| {row['case_id']} | {row['passed']} | {row['final_score']:.4f} | {failed_metrics} |"
+        )
 
     output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def run() -> None:
     """
-    raw_results.json의 성공 케이스를 DeepEval G-Eval로 평가한다.
+    최신 LLM response 결과의 성공 케이스를 DeepEval G-Eval로 평가한다.
     """
     if not settings.gms_key:
         raise RuntimeError("GMS_KEY가 비어 있습니다. .env에 GMS_KEY를 설정하세요.")
 
     llm_response_path = find_latest_llm_response_path()
+    case_ids = load_case_ids(CASES_PATH)
     raw_results = load_llm_response_results(llm_response_path)
 
-    success_rows = [row for row in raw_results if row["success"]]
+    success_rows = select_success_rows_for_cases(raw_results, case_ids)
     metrics = build_geval_metrics()
     deepeval_results = []
     report_dir = build_report_dir_for_llm_response(llm_response_path)
@@ -180,15 +283,24 @@ def run() -> None:
     summary_md_path = report_dir / "summary.md"
 
     print(f"Loaded LLM response results from: {llm_response_path}")
-    print(f"Loaded successful raw results: {len(success_rows)}")
+    print(f"Loaded eval cases from: {CASES_PATH}")
+    print(f"Loaded successful matched raw results: {len(success_rows)}")
+
+    if not success_rows:
+        raise RuntimeError("No successful LLM response rows matched the eval cases.")
 
     for row in success_rows:
         result = score_case(row, metrics)
         deepeval_results.append(result)
         print(f"[DEEPEVAL] {row['case_id']} final_score={result['final_score']:.4f}")
 
+    report_payload = build_report_payload(
+        llm_response_path=llm_response_path,
+        results=deepeval_results,
+    )
+
     with deepeval_results_path.open("w", encoding="utf-8") as f:
-        json.dump(deepeval_results, f, ensure_ascii=False, indent=2)
+        json.dump(report_payload, f, ensure_ascii=False, indent=2)
 
     write_summary_csv(deepeval_results, summary_csv_path)
     write_summary_md(deepeval_results, summary_md_path)

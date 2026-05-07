@@ -30,10 +30,10 @@ function MyPageMenuItem({
   };
 
   return (
-    <View className="mb-3 px-6">
+    <View>
       <AnimatedPressable
         accessibilityRole={onPress ? 'button' : undefined}
-        className="min-h-16 flex-row items-center justify-between rounded-2xl bg-white px-6 py-5 shadow-sm active:bg-zinc-50/50"
+        className="min-h-16 flex-row items-center justify-between bg-white px-8 py-5 active:bg-zinc-50/50"
         disabled={!onPress}
         onPress={onPress}
         onPressIn={handlePressIn}

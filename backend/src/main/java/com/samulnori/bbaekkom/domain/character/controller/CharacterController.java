@@ -8,7 +8,7 @@ import com.samulnori.bbaekkom.domain.character.dto.response.CharacterCreateConfi
 import com.samulnori.bbaekkom.domain.character.dto.response.CharacterDetailResponse;
 import com.samulnori.bbaekkom.domain.character.dto.response.CharacterNameUpdateResponse;
 import com.samulnori.bbaekkom.domain.character.dto.response.CharacterSummaryResponse;
-import com.samulnori.bbaekkom.domain.character.service.CharacterCreateConfirmService;
+import com.samulnori.bbaekkom.domain.character.service.CharacterCreateService;
 import com.samulnori.bbaekkom.domain.character.service.CharacterService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.*;
 public class CharacterController {
 
     private final CharacterService characterService;
-    private final CharacterCreateConfirmService characterCreateConfirmService;
+    private final CharacterCreateService characterCreateService;
 
     @PostMapping("")
     public ResponseEntity<ApiResponse<CharacterCreateConfirmResponse>> confirmCharacterCreation(
@@ -36,7 +36,7 @@ public class CharacterController {
             @PathVariable("profile_id") @Min(1) Long profileId,
             @RequestBody @Valid CharacterCreateConfirmRequest request) {
 
-        CharacterCreateConfirmResponse response = characterCreateConfirmService.confirmCharacterCreation(
+        CharacterCreateConfirmResponse response = characterCreateService.confirmCharacterCreation(
                 currentUserId,
                 profileId,
                 request);

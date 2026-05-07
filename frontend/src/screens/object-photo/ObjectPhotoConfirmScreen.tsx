@@ -1,12 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  Image,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, Image, Pressable, Text, TextInput, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 
@@ -15,12 +8,18 @@ import { createObjectCandidate } from '../../api/character/createObjectCandidate
 import { updateCharacterName } from '../../api/character/updateCharacterName';
 import type { ApiResponse } from '../../api/api';
 import CompositedCharacterArtwork from '../../components/character/CompositedCharacterArtwork';
+import DetailHeader from '../../components/common/DetailHeader';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useImageUploadModalStore } from '../../store/useImageUploadModalStore';
 import { useObjectPhotoStore } from '../../store/useObjectPhotoStore';
 import type { ScreenName } from '../../types/navigation';
 
 const MAX_CHARACTER_NAME_LENGTH = 20;
+
+const HARD_SHADOW_OFFSET = {
+  backgroundColor: 'rgba(0, 0, 0, 0.25)',
+  transform: [{ translateY: 4 }],
+};
 
 type ObjectPhotoConfirmScreenProps = {
   navigate: (screen: ScreenName) => void;
@@ -202,9 +201,11 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
   }
 
   return (
-    <View className="flex-1 bg-background-base px-4 py-8">
-      <View className="mt-4 flex-1 bg-white">
-        <View className="flex-1 items-center justify-center bg-background-base p-9">
+    <View className="flex-1 bg-background-base">
+      <DetailHeader title="캐릭터 생성" onBack={handleBackHomePress} />
+
+      <View className="flex-1 bg-background-base px-6 pb-9 pt-10">
+        <View className="flex-1 items-center justify-center overflow-hidden bg-background-base">
           {createdCharacter ? (
             <CompositedCharacterArtwork
               baseImageUrl={
@@ -213,13 +214,13 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
               }
               faceAssets={createdCharacter.faceAssets}
               facePosition={createdCharacter.facePosition}
-              size={280}
+              size={320}
             />
           ) : displayImageUri ? (
             <Image
               accessibilityRole="image"
-              className="h-full w-full"
-              resizeMode="contain"
+              className="h-full w-full rounded-2xl border-4 border-primary"
+              resizeMode="cover"
               source={{ uri: displayImageUri }}
             />
           ) : (
@@ -231,73 +232,80 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
           )}
         </View>
 
-        <View className="px-8 py-9">
-          <Text className="text-center font-extrabold text-lg text-black">
-            {getStatusText({
-              hasCandidate,
-              hasCreatedCharacter,
-              isCheckingCandidate,
-              isCreatingCharacter,
-              isSavingName,
-            })}
-          </Text>
-
-          {createdCharacter ? (
-            <View className="mt-5">
-              <TextInput
-                accessibilityLabel="캐릭터 이름"
-                className="rounded-2xl border-2 border-zinc-300 bg-white px-4 py-4 text-center font-extrabold text-xl text-black"
-                editable={!isSavingName}
-                maxLength={MAX_CHARACTER_NAME_LENGTH}
-                onChangeText={setCharacterName}
-                placeholder="이름을 지어주세요"
-                placeholderTextColor="rgba(0,0,0,0.35)"
-                returnKeyType="done"
-                value={characterName}
-              />
-              <Text className="mt-2 text-right font-bold text-xs text-black/35">
-                {trimmedName.length}/{MAX_CHARACTER_NAME_LENGTH}
-              </Text>
-            </View>
-          ) : candidate ? (
-            <Text className="mt-3 text-center font-bold text-sm text-black/45">
-              {candidate.objectName} · {Math.round(candidate.confidence * 100)}%
+        <View className="relative mt-8">
+          <View
+            className="absolute inset-0 rounded-2xl"
+            style={HARD_SHADOW_OFFSET}
+          />
+          <View className="rounded-2xl bg-white px-7 pb-8 pt-9">
+            <Text className="text-center font-extrabold text-lg text-black">
+              {getStatusText({
+                hasCandidate,
+                hasCreatedCharacter,
+                isCheckingCandidate,
+                isCreatingCharacter,
+                isSavingName,
+              })}
             </Text>
-          ) : null}
 
-          <View className="mt-8 gap-5">
-            {hasCreatedCharacter ? (
-              <ConfirmActionButton
-                disabled={!canSaveName}
-                label={isSavingName ? '이름 저장 중...' : '이름 정하기'}
-                onPress={() => nameMutation.mutate()}
-                variant="primary"
-              />
-            ) : (
-              <>
-                <ConfirmActionButton
-                  disabled={isBusy}
-                  label="다시 업로드"
-                  onPress={openImageUploadModal}
-                  variant="muted"
+            {createdCharacter ? (
+              <View className="mt-5 rounded-xl bg-primary/20 px-4 py-5">
+                <TextInput
+                  accessibilityLabel="캐릭터 이름"
+                  className="rounded-2xl border-2 border-zinc-300 bg-white px-4 py-4 text-center font-extrabold text-xl text-black"
+                  editable={!isSavingName}
+                  maxLength={MAX_CHARACTER_NAME_LENGTH}
+                  onChangeText={setCharacterName}
+                  placeholder="이름을 지어주세요"
+                  placeholderTextColor="rgba(0,0,0,0.35)"
+                  returnKeyType="done"
+                  value={characterName}
                 />
-                {hasCandidate ? (
+                <Text className="mt-2 text-right font-bold text-xs text-black/35">
+                  {trimmedName.length}/{MAX_CHARACTER_NAME_LENGTH}
+                </Text>
+              </View>
+            ) : candidate ? (
+              <Text className="mt-3 text-center font-bold text-sm text-black/45">
+                {candidate.objectName} ·{' '}
+                {Math.round(candidate.confidence * 100)}%
+              </Text>
+            ) : null}
+
+            <View className="mt-8 w-full items-stretch gap-5">
+              {hasCreatedCharacter ? (
+                <ConfirmActionButton
+                  disabled={!canSaveName}
+                  label={isSavingName ? '이름 저장 중...' : '이름 정하기'}
+                  onPress={() => nameMutation.mutate()}
+                  variant="primary"
+                />
+              ) : (
+                <>
                   <ConfirmActionButton
                     disabled={isBusy}
-                    label={isCreatingCharacter ? '캐릭터 생성 중...' : '확정'}
-                    onPress={handleConfirmPress}
-                    variant="primary"
+                    label="다시 업로드"
+                    onPress={openImageUploadModal}
+                    variant="muted"
                   />
-                ) : (
-                  <ConfirmActionButton
-                    disabled={isBusy}
-                    label={isCheckingCandidate ? '확인 중...' : '홈으로'}
-                    onPress={handleBackHomePress}
-                    variant="primary"
-                  />
-                )}
-              </>
-            )}
+                  {hasCandidate ? (
+                    <ConfirmActionButton
+                      disabled={isBusy}
+                      label={isCreatingCharacter ? '캐릭터 생성 중...' : '확정'}
+                      onPress={handleConfirmPress}
+                      variant="primary"
+                    />
+                  ) : (
+                    <ConfirmActionButton
+                      disabled={isBusy}
+                      label={isCheckingCandidate ? '확인 중...' : '홈으로'}
+                      onPress={handleBackHomePress}
+                      variant="primary"
+                    />
+                  )}
+                </>
+              )}
+            </View>
           </View>
         </View>
       </View>
@@ -320,12 +328,13 @@ function ConfirmActionButton({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled }}
+      className="w-full self-stretch"
       disabled={disabled}
       onPress={onPress}
     >
       {({ pressed }) => (
         <View
-          className={`items-center rounded-xl py-4 ${
+          className={`h-14 w-full items-center justify-center rounded-2xl ${
             variant === 'primary'
               ? pressed || disabled
                 ? 'bg-button-yellowPressed'
@@ -335,7 +344,7 @@ function ConfirmActionButton({
                 : 'bg-zinc-300'
           }`}
         >
-          <Text className="font-extrabold text-base text-black">{label}</Text>
+          <Text className="font-extrabold text-lg text-black">{label}</Text>
         </View>
       )}
     </Pressable>

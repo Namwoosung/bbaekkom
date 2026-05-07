@@ -1,4 +1,5 @@
 import logging
+import time
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -90,13 +91,14 @@ def _load_birefnet():
     from transformers import AutoModelForImageSegmentation
 
     with _model_lock:
+        started_at = time.perf_counter()
         device_name = settings.vision_generator_birefnet_device.strip()
         if not device_name:
             device_name = "cuda" if torch.cuda.is_available() else "cpu"
         device = torch.device(device_name)
 
         logger.info(
-            "Loading BiRefNet background removal model. model=%s device=%s",
+            "BiRefNet 배경 제거 모델 로드를 시작합니다. 모델=%s 장치=%s",
             settings.vision_generator_birefnet_model,
             device,
         )
@@ -108,6 +110,12 @@ def _load_birefnet():
         model.eval()
         if device.type == "cuda":
             model.half()
+        logger.info(
+            "BiRefNet 배경 제거 모델 로드 완료. 모델=%s 장치=%s 소요시간Ms=%s",
+            settings.vision_generator_birefnet_model,
+            device,
+            int((time.perf_counter() - started_at) * 1000),
+        )
         return model, device
 
 

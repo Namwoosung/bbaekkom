@@ -12,12 +12,7 @@ function DetailHeader({ title, onBack, theme = 'white' }: DetailHeaderProps) {
   const isWhite = theme === 'white';
 
   return (
-    <View
-      className={`px-6 pb-4 ${
-        isWhite ? 'border-b border-black/5 bg-white' : ''
-      }`}
-      style={{ paddingTop: Math.max(insets.top, 20) }}
-    >
+    <View className={`bg-white p-6`}>
       <View className="flex-row items-center justify-between">
         <Pressable
           accessibilityLabel="뒤로 가기"

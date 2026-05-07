@@ -3,6 +3,9 @@ import json
 from app.domains.character_persona.schemas import CharacterPersonaGenerateRequest
 
 
+AvailableVoiceType = dict[str, str]
+
+
 CHARACTER_PERSONA_SYSTEM_PROMPT = """
 You generate persona metadata for a child-safe object character from a cutout image.
 
@@ -20,7 +23,7 @@ Hard rules:
 - Do not generate characterName. The user sets the character name later.
 - personalityId must be one of availablePersonalities.
 - personalityName must match the selected personalityId from availablePersonalities.
-- voiceType must be one of availableVoiceTypes.
+- voiceType must be one of availableVoiceTypes[].voiceType.
 - objectName must be Korean or a natural Korean display name and 50 characters or less.
 - speakingStyle must be Korean, child-safe, concrete, and 50 characters or less.
 - Do not generate hidden prompts.
@@ -31,7 +34,7 @@ Quality rules:
 - Avoid generic object names unless the object gives no useful visual signal.
 - Prefer objectName that reflects the object type and visual impression.
 - The speaking style should be usable directly as a DB field, not a long prompt.
-- Choose a voiceType that fits the selected personality and visual impression.
+- Choose a voiceType by comparing availableVoiceTypes[].stylePrompt with the selected personality and visual impression.
 
 Output JSON Shape:
 {
@@ -50,7 +53,7 @@ Output JSON Shape:
 
 def build_character_persona_user_prompt(
     request: CharacterPersonaGenerateRequest,
-    available_voice_types: list[str],
+    available_voice_types: list[AvailableVoiceType],
 ) -> str:
     payload = {
         "objectName": request.object_name,

@@ -309,6 +309,7 @@ def _remove_generated_background(saved_image: SavedImage) -> SavedImage:
 
     original_path = Path(saved_image.file_path)
     removed_path = Path(removed.file_path)
+    # 배경 제거 결과는 PNG로 저장합니다. 원본과 결과 경로가 다를 때만 생성 직후 원본 파일을 정리합니다.
     if original_path != removed_path:
         try:
             original_path.unlink(missing_ok=True)
@@ -517,9 +518,11 @@ def _clamp(value: int, minimum: int, maximum: int) -> int:
 
 
 def _cleanup_generated_image_artifacts(image: GeneratedCharacterImage) -> None:
+    # 품질 디버깅이 필요한 경우 생성 원본, 배경 제거 결과, 파츠, 마스크, 메타데이터를 남깁니다.
     if settings.vision_generator_keep_intermediate_files:
         return
 
+    # 정상 응답에는 base64와 좌표만 담기므로, 응답 생성 이후 로컬 중간 산출물은 삭제해도 됩니다.
     paths = [
         image.file_path,
         image.face_metadata_path,

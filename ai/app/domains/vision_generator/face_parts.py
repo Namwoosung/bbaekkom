@@ -84,11 +84,11 @@ def extract_face_assets(
     source_path = Path(image_path)
     if not source_path.exists():
         raise LLMException(
-            message="?쇨뎬 ?뚯툩瑜?異붿텧???앹꽦 ?대?吏 ?뚯씪??李얠쓣 ???놁뒿?덈떎.",
+            message="얼굴 파츠를 추출할 생성 이미지 파일을 찾을 수 없습니다.",
             data={"image_path": str(source_path)},
         )
 
-    # ?앹꽦???먮낯 ?대?吏瑜?GroundingDINO/SAM/LaMa ?뚯씠?꾨씪?몄쑝濡??뚯툩?뷀빀?덈떎.
+    # 생성된 원본 이미지를 GroundingDINO/SAM/LaMa 파이프라인으로 파츠화합니다.
     return _extract_face_assets_with_grounded_sam(source_path, output_root)
 
 
@@ -102,13 +102,13 @@ def _extract_face_assets_with_grounded_sam(
     rgb = np.array(image)
     height, width = rgb.shape[:2]
 
-    # 1. GroundingDINO濡???肄????꾨낫 諛뺤뒪瑜?李얘퀬, SAM?쇰줈 ?ㅼ젣 留덉뒪?щ? 留뚮벊?덈떎.
+    # 1. GroundingDINO로 눈/코/입 후보 박스를 찾고, SAM으로 실제 마스크를 만듭니다.
     detections = _detect_grounded_face_parts(image)
     boxes = _select_grounded_face_boxes(detections, width, height)
     part_masks = _segment_grounded_boxes_with_sam(image, boxes)
     boxes = {name: _bbox_from_mask(mask) for name, mask in part_masks.items()}
 
-    # 2. generated/face_parts/{?먮낯?뚯씪紐?/ ?꾨옒???뚯툩? 硫뷀??곗씠?곕? ??ν빀?덈떎.
+    # 2. generated/face_parts/{원본파일명}/ 아래에 파츠와 메타데이터를 저장합니다.
     output_dir = Path(output_root) / "face_parts" / source_path.stem
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -129,7 +129,7 @@ def _extract_face_assets_with_grounded_sam(
         for name, box in boxes.items()
     }
 
-    # 3. ??肄??낆씠 ?쒓굅??紐명넻 ?대?吏??LaMa ?명럹?명똿?쇰줈 ?앹꽦?⑸땲??
+    # 3. 눈/코/입이 제거된 몸통 이미지는 LaMa 인페인팅으로 생성합니다.
     inpainted_image = _save_inpainted_image(
         rgb=rgb,
         alpha=source_alpha,
@@ -226,7 +226,7 @@ def _detect_grounded_face_parts(image: Image.Image) -> list[_GroundedDetection]:
 
     if not detections:
         raise LLMException(
-            message="GroundingDINO媛 ?쇨뎬 ?뚯툩瑜?李얠? 紐삵뻽?듬땲??",
+            message="GroundingDINO가 얼굴 파츠를 찾지 못했습니다.",
             data={"prompt": GROUNDING_DINO_PROMPT},
         )
     return detections
@@ -265,7 +265,7 @@ def _select_grounded_eye_boxes(
     image_height: int,
 ) -> tuple[BoundingBox, BoundingBox]:
     if not detections:
-        raise LLMException(message="GroundingDINO媛 ?덉쓣 李얠? 紐삵뻽?듬땲??")
+        raise LLMException(message="GroundingDINO가 눈을 찾지 못했습니다.")
 
     pairs: list[tuple[_GroundedDetection, _GroundedDetection]] = []
     for index, left in enumerate(detections):
@@ -441,7 +441,7 @@ def _segment_grounded_boxes_with_sam(
         )
         if cleaned is None:
             raise LLMException(
-                message="SAM???쇨뎬 ?뚯툩 留덉뒪?щ? ?덉젙?곸쑝濡?留뚮뱾吏 紐삵뻽?듬땲??",
+                message="SAM이 얼굴 파츠 마스크를 안정적으로 만들지 못했습니다.",
                 data={"part": name, "box": asdict(boxes[name])},
             )
         part_masks[name] = cleaned
@@ -454,7 +454,7 @@ def _clean_grounded_sam_mask(
     image_width: int,
     image_height: int,
 ) -> np.ndarray | None:
-    # SAM 寃곌낵媛 ?꾨＼?꾪듃 諛뺤뒪 諛뽰쑝濡?踰덉???寃쎌슦瑜?留됯퀬, ?묒? 援щ찉/?몄씠利덈? ?뺣━?⑸땲??
+    # SAM 결과가 프롬프트 박스 밖으로 번지는 경우를 막고, 작은 구멍/노이즈를 정리합니다.
     prompt_box = _expand_box(
         box,
         image_width=image_width,
@@ -565,7 +565,7 @@ def _box_to_xyxy(box: BoundingBox) -> list[int]:
 
 
 def _connected_components(mask: np.ndarray) -> list[_Component]:
-    # OpenCV ?놁씠 ?곌껐 ?붿냼瑜?李얘린 ?꾪븳 ?묒? 8-neighbor flood fill?낅땲??
+    # OpenCV 없이 연결 요소를 찾기 위한 작은 8-neighbor flood fill입니다.
     binary = np.asarray(mask) > 0
     height, width = binary.shape
     visited = np.zeros_like(binary, dtype=bool)
@@ -606,7 +606,7 @@ def _connected_components(mask: np.ndarray) -> list[_Component]:
 
 
 def _dilate_mask(mask: np.ndarray, size: int, iterations: int = 1) -> np.ndarray:
-    # Pillow MaxFilter濡?OpenCV dilate? 媛숈? ??븷???⑸땲??
+    # Pillow MaxFilter로 OpenCV dilate와 같은 역할을 합니다.
     output = Image.fromarray(_as_binary_mask(mask)).convert("L")
     for _ in range(iterations):
         output = output.filter(ImageFilter.MaxFilter(size))
@@ -614,7 +614,7 @@ def _dilate_mask(mask: np.ndarray, size: int, iterations: int = 1) -> np.ndarray
 
 
 def _erode_mask(mask: np.ndarray, size: int, iterations: int = 1) -> np.ndarray:
-    # Pillow MinFilter濡?OpenCV erode? 媛숈? ??븷???⑸땲??
+    # Pillow MinFilter로 OpenCV erode와 같은 역할을 합니다.
     output = Image.fromarray(_as_binary_mask(mask)).convert("L")
     for _ in range(iterations):
         output = output.filter(ImageFilter.MinFilter(size))
@@ -736,7 +736,7 @@ def _select_sam_mask(candidate_masks: np.ndarray, candidate_scores: np.ndarray) 
     if masks.ndim == 3:
         mask_index = int(scores.argmax()) if len(scores) == masks.shape[0] else 0
         return masks[mask_index] > 0
-    raise LLMException(message="SAM 留덉뒪???묐떟 ?뺤떇??泥섎━?????놁뒿?덈떎.")
+    raise LLMException(message="SAM 마스크 응답 형식을 처리할 수 없습니다.")
 
 
 def _clamp_box(box: BoundingBox, image_width: int, image_height: int) -> BoundingBox:
@@ -807,7 +807,7 @@ def _feature_to_manifest(
 def _bbox_from_mask(mask: np.ndarray) -> BoundingBox:
     ys, xs = np.where(mask > 0)
     if len(xs) == 0 or len(ys) == 0:
-        raise LLMException(message="?덉퐫???뚯툩 留덉뒪?ш? 鍮꾩뼱 ?덉뒿?덈떎.")
+        raise LLMException(message="인코딩된 파츠 마스크가 비어 있습니다.")
 
     x1 = int(xs.min())
     y1 = int(ys.min())
@@ -822,7 +822,7 @@ def _save_masked_part_crop(
     box: BoundingBox,
     output_path: Path,
 ) -> FacePartImage:
-    # ?먮낯 RGB crop??SAM 留덉뒪?щ? alpha 梨꾨꼸濡??낇? ?щ챸 諛곌꼍 ?뚯툩 PNG瑜???ν빀?덈떎.
+    # 원본 RGB crop에 SAM 마스크를 alpha 채널로 입혀 투명 배경 파츠 PNG를 저장합니다.
     crop = image.crop((box.x, box.y, box.x + box.width, box.y + box.height)).convert("RGBA")
     alpha = mask[box.y : box.y + box.height, box.x : box.x + box.width]
     crop_array = np.array(crop)
@@ -840,7 +840,7 @@ def _save_inpainted_image(
     output_dir: Path,
     output_path: Path,
 ) -> FacePartImage:
-    # ?뚯툩 留덉뒪?щ? ?⑹퀜 LaMa ?낅젰 留덉뒪?щ? 留뚮뱾怨??붾쾭源낆슜 留덉뒪???대?吏???④퍡 ??ν빀?덈떎.
+    # 파츠 마스크를 합쳐 LaMa 입력 마스크를 만들고 디버깅용 마스크 이미지를 함께 저장합니다.
     mask = np.zeros(rgb.shape[:2], dtype=np.uint8)
     parts_mask = np.zeros(rgb.shape[:2], dtype=np.uint8)
 
@@ -856,7 +856,7 @@ def _save_inpainted_image(
 
     lama_output = _try_lama_inpaint(rgb, mask)
     if lama_output is None:
-        raise LLMException(message="LaMa ?명럹?명똿???ㅽ뙣?덉뒿?덈떎.")
+        raise LLMException(message="LaMa 인페인팅에 실패했습니다.")
 
     rgba_output = np.dstack([lama_output, alpha.astype(np.uint8)])
     rgba_output[rgba_output[:, :, 3] == 0, :3] = 0
@@ -875,7 +875,7 @@ def _try_lama_inpaint(rgb: np.ndarray, mask: np.ndarray) -> np.ndarray | None:
             return None
         return output_rgb
     except Exception:
-        logger.warning("LaMa ?명럹?명똿???ㅽ뙣?덉뒿?덈떎.", exc_info=True)
+        logger.warning("LaMa 인페인팅에 실패했습니다.", exc_info=True)
         return None
 
 
@@ -921,7 +921,7 @@ def _cv2_stub_resize(
     source = np.asarray(image)
     if dsize is None:
         if fx is None or fy is None:
-            raise ValueError("dsize ?먮뒗 fx/fy媛 ?꾩슂?⑸땲??")
+            raise ValueError("dsize 또는 fx/fy가 필요합니다.")
         target_width = max(1, int(round(source.shape[1] * fx)))
         target_height = max(1, int(round(source.shape[0] * fy)))
     else:
@@ -951,7 +951,7 @@ def _save_animation_manifest(
     inpainted_image: FacePartImage,
     output_path: Path,
 ) -> None:
-    # ?꾨줎?몄뿉??紐명넻/?뚯툩瑜??ㅼ떆 議곕┰?섍퀬 媛먯젙 ?좊땲硫붿씠?섏쓣 ?곸슜?????곕뒗 manifest?낅땲??
+    # 프론트에서 몸통/파츠를 다시 조립하고 감정 애니메이션을 적용할 때 사용하는 manifest입니다.
     parts = []
     for name in FACE_PART_NAMES:
         box = boxes[name]

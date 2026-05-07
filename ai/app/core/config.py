@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     vision_detector_max_image_bytes: int = Field(default=5 * 1024 * 1024, gt=0)
     vision_detector_max_candidates: int = Field(default=1, ge=1, le=5)
     vision_detector_include_mask_image: bool = False
+
+    # Character generator post-processing.
+    # keep_intermediate_files=True leaves generated images, masks, face parts, and metadata on disk for QA/debugging.
     vision_generator_background_removal_enabled: bool = True
     vision_generator_birefnet_model: str = "ZhengPeng7/BiRefNet"
     vision_generator_birefnet_device: str = ""

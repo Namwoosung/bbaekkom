@@ -47,6 +47,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @RequiredArgsConstructor
 public class ReportGenerationService {
 
+    private static final int MAX_AI_RESPONSE_ATTEMPTS = 3;
+
     private final ProfileRepository profileRepository;
     private final ChatSessionRepository chatSessionRepository;
     private final ChatMessageRepository chatMessageRepository;
@@ -83,7 +85,15 @@ public class ReportGenerationService {
         ReportPeriod reportPeriod = ReportPeriod.from(generationDate);
         Profile profile = ownershipValidator.validateProfileOwner(profileId, userId);
 
-        return transactionTemplate.execute(status -> generateWeeklyReport(profile, reportPeriod));
+        List<ChatSession> chatSessions = chatSessionRepository.findEndedSessionsByProfileIdAndEndedAtRange(
+                profile.getId(),
+                reportPeriod.periodStartDateTime(),
+                reportPeriod.periodEndExclusiveDateTime());
+        if (chatSessions.isEmpty()) {
+            return createSkippedResponse(profile, reportPeriod, "NO_ENDED_CHAT_SESSIONS");
+        }
+
+        return generateWeeklyReport(profile, reportPeriod, chatSessions, null);
     }
 
     private void generateWeeklyReportSafely(
@@ -91,8 +101,7 @@ public class ReportGenerationService {
             ReportPeriod reportPeriod,
             WeeklyReportGenerationCounter counter) {
         try {
-            WeeklyReportGenerationResponse response = transactionTemplate.execute(
-                    status -> generateWeeklyReportIfNeeded(profile, reportPeriod, counter));
+            WeeklyReportGenerationResponse response = generateWeeklyReportIfNeeded(profile, reportPeriod, counter);
             if (response != null && Boolean.TRUE.equals(response.getGenerated())) {
                 counter.increaseCompletedCount();
             }
@@ -130,27 +139,6 @@ public class ReportGenerationService {
 
     private WeeklyReportGenerationResponse generateWeeklyReport(
             Profile profile,
-            ReportPeriod reportPeriod) {
-        List<ChatSession> chatSessions = chatSessionRepository.findEndedSessionsByProfileIdAndEndedAtRange(
-                profile.getId(),
-                reportPeriod.periodStartDateTime(),
-                reportPeriod.periodEndExclusiveDateTime());
-        if (chatSessions.isEmpty()) {
-            return createSkippedResponse(profile, reportPeriod, "NO_ENDED_CHAT_SESSIONS");
-        }
-
-        return generateWeeklyReport(profile, reportPeriod, chatSessions);
-    }
-
-    private WeeklyReportGenerationResponse generateWeeklyReport(
-            Profile profile,
-            ReportPeriod reportPeriod,
-            List<ChatSession> chatSessions) {
-        return generateWeeklyReport(profile, reportPeriod, chatSessions, null);
-    }
-
-    private WeeklyReportGenerationResponse generateWeeklyReport(
-            Profile profile,
             ReportPeriod reportPeriod,
             List<ChatSession> chatSessions,
             WeeklyReportGenerationCounter counter) {
@@ -159,12 +147,12 @@ public class ReportGenerationService {
         if (counter != null) {
             counter.increaseRequestedCount();
         }
-        ReportAiGenerateResponse response = reportAiClient.generateReport(request);
-        validateResponseProfile(profile, response);
-        Report report = saveReport(profile, reportPeriod, chatSessions, response);
+        ReportAiGenerateResponse response = generateValidatedReport(profile, request);
+        Report report = transactionTemplate.execute(
+                status -> saveReport(profile, reportPeriod, chatSessions, response));
         return WeeklyReportGenerationResponse.builder()
                 .profileId(profile.getId())
-                .reportId(report.getId())
+                .reportId(report == null ? null : report.getId())
                 .periodStartDate(reportPeriod.periodStartDate())
                 .periodEndDate(reportPeriod.periodEndDate())
                 .generated(true)
@@ -251,10 +239,101 @@ public class ReportGenerationService {
                 .build();
     }
 
-    private void validateResponseProfile(Profile profile, ReportAiGenerateResponse response) {
-        if (response.getProfileId() == null || !response.getProfileId().equals(profile.getId())) {
+    private ReportAiGenerateResponse generateValidatedReport(
+            Profile profile,
+            ReportAiGenerateRequest request) {
+        BbaekkomException lastException = null;
+
+        for (int attempt = 1; attempt <= MAX_AI_RESPONSE_ATTEMPTS; attempt++) {
+            try {
+                ReportAiGenerateResponse response = reportAiClient.generateReport(request);
+                validateAiResponse(profile, response);
+                return response;
+            } catch (BbaekkomException e) {
+                if (e.getErrorCode() != ErrorCode.AI_SERVER_RESPONSE_ERROR) {
+                    throw e;
+                }
+                lastException = e;
+                log.warn(
+                        "Invalid AI weekly report response - profileId: {}, attempt: {}/{}",
+                        profile.getId(),
+                        attempt,
+                        MAX_AI_RESPONSE_ATTEMPTS);
+            }
+        }
+
+        log.error(
+                "AI weekly report response validation failed after retries - profileId: {}, attempts: {}",
+                profile.getId(),
+                MAX_AI_RESPONSE_ATTEMPTS);
+        throw lastException == null
+                ? new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR)
+                : lastException;
+    }
+
+    private void validateAiResponse(Profile profile, ReportAiGenerateResponse response) {
+        if (response == null || response.getProfileId() == null || !response.getProfileId().equals(profile.getId())) {
             throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
         }
+        validateKeywords(response.getKeywords());
+        validateParentingRecommendation(response.getParentingRecommendation());
+        validateEmotionState(response.getEmotionState());
+        validateDevelopmentStatus(response.getDevelopmentStatus());
+    }
+
+    private void validateKeywords(ReportAiGenerateResponse.KeywordResponse keywords) {
+        if (keywords == null || keywords.getTotalWordsSpoken() == null || keywords.getTopWords() == null) {
+            throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
+        }
+        keywords.getTopWords().forEach(topWord -> {
+            if (topWord == null || isBlank(topWord.getKeyword()) || topWord.getFrequency() == null) {
+                throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
+            }
+        });
+    }
+
+    private void validateParentingRecommendation(
+            ReportAiGenerateResponse.ParentingRecommendationResponse parentingRecommendation) {
+        if (parentingRecommendation == null
+                || parentingRecommendation.getParentingGuides() == null
+                || isBlank(parentingRecommendation.getParentingRecommendationSummary())) {
+            throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
+        }
+        parentingRecommendation.getParentingGuides().forEach(parentingGuide -> {
+            if (parentingGuide == null
+                    || isBlank(parentingGuide.getCategory())
+                    || parentingGuide.getContent() == null) {
+                throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
+            }
+        });
+    }
+
+    private void validateEmotionState(ReportAiGenerateResponse.EmotionStateResponse emotionState) {
+        if (emotionState == null
+                || emotionState.getEmotionScores() == null
+                || emotionState.getEmotionScores().size() != 3
+                || isBlank(emotionState.getEmotionSummary())) {
+            throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
+        }
+        emotionState.getEmotionScores().forEach(emotionScore -> {
+            if (emotionScore == null || isBlank(emotionScore.getEmotionName()) || emotionScore.getScore() == null) {
+                throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
+            }
+        });
+    }
+
+    private void validateDevelopmentStatus(ReportAiGenerateResponse.DevelopmentStatusResponse developmentStatus) {
+        if (developmentStatus == null
+                || developmentStatus.getMluScore() == null
+                || developmentStatus.getSentenceCompletenessPct() == null
+                || developmentStatus.getContextUnderstandingScore() == null
+                || isBlank(developmentStatus.getDevelopmentSummary())) {
+            throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
+        }
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     private Report saveReport(

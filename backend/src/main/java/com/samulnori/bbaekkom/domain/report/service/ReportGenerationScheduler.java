@@ -3,7 +3,6 @@ package com.samulnori.bbaekkom.domain.report.service;
 import com.samulnori.bbaekkom.domain.report.service.ReportGenerationService.WeeklyReportGenerationBatchResult;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -11,13 +10,17 @@ import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class ReportGenerationScheduler {
 
     private final ReportGenerationService reportGenerationService;
+    private final String scheduleZone;
 
-    @Value("${report.generation.zone:Asia/Seoul}")
-    private String scheduleZone;
+    public ReportGenerationScheduler(
+            ReportGenerationService reportGenerationService,
+            @Value("${report.generation.zone:Asia/Seoul}") String scheduleZone) {
+        this.reportGenerationService = reportGenerationService;
+        this.scheduleZone = scheduleZone;
+    }
 
     @Scheduled(
             cron = "${report.generation.cron:0 0 0 * * MON}",
@@ -32,7 +35,7 @@ public class ReportGenerationScheduler {
                 result.requestedCount(),
                 result.completedCount());
         log.info(
-                "Weekly report generation summary - 주간 리포트 생성 요청: {}개, 주간 리포트 생성 완료: {}개",
+                "Weekly report generation summary - weeklyReportRequests: {}, weeklyReportCompleted: {}",
                 result.requestedCount(),
                 result.completedCount());
     }

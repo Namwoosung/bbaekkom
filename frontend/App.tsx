@@ -6,8 +6,6 @@ import {
   launchImageLibrary,
   type ImagePickerResponse,
 } from 'react-native-image-picker';
-import { refreshAccessToken } from './src/api/auth/refreshAccessToken';
-import { getUserInfo } from './src/api/profile/getUserInfo';
 import { updatePin } from './src/api/profile/updatePin';
 import QueryProvider from './src/app/providers/QueryProvider';
 import BottomBar from './src/components/BottomBar';
@@ -30,10 +28,9 @@ import ChatReportDetailScreen from './src/screens/report/ChatReportDetailScreen'
 import WeeklyReportDetailScreen from './src/screens/report/WeeklyReportDetailScreen';
 import SettingsScreen from './src/screens/settings/SettingsScreen';
 import {
-  getRefreshToken,
-  saveRefreshToken,
-} from './src/services/authTokenStorage';
-import { clearAuthSession } from './src/services/authSession';
+  bootstrapAuthSession,
+  markAuthSessionUnauthenticated,
+} from './src/services/authBootstrap';
 import { useAuthStore } from './src/store/useAuthStore';
 import { useCaptureGuideModalStore } from './src/store/useCaptureGuideModalStore';
 import { useImageUploadModalStore } from './src/store/useImageUploadModalStore';
@@ -60,14 +57,11 @@ function App() {
 }
 
 function AppContent() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isBootstrappingAuth, setIsBootstrappingAuth] = useState(true);
   const [needsPinSetup, setNeedsPinSetup] = useState(false);
   const [isPinSaving, setIsPinSaving] = useState(false);
   const [pinErrorMessage, setPinErrorMessage] = useState('');
-  const [activeScreen, setActiveScreen] = useState<ScreenName>(
-    isAuthenticated ? 'ProfileSelect' : 'Login',
-  );
+  const [authNoticeMessage, setAuthNoticeMessage] = useState('');
+  const [activeScreen, setActiveScreen] = useState<ScreenName>('Login');
   const [reportSelectedDate, setReportSelectedDate] = useState(() =>
     toDateKey(new Date()),
   );
@@ -79,9 +73,10 @@ function AppContent() {
   const [selectedChatSessionId, setSelectedChatSessionId] = useState<
     string | null
   >(null);
-  const setAccessToken = useAuthStore((state) => state.setAccessToken);
-  const accessToken = useAuthStore((state) => state.accessToken);
-  const authResetVersion = useAuthStore((state) => state.authResetVersion);
+  const authStatus = useAuthStore((state) => state.authStatus);
+  const unauthenticatedReason = useAuthStore(
+    (state) => state.unauthenticatedReason,
+  );
   const closeCaptureGuideModal = useCaptureGuideModalStore(
     (state) => state.close,
   );
@@ -99,52 +94,64 @@ function AppContent() {
   );
 
   useEffect(() => {
+    let isMounted = true;
+
     const bootstrapAuth = async () => {
-      try {
-        const refreshToken = await getRefreshToken();
-        if (!refreshToken) {
-          return;
-        }
+      const result = await bootstrapAuthSession();
 
-        const refreshed = await refreshAccessToken({ refreshToken });
-        setAccessToken(refreshed.accessToken);
-        await saveRefreshToken(refreshed.refreshToken);
+      if (!isMounted) {
+        return;
+      }
 
-        const userInfo = await getUserInfo();
-
-        setIsAuthenticated(true);
+      if (result.status === 'authenticated') {
         setActiveScreen('ProfileSelect');
 
-        if (!userInfo.hasPin) {
+        if (!result.hasPin) {
           setPinErrorMessage('');
           setNeedsPinSetup(true);
         }
-      } catch {
-        await clearAuthSession();
-      } finally {
-        setIsBootstrappingAuth(false);
+        return;
       }
+
+      markAuthSessionUnauthenticated();
     };
 
     bootstrapAuth();
-  }, [setAccessToken]);
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
-    if (isBootstrappingAuth || !isAuthenticated || accessToken) {
+    if (authStatus !== 'unauthenticated') {
       return;
     }
 
-    setIsAuthenticated(false);
     setNeedsPinSetup(false);
     setPinErrorMessage('');
+    if (activeScreen !== 'Login' && unauthenticatedReason === 'expired') {
+      setAuthNoticeMessage('로그인 정보가 만료되었습니다. 다시 로그인해 주세요.');
+    } else {
+      setAuthNoticeMessage('');
+    }
     setActiveScreen('Login');
     setSelectedWeeklyReportId(null);
     setSelectedChatSessionId(null);
-  }, [accessToken, authResetVersion, isAuthenticated, isBootstrappingAuth]);
+  }, [activeScreen, authStatus, unauthenticatedReason]);
 
   const handleLogin = () => {
-    setIsAuthenticated(true);
+    setAuthNoticeMessage('');
     setActiveScreen('ProfileSelect');
+  };
+
+  const navigate = (screen: ScreenName) => {
+    if (authStatus !== 'authenticated' && screen !== 'Login') {
+      setActiveScreen('Login');
+      return;
+    }
+
+    setActiveScreen(screen);
   };
 
   const handleSubmitPin = async (pin: string) => {
@@ -158,7 +165,7 @@ function AppContent() {
     try {
       await updatePin(pin);
       setNeedsPinSetup(false);
-      setActiveScreen('ProfileSelect');
+      navigate('ProfileSelect');
     } catch {
       setPinErrorMessage('PIN을 저장하지 못했어요. 잠시 후 다시 시도해주세요.');
     } finally {
@@ -175,7 +182,7 @@ function AppContent() {
       setSelectedChatSessionId(null);
     }
 
-    setActiveScreen(screen);
+    navigate(screen);
   };
 
   const showBottomBar =
@@ -210,7 +217,7 @@ function AppContent() {
     }
 
     setSelectedImage(image);
-    setActiveScreen('ObjectPhotoConfirm');
+    navigate('ObjectPhotoConfirm');
   };
 
   const handleCameraPress = async () => {
@@ -237,7 +244,7 @@ function AppContent() {
     handleImagePickerResponse(result);
   };
 
-  if (isBootstrappingAuth) {
+  if (authStatus === 'checking') {
     return (
       <SafeAreaView
         className="flex-1 bg-background-base"
@@ -261,26 +268,27 @@ function AppContent() {
         <View className="flex-1">
           <CurrentScreen
             screen={activeScreen}
-            navigate={setActiveScreen}
+            navigate={navigate}
             onLogin={handleLogin}
+            authNoticeMessage={authNoticeMessage}
             reportSelectedDate={reportSelectedDate}
             reportVisibleMonth={reportVisibleMonth}
             selectedChatSessionId={selectedChatSessionId}
             selectedWeeklyReportId={selectedWeeklyReportId}
             onChatReportPress={(chatSessionId) => {
               setSelectedChatSessionId(chatSessionId);
-              setActiveScreen('ChatReportDetail');
+              navigate('ChatReportDetail');
             }}
             onChatDetailPress={(chatSessionId) => {
               setSelectedChatSessionId(chatSessionId);
-              setActiveScreen('ChatDetail');
+              navigate('ChatDetail');
             }}
             onChangeReportSelectedDate={setReportSelectedDate}
             onChangeReportVisibleMonth={setReportVisibleMonth}
-            onReportBack={() => setActiveScreen('Report')}
+            onReportBack={() => navigate('Report')}
             onWeeklyReportPress={(reportId) => {
               setSelectedWeeklyReportId(reportId);
-              setActiveScreen('WeeklyReportDetail');
+              navigate('WeeklyReportDetail');
             }}
           />
         </View>
@@ -320,6 +328,7 @@ function CurrentScreen({
   onChangeReportVisibleMonth,
   onReportBack,
   onWeeklyReportPress,
+  authNoticeMessage,
   reportSelectedDate,
   reportVisibleMonth,
   selectedChatSessionId,
@@ -334,6 +343,7 @@ function CurrentScreen({
   onChangeReportVisibleMonth: (visibleMonth: ReportVisibleMonth) => void;
   onReportBack: () => void;
   onWeeklyReportPress: (reportId: number) => void;
+  authNoticeMessage: string;
   reportSelectedDate: string;
   reportVisibleMonth: ReportVisibleMonth;
   selectedChatSessionId: string | null;
@@ -341,7 +351,13 @@ function CurrentScreen({
 }) {
   switch (screen) {
     case 'Login':
-      return <LoginScreen onLogin={onLogin} navigate={navigate} />;
+      return (
+        <LoginScreen
+          noticeMessage={authNoticeMessage}
+          onLogin={onLogin}
+          navigate={navigate}
+        />
+      );
     case 'ProfileSelect':
       return <ProfileSelectScreen navigate={navigate} />;
     case 'ProfileOnboarding':

@@ -1,19 +1,30 @@
 import { create } from 'zustand';
 
+type AuthStatus = 'checking' | 'authenticated' | 'unauthenticated';
+export type AuthUnauthenticatedReason = 'expired' | 'manual' | null;
+
 type AuthState = {
   accessToken: string | null;
-  authResetVersion: number;
+  authStatus: AuthStatus;
+  unauthenticatedReason: AuthUnauthenticatedReason;
   setAccessToken: (accessToken: string) => void;
-  clearAccessToken: () => void;
+  clearAccessToken: (reason?: AuthUnauthenticatedReason) => void;
 };
 
 export const useAuthStore = create<AuthState>((set) => ({
   accessToken: null,
-  authResetVersion: 0,
-  setAccessToken: (accessToken) => set({ accessToken }),
-  clearAccessToken: () =>
-    set((state) => ({
+  authStatus: 'checking',
+  unauthenticatedReason: null,
+  setAccessToken: (accessToken) =>
+    set({
+      accessToken,
+      authStatus: 'authenticated',
+      unauthenticatedReason: null,
+    }),
+  clearAccessToken: (reason = 'manual') =>
+    set({
       accessToken: null,
-      authResetVersion: state.authResetVersion + 1,
-    })),
+      authStatus: 'unauthenticated',
+      unauthenticatedReason: reason,
+    }),
 }));

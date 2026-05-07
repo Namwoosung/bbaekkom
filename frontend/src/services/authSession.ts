@@ -1,17 +1,22 @@
 import { queryClient } from '../app/queryClient';
-import { useAuthStore } from '../store/useAuthStore';
+import {
+  useAuthStore,
+  type AuthUnauthenticatedReason,
+} from '../store/useAuthStore';
 import { useSelectedProfileStore } from '../store/useSelectedProfileStore';
 import { clearRefreshToken } from './authTokenStorage';
 import { clearSocialProviderSessions } from './socialSession';
 
 type ClearAuthSessionOptions = {
   clearSocialSession?: boolean;
+  unauthenticatedReason?: AuthUnauthenticatedReason;
 };
 
 export async function clearAuthSession({
   clearSocialSession = false,
+  unauthenticatedReason = 'manual',
 }: ClearAuthSessionOptions = {}) {
-  useAuthStore.getState().clearAccessToken();
+  useAuthStore.getState().clearAccessToken(unauthenticatedReason);
   useSelectedProfileStore.getState().clearSelectedProfileId();
   queryClient.clear();
   await clearRefreshToken();

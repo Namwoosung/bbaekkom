@@ -1,11 +1,6 @@
 import EventSource, { type EventSourceEvent } from 'react-native-sse';
 import { BASE_URL } from '../api';
-import { refreshAccessToken } from '../auth/refreshAccessToken';
-import {
-  getRefreshToken,
-  saveRefreshToken,
-} from '../../services/authTokenStorage';
-import { clearAuthSession } from '../../services/authSession';
+import { refreshAuthTokens } from '../../services/tokenRefreshService';
 import { useAuthStore } from '../../store/useAuthStore';
 import type {
   ChatConversationEvent,
@@ -86,14 +81,12 @@ export function subscribeConversation({
       eventSource.close();
 
       try {
-        const refreshedAccessToken = await refreshAuthToken();
+        const refreshed = await refreshAuthTokens();
 
         if (!didClose) {
-          openConnection(refreshedAccessToken);
+          openConnection(refreshed.accessToken);
         }
       } catch (refreshError) {
-        await clearAuthState();
-
         if (!didClose) {
           didClose = true;
           onError?.(
@@ -111,7 +104,7 @@ export function subscribeConversation({
     eventSource.close();
   }
 
-  openConnection(accessToken);
+  openConnection(useAuthStore.getState().accessToken ?? accessToken);
 
   return {
     close: () => {
@@ -148,23 +141,4 @@ function createSseError(event: EventSourceEvent<'error'>) {
 
 function isUnauthorizedError(event: EventSourceEvent<'error'>) {
   return event.type === 'error' && event.xhrStatus === 401;
-}
-
-async function refreshAuthToken() {
-  const refreshToken = await getRefreshToken();
-
-  if (!refreshToken) {
-    throw new Error('Refresh token is missing.');
-  }
-
-  const refreshed = await refreshAccessToken({ refreshToken });
-
-  useAuthStore.getState().setAccessToken(refreshed.accessToken);
-  await saveRefreshToken(refreshed.refreshToken);
-
-  return refreshed.accessToken;
-}
-
-async function clearAuthState() {
-  await clearAuthSession();
 }

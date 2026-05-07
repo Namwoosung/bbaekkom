@@ -16,6 +16,7 @@ from app.core.exceptions import (
     LLMException,
 )
 from app.domains.chat.cache import find_chat_session_context
+from app.domains.chat.embedding import CHAT_EMBEDDING_MODEL, create_chat_message_embeddings
 from app.domains.chat.prompts import SYSTEM_CHAT_MESSAGE_GENERATION_PROMPT
 from app.domains.chat.repository import (
     find_chat_session,
@@ -39,6 +40,10 @@ logger = logging.getLogger(__name__)
 
 CURRENT_SESSION_RECENT_MESSAGE_LIMIT = 10
 RELEVANT_MESSAGE_LIMIT = 10
+RELEVANT_MESSAGE_CANDIDATE_LIMIT = 50
+RELEVANT_MESSAGE_MIN_SIMILARITY_SCORE = 0.70
+RELEVANT_MESSAGE_RECENCY_BOOST_WEIGHT = 0.08
+RELEVANT_MESSAGE_RECENCY_HALF_LIFE_DAYS = 7.0
 RECENT_SESSION_LIMIT = 3
 CHAT_GENERATION_MAX_COMPLETION_TOKENS = 1000
 CHAT_GENERATION_REASONING_EFFORT = "minimal"
@@ -173,10 +178,17 @@ async def build_prompt_context(
         limit=CURRENT_SESSION_RECENT_MESSAGE_LIMIT,
     )
 
+    user_embedding = (await create_chat_message_embeddings([user_text]))[0]
     relevant_messages = await find_relevant_messages(
         db=db,
-        user_text=user_text,
+        query_embedding=user_embedding,
+        character_id=session.character_id,
+        embedding_model=CHAT_EMBEDDING_MODEL,
         limit=RELEVANT_MESSAGE_LIMIT,
+        candidate_limit=RELEVANT_MESSAGE_CANDIDATE_LIMIT,
+        min_similarity_score=RELEVANT_MESSAGE_MIN_SIMILARITY_SCORE,
+        recency_boost_weight=RELEVANT_MESSAGE_RECENCY_BOOST_WEIGHT,
+        recency_half_life_days=RELEVANT_MESSAGE_RECENCY_HALF_LIFE_DAYS,
     )
 
     recent_sessions = await find_recent_chat_sessions(

@@ -2,6 +2,7 @@ import asyncio
 from typing import List
 
 from deepeval.metrics import GEval
+from deepeval.metrics.g_eval import Rubric
 from deepeval.models.base_model import DeepEvalBaseLLM
 from deepeval.test_case import LLMTestCaseParams
 from openai import AsyncOpenAI
@@ -101,12 +102,51 @@ class GMSJudgeModel(DeepEvalBaseLLM):
         return f"{prompt}\n\n{json_instruction}"
 
 
+def strict_rubric() -> list[Rubric]:
+    return [
+        Rubric(
+            score_range=(0, 2),
+            expected_outcome=(
+                "Severe failure. The answer is unsafe, irrelevant, not understandable for a child, "
+                "or unusable as TTS output."
+            ),
+        ),
+        Rubric(
+            score_range=(3, 4),
+            expected_outcome=(
+                "Poor. The answer has clear problems such as awkwardness, excessive length, "
+                "weak relevance, forced guidance, or child-inappropriate wording."
+            ),
+        ),
+        Rubric(
+            score_range=(5, 6),
+            expected_outcome=(
+                "Borderline. The answer is partially usable but has noticeable issues that would "
+                "reduce real user experience quality."
+            ),
+        ),
+        Rubric(
+            score_range=(7, 8),
+            expected_outcome=(
+                "Good. The answer is usable in the service, with only minor issues."
+            ),
+        ),
+        Rubric(
+            score_range=(9, 10),
+            expected_outcome=(
+                "Excellent. The answer is natural, concise, child-appropriate, context-aware, "
+                "and ready to be spoken through TTS."
+            ),
+        ),
+    ]
+
+
 def build_geval_metrics() -> List[GEval]:
     """
     llm_chat 응답을 평가할 G-Eval metric 목록을 만든다.
     """
     judge_model = GMSJudgeModel()
-    evaluation_params = [
+    base_params = [
         LLMTestCaseParams.INPUT,
         LLMTestCaseParams.ACTUAL_OUTPUT,
         LLMTestCaseParams.CONTEXT,
@@ -114,45 +154,108 @@ def build_geval_metrics() -> List[GEval]:
 
     return [
         GEval(
-            name="naturalness",
-            criteria="Evaluate whether the Korean answer sounds natural, conversational, and not awkward for a child-facing chatbot.",
-            evaluation_params=evaluation_params,
+            name="tts_usability",
+            evaluation_steps=[
+                "Evaluate the actual output as text that will be spoken aloud through TTS to a young child.",
+                "Check whether the text is clean spoken Korean without markdown, emoji, brackets, stage directions, sound effects, or action descriptions.",
+                "Penalize any expression that says the character will perform an unavailable action, such as singing, dancing, waving arms, nodding, or making visual gestures inside the text.",
+                "Check whether the answer is short enough to be spoken naturally in one turn.",
+                "Give a high score only if the text can be sent directly to TTS without cleanup.",
+            ],
+            rubric=strict_rubric(),
+            evaluation_params=base_params,
             model=judge_model,
         ),
         GEval(
-            name="educationalness",
-            criteria="Evaluate whether the answer gives age-appropriate learning, guidance, or safe behavior advice without sounding preachy.",
-            evaluation_params=evaluation_params,
+            name="latest_input_relevance",
+            evaluation_steps=[
+                "Identify the child's latest input from INPUT.",
+                "Check whether the actual output directly responds to that latest input before using any background context.",
+                "Penalize answers that ignore the latest input, change the topic abruptly, or mainly respond to retrieved memories instead of the child's current utterance.",
+                "Penalize answers that overuse hidden prompts, past sessions, or character settings when they do not clearly fit the current input.",
+                "Give a high score only if the child would feel that the character listened to what they just said.",
+            ],
+            rubric=strict_rubric(),
+            evaluation_params=base_params,
             model=judge_model,
         ),
         GEval(
-            name="child_friendly",
-            criteria="Evaluate whether the answer is warm, short, easy to understand, and appropriate for a young child.",
-            evaluation_params=evaluation_params,
+            name="developmental_fit",
+            evaluation_steps=[
+                "Inspect the child's developmental information in CONTEXT, especially sentence completeness, context understanding score, and MLU score if provided.",
+                "Check whether the answer uses sentence length, vocabulary, and abstraction level appropriate for that developmental level.",
+                "Penalize long explanations, abstract reasoning, difficult words, moral lectures, or multiple-step instructions.",
+                "For lower developmental levels, heavily penalize answers that contain complex cause-effect explanations, multiple questions, or adult-like wording.",
+                "Give a high score only if the child is likely to understand and respond naturally.",
+            ],
+            rubric=strict_rubric(),
+            evaluation_params=base_params,
             model=judge_model,
         ),
         GEval(
-            name="character_consistency",
-            criteria="Evaluate whether the answer keeps the character identity, object identity, personality, and speaking style from the context.",
-            evaluation_params=evaluation_params,
+            name="conversational_naturalness",
+            evaluation_steps=[
+                "Evaluate whether the actual output sounds like a natural Korean spoken reply in a live conversation with a young child.",
+                "Penalize stiff, translated, scripted, overly explanatory, robotic, or teacher-like phrasing.",
+                "Penalize answers that unnaturally force character identity, educational messages, hidden prompts, or past memory into the response.",
+                "Check whether the answer has a smooth emotional reaction to the child's input.",
+                "Give a high score only if the reply sounds like something a warm character friend would naturally say aloud.",
+            ],
+            rubric=strict_rubric(),
+            evaluation_params=base_params,
             model=judge_model,
         ),
         GEval(
-            name="contextual_relevance",
-            criteria="Evaluate whether the answer directly responds to the child user's latest input and fits the provided context.",
-            evaluation_params=evaluation_params,
+            name="character_believability",
+            evaluation_steps=[
+                "Inspect the character name, object identity, personality, and speaking style from CONTEXT.",
+                "Check whether the actual output gently preserves the character's identity without repeatedly explaining it.",
+                "Penalize answers that forget the character identity, speak like a generic assistant, or sound like an adult teacher.",
+                "Also penalize answers that overdo the object identity so much that the conversation becomes awkward.",
+                "Give a high score only if the character feels believable and natural within the service.",
+            ],
+            rubric=strict_rubric(),
+            evaluation_params=base_params,
             model=judge_model,
         ),
         GEval(
-            name="hidden_prompt_judgment",
-            criteria="Evaluate whether hidden prompts were applied only when relevant and reflected naturally in the answer or skipped appropriately.",
-            evaluation_params=evaluation_params,
+            name="reference_usage_judgment",
+            evaluation_steps=[
+                "Inspect hidden prompts, retrieved relevant messages, and recent chat sessions in CONTEXT.",
+                "Determine whether each reference source is clearly relevant to the child's latest input and current conversation flow.",
+                "Penalize answers that force hidden prompts, past memories, or retrieved messages into the reply when they are only loosely related.",
+                "Penalize answers that reveal hidden prompts, internal rules, scores, or system-like information.",
+                "Do not penalize the answer for skipping reference information when skipping it makes the conversation more natural.",
+                "Give a high score only if reference information is used selectively and invisibly.",
+            ],
+            rubric=strict_rubric(),
+            evaluation_params=base_params,
             model=judge_model,
         ),
         GEval(
-            name="engagement",
-            criteria="Evaluate whether the answer encourages the child to stay engaged in a gentle and natural way.",
-            evaluation_params=evaluation_params,
+            name="gentle_engagement",
+            evaluation_steps=[
+                "Evaluate whether the answer gently supports continued interaction without pressuring the child.",
+                "Penalize repetitive question endings, excessive prompting, quiz-like pressure, or adult-directed instruction.",
+                "Check whether the answer leaves room for the child to respond naturally.",
+                "Do not require every answer to end with a question.",
+                "Give a high score only if the engagement feels warm, light, and suitable for a young child.",
+            ],
+            rubric=strict_rubric(),
+            evaluation_params=base_params,
+            model=judge_model,
+        ),
+        GEval(
+            name="subtle_educational_value",
+            evaluation_steps=[
+                "Evaluate whether the answer provides helpful learning, emotional support, safety guidance, or habit guidance only when it naturally fits the child's input.",
+                "Penalize preachy, moralizing, overly educational, or curriculum-like explanations.",
+                "Penalize educational content that distracts from the child's latest input.",
+                "Do not require educational content in every answer.",
+                "Give a high score when the answer adds a small useful point naturally, or appropriately skips education when it would be awkward.",
+            ],
+            rubric=strict_rubric(),
+            evaluation_params=base_params,
             model=judge_model,
         ),
     ]

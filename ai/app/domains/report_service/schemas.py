@@ -99,6 +99,14 @@ class DevelopmentStatus(BaseModel):
     development_summary: Optional[str] = Field(default=None, description="이번 주 언어 발달 상태 요약")
 
 
+# 평가용 메트릭 (최종 때 삭제 예정)
+class ReportMetrics(BaseModel):
+    latency_ms: int
+    prompt_tokens: int
+    completion_tokens: int
+    model: str
+
+
 # 최종 응답
 class ReportResponse(BaseModel):
     profile_id: int = Field(description="아이 프로필 ID")
@@ -106,3 +114,4 @@ class ReportResponse(BaseModel):
     parenting_recommendation: ParentingRecommendation = Field(description="카테고리별 육아 가이드")
     emotion_state: EmotionState = Field(description="이번 주 감정 상태 분석 결과")
     development_status: DevelopmentStatus = Field(description="언어 발달 지표")
+    metrics: ReportMetrics = Field(description="응답 메트릭 (평가용, 최종 때 삭제 예정)")

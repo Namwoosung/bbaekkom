@@ -44,7 +44,7 @@ services:
       TZ: Asia/Seoul
 
   bbaekkom-ai-postgres:
-    image: postgres:15
+    image: pgvector/pgvector:pg15
     container_name: bbaekkom-ai-postgres-local
     ports:
       - "5432:5432"

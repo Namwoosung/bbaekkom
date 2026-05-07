@@ -37,4 +37,11 @@ public class ReportEmotion {
     @Column(name = "score", nullable = false, precision = 3, scale = 2)
     private BigDecimal score;
 
+    public static ReportEmotion create(Report report, Emotion emotion, BigDecimal score) {
+        ReportEmotion reportEmotion = new ReportEmotion();
+        reportEmotion.report = report;
+        reportEmotion.emotion = emotion;
+        reportEmotion.score = score;
+        return reportEmotion;
+    }
 }

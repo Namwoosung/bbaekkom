@@ -127,6 +127,8 @@ public enum ErrorCode {
     // ========================
     // 보고서 (Report)
     // ========================
+    /** AI 보고서 생성 실패 */
+    AI_REPORT_GENERATION_FAILED(HttpStatus.BAD_GATEWAY, "AI 보고서 생성 중 오류가 발생했습니다."),
     /** 존재하지 않는 보고서 */
     REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 보고서입니다.");
 

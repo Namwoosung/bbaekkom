@@ -39,4 +39,16 @@ public class ReportDevelopmentLevel {
     @Column(name = "mlu_score", nullable = false, precision = 4, scale = 2)
     private BigDecimal mluScore;
 
+    public static ReportDevelopmentLevel create(
+            Report report,
+            BigDecimal sentenceCompletenessPct,
+            BigDecimal contextUnderstandingScore,
+            BigDecimal mluScore) {
+        ReportDevelopmentLevel reportDevelopmentLevel = new ReportDevelopmentLevel();
+        reportDevelopmentLevel.report = report;
+        reportDevelopmentLevel.sentenceCompletenessPct = sentenceCompletenessPct;
+        reportDevelopmentLevel.contextUnderstandingScore = contextUnderstandingScore;
+        reportDevelopmentLevel.mluScore = mluScore;
+        return reportDevelopmentLevel;
+    }
 }

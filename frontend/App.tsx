@@ -209,10 +209,7 @@ function AppContent() {
     }
 
     if (result.errorCode) {
-      Alert.alert(
-        '이미지 선택 실패',
-        result.errorMessage ?? '이미지를 선택하지 못했어요.',
-      );
+      Alert.alert('이미지 선택 실패', '이미지를 선택하지 못했어요.');
       return;
     }
 

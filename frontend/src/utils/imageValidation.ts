@@ -37,7 +37,18 @@ export async function validateImageAsset(
     };
   }
 
-  const bytes = await readImageHeaderBytes(asset);
+  const bytes = await readImageHeaderBytes(asset).catch((error: unknown) => {
+    console.warn('[이미지 검증] 이미지 헤더 바이트 읽기 실패', error);
+    return null;
+  });
+
+  if (!bytes) {
+    return {
+      isValid: false,
+      message: '이미지 파일을 읽을 수 없어요. 다른 사진을 선택해 주세요.',
+    };
+  }
+
   const actualMimeType = getMimeTypeFromMagicNumber(bytes);
 
   if (!actualMimeType) {
@@ -127,8 +138,8 @@ async function getReadableImagePath(
         if (stat.originalFilepath) {
           return stat.originalFilepath;
         }
-      } catch {
-        continue;
+      } catch (error) {
+        console.warn('[이미지 검증] content URI 경로 해석 실패', error);
       }
     }
 
@@ -143,55 +154,19 @@ function stripFileUriScheme(uri: string) {
 }
 
 function decodeBase64Bytes(base64: string, maxBytes: number) {
+  const base64Decoder = (globalThis as { atob?: (value: string) => string })
+    .atob;
+
+  if (typeof base64Decoder !== 'function') {
+    throw new Error('이미지 파일을 읽을 수 없어요.');
+  }
+
+  const binary = base64Decoder(base64);
   const bytes: number[] = [];
-  const cleanBase64 = base64.replace(new RegExp('=+$'), '');
 
-  for (let index = 0; index < cleanBase64.length && bytes.length < maxBytes; ) {
-    const encoded1 = getBase64Value(cleanBase64.charAt(index++));
-    const encoded2 = getBase64Value(cleanBase64.charAt(index++));
-    const encoded3 = getBase64Value(cleanBase64.charAt(index++));
-    const encoded4 = getBase64Value(cleanBase64.charAt(index++));
-
-    if (encoded1 < 0 || encoded2 < 0) {
-      break;
-    }
-
-    bytes.push(encoded1 * 4 + Math.floor(encoded2 / 16));
-
-    if (encoded3 >= 0 && bytes.length < maxBytes) {
-      bytes.push((encoded2 % 16) * 16 + Math.floor(encoded3 / 4));
-    }
-
-    if (encoded4 >= 0 && bytes.length < maxBytes) {
-      bytes.push((encoded3 % 4) * 64 + encoded4);
-    }
+  for (let index = 0; index < binary.length && index < maxBytes; index += 1) {
+    bytes.push(binary.charCodeAt(index));
   }
 
   return bytes;
-}
-
-function getBase64Value(character: string) {
-  const code = character.charCodeAt(0);
-
-  if (code >= 65 && code <= 90) {
-    return code - 65;
-  }
-
-  if (code >= 97 && code <= 122) {
-    return code - 71;
-  }
-
-  if (code >= 48 && code <= 57) {
-    return code + 4;
-  }
-
-  if (character === '+') {
-    return 62;
-  }
-
-  if (character === '/') {
-    return 63;
-  }
-
-  return -1;
 }

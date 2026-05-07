@@ -39,6 +39,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -97,26 +98,63 @@ public class ChatService {
      * @throws BbaekkomException 캐릭터가 존재하지 않을 경우 (CHARACTER_NOT_FOUND)
      * @throws BbaekkomException 요청한 유저의 캐릭터가 아닐 경우 (FORBIDDEN)
      */
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ChatCreateResponse createChatSession(Long userId, Long profileId, ChatCreateRequest request) {
+        CreatedChatSession createdSession = executeWriteTransaction(() ->
+                createChatSessionAfterClosingActiveSessions(userId, profileId, request));
+
+        createdSession.closedSessions().forEach(closedSession -> {
+            chatSseService.completeSession(closedSession.chatSessionId());
+            updateConversationSummaryIfPossible(closedSession);
+        });
+        chatAiClient.initializeSession(createdSession.sessionInitRequest());
+
+        return ChatCreateResponse.builder()
+                .chatSessionId(sqidsUtils.encode(createdSession.chatSessionId()))
+                .character(createdSession.characterResource())
+                .build();
+    }
+
+    private CreatedChatSession createChatSessionAfterClosingActiveSessions(
+            Long userId,
+            Long profileId,
+            ChatCreateRequest request) {
+
         Character character = ownershipValidator.validateCharacterOwnerInProfile(
                 profileId,
                 request.getCharacterId(),
                 userId);
 
+        List<ClosedChatSession> closedSessions = closeActiveSessionsByProfile(profileId);
         ChatSession chatSession = ChatSession.create(character, request.getRequestedTimerMinutes());
         ChatSession savedSession = chatSessionRepository.save(chatSession);
         CharacterRenderResourceResponse characterResource =
                 characterRenderResourceService.getRenderResource(savedSession.getCharacter());
 
-        chatAiClient.initializeSession(createSessionInitRequest(savedSession));
+        return new CreatedChatSession(
+                savedSession.getId(),
+                characterResource,
+                createSessionInitRequest(savedSession),
+                closedSessions);
+    }
 
-        String encodedId = sqidsUtils.encode(savedSession.getId());
-
-        return ChatCreateResponse.builder()
-                .chatSessionId(encodedId)
-                .character(characterResource)
-                .build();
+    private List<ClosedChatSession> closeActiveSessionsByProfile(Long profileId) {
+        return chatSessionRepository.findActiveSessionsByProfileId(profileId)
+                .stream()
+                .map(chatSession -> {
+                    chatSession.end();
+                    chatSession.getCharacter().updateLastChatInfo(
+                            chatSession.getEndedAt(),
+                            chatSession.getRequestedTimerMinutes());
+                    log.info(
+                            "Existing chat session closed before creating new session - chatSessionId: {}, characterId: {}, endedAt: {}, requestedTimerMinutes: {}",
+                            chatSession.getId(),
+                            chatSession.getCharacter().getId(),
+                            chatSession.getEndedAt(),
+                            chatSession.getRequestedTimerMinutes());
+                    return ClosedChatSession.from(chatSession);
+                })
+                .toList();
     }
 
     private ChatAiSessionInitRequest createSessionInitRequest(ChatSession chatSession) {
@@ -254,11 +292,11 @@ public class ChatService {
             MultipartFile audio,
             Boolean isInterrupted) {
 
-        ChatSessionCheckResult sessionCheckResult = transactionTemplate.execute(status ->
+        ChatSessionCheckResult sessionCheckResult = executeWriteTransaction(() ->
                 checkActiveSessionAndCloseIfTimerExpired(userId, profileId, encodedSessionId));
         if (sessionCheckResult.isClosedByTimer()) {
-            updateConversationSummaryIfPossible(sessionCheckResult.closedSession());
             chatSseService.completeSession(sessionCheckResult.chatSessionId());
+            updateConversationSummaryIfPossible(sessionCheckResult.closedSession());
             log.info(
                     "Chat session closed by timer - chatSessionId: {}, encodedSessionId: {}, requestedTimerMinutes: {}",
                     sessionCheckResult.chatSessionId(),
@@ -287,11 +325,11 @@ public class ChatService {
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ChatEndResponse endChatSession(Long userId, Long profileId, String encodedSessionId) {
-        ClosedChatSession closedSession = transactionTemplate.execute(status ->
+        ClosedChatSession closedSession = executeWriteTransaction(() ->
                 closeActiveSession(userId, profileId, encodedSessionId));
 
-        updateConversationSummaryIfPossible(closedSession);
         chatSseService.completeSession(closedSession.chatSessionId());
+        updateConversationSummaryIfPossible(closedSession);
 
         return ChatEndResponse.builder()
                 .chatSessionId(encodedSessionId)
@@ -338,9 +376,10 @@ public class ChatService {
                     closedSession.chatSessionId(),
                     closedSession.finalizeRequest());
             String conversationSummary = resolveConversationSummary(closedSession.chatSessionId(), finalizeResponse);
-            transactionTemplate.executeWithoutResult(status -> {
+            executeWriteTransaction(() -> {
                 ChatSession chatSession = findChatSession(closedSession.chatSessionId());
                 chatSession.updateConversationSummary(conversationSummary);
+                return null;
             });
         } catch (BbaekkomException e) {
             log.warn(
@@ -428,6 +467,13 @@ public class ChatService {
         return fileName;
     }
 
+    private <T> T executeWriteTransaction(java.util.function.Supplier<T> supplier) {
+        TransactionTemplate writeTransaction = new TransactionTemplate(transactionTemplate.getTransactionManager());
+        writeTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRED);
+        writeTransaction.setReadOnly(false);
+        return writeTransaction.execute(status -> supplier.get());
+    }
+
     private record ChatSessionCheckResult(
             Long chatSessionId,
             Integer requestedTimerMinutes,
@@ -450,6 +496,13 @@ public class ChatService {
         private boolean isClosedByTimer() {
             return closedSession != null;
         }
+    }
+
+    private record CreatedChatSession(
+            Long chatSessionId,
+            CharacterRenderResourceResponse characterResource,
+            ChatAiSessionInitRequest sessionInitRequest,
+            List<ClosedChatSession> closedSessions) {
     }
 
     private record ClosedChatSession(

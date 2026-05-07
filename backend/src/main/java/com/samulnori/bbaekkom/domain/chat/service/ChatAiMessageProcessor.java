@@ -102,8 +102,8 @@ public class ChatAiMessageProcessor {
                 status -> saveAiProcessedMessages(chatSessionId, isInterrupted, response));
 
         if (persistedMessages == null) {
-            updateConversationSummaryIfMissing(chatSessionId);
             chatSseService.completeSession(chatSessionId);
+            updateConversationSummaryIfMissing(chatSessionId);
             log.info("AI chat message ignored because chat session is closed - chatSessionId: {}", chatSessionId);
             return;
         }

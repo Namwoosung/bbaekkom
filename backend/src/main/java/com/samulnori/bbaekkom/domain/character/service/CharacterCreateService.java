@@ -36,7 +36,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-public class CharacterCreateConfirmService {
+public class CharacterCreateService {
 
     private static final Emotion DEFAULT_EMOTION = Emotion.HAPPY;
     private static final String CHARACTER_IMAGE_PREFIX = "characters";
@@ -61,17 +61,46 @@ public class CharacterCreateConfirmService {
             Long profileId,
             CharacterCreateConfirmRequest request) {
         Profile profile = ownershipValidator.validateProfileOwner(profileId, currentUserId);
-        ObjectCandidateCacheValue candidate = objectCandidateCacheRepository
-                .findByProfileIdAndCandidateId(profileId, request.getCandidateId())
-                .orElseThrow(() -> new BbaekkomException(ErrorCode.OBJECT_CANDIDATE_NOT_FOUND));
-
+        ObjectCandidateCacheValue candidate = findObjectCandidate(profileId, request.getCandidateId());
         byte[] cutoutImageBytes = objectCandidateS3Storage.downloadImage(candidate.getCutoutImageS3Key());
+
+        CharacterAiGenerateResponse aiResponse = generateCharacter(candidate, cutoutImageBytes);
+
+        validateAiResponse(aiResponse);
+
+        CharacterAiMetadataResponse aiCharacter = aiResponse.getCharacter();
+        FaceStyle faceStyle = findFaceStyle(aiCharacter.getPersonality().getPersonalityId());
+        Face defaultFace = findDefaultFace(faceStyle);
+        JsonNode partMetadata = parsePartMetadata(defaultFace);
+        StoredCharacterImages storedImages = storeGeneratedImages(profileId, aiResponse, defaultFace, partMetadata);
+
+        Character character = saveCharacter(profile, faceStyle, aiResponse, storedImages);
+
+        objectCandidateCacheRepository.delete(profileId, request.getCandidateId());
+
+        return CharacterCreateConfirmResponse.of(
+                character,
+                defaultFace,
+                partMetadata,
+                aiResponse.getFacePosition(),
+                DEFAULT_EMOTION);
+    }
+
+    private ObjectCandidateCacheValue findObjectCandidate(Long profileId, String candidateId) {
+        return objectCandidateCacheRepository
+                .findByProfileIdAndCandidateId(profileId, candidateId)
+                .orElseThrow(() -> new BbaekkomException(ErrorCode.OBJECT_CANDIDATE_NOT_FOUND));
+    }
+
+    private CharacterAiGenerateResponse generateCharacter(
+            ObjectCandidateCacheValue candidate,
+            byte[] cutoutImageBytes) {
         List<Personality> personalities = personalityRepository.findAllByOrderByIdAsc();
         if (personalities.isEmpty()) {
             throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
         }
 
-        CharacterAiGenerateResponse aiResponse = characterAiClient.generateCharacter(CharacterAiGenerateRequest.builder()
+        return characterAiClient.generateCharacter(CharacterAiGenerateRequest.builder()
                 .imageContent(cutoutImageBytes)
                 .fileName(DEFAULT_CUTOUT_FILE_NAME)
                 .contentType(DEFAULT_CUTOUT_CONTENT_TYPE)
@@ -80,24 +109,29 @@ public class CharacterCreateConfirmService {
                         .map(CharacterAiPersonalityRequest::from)
                         .toList())
                 .build());
+    }
 
-        validateAiResponse(aiResponse);
-
-        CharacterAiMetadataResponse aiCharacter = aiResponse.getCharacter();
-        Long selectedPersonalityId = aiCharacter.getPersonality().getPersonalityId();
-        FaceStyle faceStyle = faceStyleRepository.findFirstByPersonalityIdOrderByIdAsc(selectedPersonalityId)
+    private FaceStyle findFaceStyle(Long personalityId) {
+        return faceStyleRepository.findFirstByPersonalityIdOrderByIdAsc(personalityId)
                 .orElseThrow(() -> new BbaekkomException(ErrorCode.FACE_STYLE_NOT_FOUND));
-        Face defaultFace = faceRepository.findByFaceStyleIdAndEmotion(faceStyle.getId(), DEFAULT_EMOTION)
-                .orElseThrow(() -> new BbaekkomException(ErrorCode.FACE_ASSET_NOT_FOUND));
-        JsonNode partMetadata = parsePartMetadata(defaultFace);
+    }
 
+    private Face findDefaultFace(FaceStyle faceStyle) {
+        return faceRepository.findByFaceStyleIdAndEmotion(faceStyle.getId(), DEFAULT_EMOTION)
+                .orElseThrow(() -> new BbaekkomException(ErrorCode.FACE_ASSET_NOT_FOUND));
+    }
+
+    private StoredCharacterImages storeGeneratedImages(
+            Long profileId,
+            CharacterAiGenerateResponse aiResponse,
+            Face defaultFace,
+            JsonNode partMetadata) {
         String resourceId = UUID.randomUUID().toString();
         CharacterAiImageResponse aiImage = aiResponse.getImage();
         String baseImageKey = createCharacterImageKey(profileId, resourceId, "base.png");
-        byte[] baseImageBytes = decodeBase64(aiImage.getBase64());
         String thumbnailImageKey = createCharacterImageKey(profileId, resourceId, "thumbnail.png");
+        byte[] baseImageBytes = decodeBase64(aiImage.getBase64());
 
-        Character character;
         try {
             String baseImageUrl = characterImageStorage.uploadImageBytes(
                     baseImageKey,
@@ -112,30 +146,29 @@ public class CharacterCreateConfirmService {
                     thumbnailImageKey,
                     thumbnailBytes,
                     DEFAULT_THUMBNAIL_CONTENT_TYPE);
-
-            character = characterRepository.save(Character.create(
-                    profile,
-                    faceStyle,
-                    trimToNull(aiCharacter.getObjectName()),
-                    baseImageUrl,
-                    thumbnailImageUrl,
-                    serializeFacePosition(aiResponse.getFacePosition()),
-                    trimToNull(aiCharacter.getSpeakingStyle()),
-                    trimToNull(aiCharacter.getVoiceType())));
+            return new StoredCharacterImages(baseImageUrl, thumbnailImageUrl);
         } catch (RuntimeException e) {
             characterImageStorage.deleteQuietly(baseImageKey);
             characterImageStorage.deleteQuietly(thumbnailImageKey);
             throw e;
         }
+    }
 
-        objectCandidateCacheRepository.delete(profileId, request.getCandidateId());
-
-        return CharacterCreateConfirmResponse.of(
-                character,
-                defaultFace,
-                partMetadata,
-                aiResponse.getFacePosition(),
-                DEFAULT_EMOTION);
+    private Character saveCharacter(
+            Profile profile,
+            FaceStyle faceStyle,
+            CharacterAiGenerateResponse aiResponse,
+            StoredCharacterImages storedImages) {
+        CharacterAiMetadataResponse aiCharacter = aiResponse.getCharacter();
+        return characterRepository.save(Character.create(
+                profile,
+                faceStyle,
+                trimToNull(aiCharacter.getObjectName()),
+                storedImages.baseImageUrl(),
+                storedImages.thumbnailImageUrl(),
+                serializeFacePosition(aiResponse.getFacePosition()),
+                trimToNull(aiCharacter.getSpeakingStyle()),
+                trimToNull(aiCharacter.getVoiceType())));
     }
 
     private void validateAiResponse(CharacterAiGenerateResponse aiResponse) {
@@ -223,5 +256,10 @@ public class CharacterCreateConfirmService {
             return null;
         }
         return value.trim();
+    }
+
+    private record StoredCharacterImages(
+            String baseImageUrl,
+            String thumbnailImageUrl) {
     }
 }

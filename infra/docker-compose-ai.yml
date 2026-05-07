@@ -12,6 +12,15 @@ services:
       - ../.env
     environment:
       - TZ=Asia/Seoul
+      - HF_HOME=/root/.cache/huggingface
+      - TORCH_HOME=/root/.cache/torch
+      - XDG_CACHE_HOME=/root/.cache
+      - VISION_DETECTOR_SAM_MODEL=/app/weights/sam_b.pt
+    volumes:
+      - bbaekkom-ai-huggingface-cache:/root/.cache/huggingface
+      - bbaekkom-ai-torch-cache:/root/.cache/torch
+      - bbaekkom-ai-ultralytics-cache:/root/.config/Ultralytics
+      - bbaekkom-ai-ultralytics-weights:/app/weights
     restart: unless-stopped
     deploy:
       resources:
@@ -20,3 +29,9 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+
+volumes:
+  bbaekkom-ai-huggingface-cache:
+  bbaekkom-ai-torch-cache:
+  bbaekkom-ai-ultralytics-cache:
+  bbaekkom-ai-ultralytics-weights:

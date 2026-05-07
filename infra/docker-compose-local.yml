@@ -79,6 +79,15 @@ services:
       - REDIS_PORT=6379
       - DB_HOST=bbaekkom-ai-postgres
       - DB_PORT=5432
+      - HF_HOME=/root/.cache/huggingface
+      - TORCH_HOME=/root/.cache/torch
+      - XDG_CACHE_HOME=/root/.cache
+      - VISION_DETECTOR_SAM_MODEL=/app/weights/sam_b.pt
+    volumes:
+      - ai-huggingface-cache:/root/.cache/huggingface
+      - ai-torch-cache:/root/.cache/torch
+      - ai-ultralytics-cache:/root/.config/Ultralytics
+      - ai-ultralytics-weights:/app/weights
     depends_on:
       - bbaekkom-ai-postgres
       - bbaekkom-ai-redis
@@ -94,3 +103,7 @@ services:
 volumes:
   mysql-data:
   ai-postgres-data:
+  ai-huggingface-cache:
+  ai-torch-cache:
+  ai-ultralytics-cache:
+  ai-ultralytics-weights:

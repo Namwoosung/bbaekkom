@@ -36,7 +36,7 @@ public class CharacterService {
     public CharacterDetailResponse getRecentCharacter(Long userId, Long profileId) {
         ownershipValidator.validateProfileOwner(profileId, userId);
 
-        return characterRepository.findFirstByProfileIdOrderByLastChatAtDesc(profileId)
+        return characterRepository.findFirstByProfileIdAndLastChatAtIsNotNullOrderByLastChatAtDesc(profileId)
                 .map(CharacterDetailResponse::from)
                 .orElse(null);
     }

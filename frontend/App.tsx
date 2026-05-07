@@ -136,7 +136,9 @@ function AppContent() {
     setNeedsPinSetup(false);
     setPinErrorMessage('');
     if (activeScreen !== 'Login' && unauthenticatedReason === 'expired') {
-      setAuthNoticeMessage('로그인 정보가 만료되었습니다. 다시 로그인해 주세요.');
+      setAuthNoticeMessage(
+        '로그인 정보가 만료되었습니다. 다시 로그인해 주세요.',
+      );
     } else {
       setAuthNoticeMessage('');
     }
@@ -193,7 +195,6 @@ function AppContent() {
   const showBottomBar =
     activeScreen !== 'Login' &&
     activeScreen !== 'ProfileSelect' &&
-    activeScreen !== 'Settings' &&
     activeScreen !== 'Conversation' &&
     activeScreen !== 'ProfileOnboarding' &&
     activeScreen !== 'ObjectPhotoConfirm' &&
@@ -295,7 +296,12 @@ function AppContent() {
           />
         </View>
         {showBottomBar && (
-          <BottomBar activeScreen={activeScreen} onTabPress={handleTabPress} />
+          <BottomBar
+            activeScreen={
+              activeScreen === 'Settings' ? 'Profile' : activeScreen
+            }
+            onTabPress={handleTabPress}
+          />
         )}
         <ObjectCaptureGuideModal
           visible={isCaptureGuideModalOpen}

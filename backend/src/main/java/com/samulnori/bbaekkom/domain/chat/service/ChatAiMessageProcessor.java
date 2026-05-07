@@ -3,7 +3,9 @@ package com.samulnori.bbaekkom.domain.chat.service;
 import com.samulnori.bbaekkom.common.exception.BbaekkomException;
 import com.samulnori.bbaekkom.common.exception.ErrorCode;
 import com.samulnori.bbaekkom.domain.chat.client.ChatAiClient;
+import com.samulnori.bbaekkom.domain.chat.client.dto.request.ChatAiFinalizeRequest;
 import com.samulnori.bbaekkom.domain.chat.client.dto.request.ChatAiMessageRequest;
+import com.samulnori.bbaekkom.domain.chat.client.dto.response.ChatAiFinalizeResponse;
 import com.samulnori.bbaekkom.domain.chat.client.dto.response.ChatAiAssistantMessageResponse;
 import com.samulnori.bbaekkom.domain.chat.client.dto.response.ChatAiMessageResponse;
 import com.samulnori.bbaekkom.domain.chat.client.dto.response.ChatAiUserMessageResponse;
@@ -12,6 +14,7 @@ import com.samulnori.bbaekkom.domain.chat.entity.ChatSession;
 import com.samulnori.bbaekkom.domain.chat.repository.ChatMessageRepository;
 import com.samulnori.bbaekkom.domain.chat.repository.ChatSessionRepository;
 import com.samulnori.bbaekkom.domain.chat.service.result.ChatPersistedMessageResult;
+import java.time.LocalDateTime;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +33,7 @@ public class ChatAiMessageProcessor {
     private final ChatSessionRepository chatSessionRepository;
     private final ChatMessageRepository chatMessageRepository;
     private final ChatConversationSseService chatConversationSseService;
+    private final ChatSseService chatSseService;
     private final TransactionTemplate transactionTemplate;
 
     public Mono<Void> process(Long chatSessionId, ChatAiMessageRequest request, Boolean isInterrupted) {
@@ -56,12 +60,22 @@ public class ChatAiMessageProcessor {
             @NonNull Boolean isInterrupted,
             @NonNull ChatAiMessageResponse response) {
 
+        ChatSession chatSession = chatSessionRepository.findById(chatSessionId)
+                .orElseThrow(() -> new BbaekkomException(ErrorCode.CHAT_SESSION_NOT_FOUND));
+        if (!chatSession.getIsActive()) {
+            return null;
+        }
+        if (chatSession.isTimerExpired(LocalDateTime.now())) {
+            chatSession.closeAtTimerExpiration();
+            chatSession.getCharacter().updateLastChatInfo(
+                    chatSession.getEndedAt(),
+                    chatSession.getRequestedTimerMinutes());
+            return null;
+        }
+
         String userText = extractUserText(response);
         String assistantText = extractAssistantText(response);
         validateMessageTexts(userText, assistantText);
-
-        ChatSession chatSession = chatSessionRepository.findById(chatSessionId)
-                .orElseThrow(() -> new BbaekkomException(ErrorCode.CHAT_SESSION_NOT_FOUND));
 
         ChatMessage userMessage = Objects.requireNonNull(
                 ChatMessage.createUserMessage(
@@ -86,6 +100,13 @@ public class ChatAiMessageProcessor {
     private void persistAndLogSuccess(Long chatSessionId, Boolean isInterrupted, ChatAiMessageResponse response) {
         ChatPersistedMessageResult persistedMessages = transactionTemplate.execute(
                 status -> saveAiProcessedMessages(chatSessionId, isInterrupted, response));
+
+        if (persistedMessages == null) {
+            updateConversationSummaryIfMissing(chatSessionId);
+            chatSseService.completeSession(chatSessionId);
+            log.info("AI chat message ignored because chat session is closed - chatSessionId: {}", chatSessionId);
+            return;
+        }
 
         chatConversationSseService.sendCompleted(chatSessionId, Objects.requireNonNull(persistedMessages), response);
         // TODO. Apply chatSessionId FIFO queue and interrupt policy in a follow-up ticket.
@@ -140,5 +161,63 @@ public class ChatAiMessageProcessor {
             return null;
         }
         return response.getMetrics().getLatencyMs();
+    }
+
+    private void updateConversationSummaryIfMissing(Long chatSessionId) {
+        ChatAiFinalizeRequest request = transactionTemplate.execute(status -> createFinalizeRequestIfSummaryMissing(chatSessionId));
+        if (request == null) {
+            return;
+        }
+
+        try {
+            ChatAiFinalizeResponse response = chatAiClient.finalizeSession(chatSessionId, request);
+            String conversationSummary = resolveConversationSummary(chatSessionId, response);
+            transactionTemplate.executeWithoutResult(status -> {
+                ChatSession chatSession = findChatSession(chatSessionId);
+                if (isBlank(chatSession.getConversationSummary())) {
+                    chatSession.updateConversationSummary(conversationSummary);
+                }
+            });
+        } catch (BbaekkomException e) {
+            log.warn(
+                    "Chat session summary update failed - chatSessionId: {}, errorCode: {}, message: {}",
+                    chatSessionId,
+                    e.getErrorCode().name(),
+                    e.getMessage());
+        } catch (RuntimeException e) {
+            log.warn("Chat session summary update failed - chatSessionId: {}", chatSessionId, e);
+        }
+    }
+
+    private ChatAiFinalizeRequest createFinalizeRequestIfSummaryMissing(Long chatSessionId) {
+        ChatSession chatSession = findChatSession(chatSessionId);
+        if (isBlank(chatSession.getConversationSummary())) {
+            return ChatAiFinalizeRequest.builder()
+                    .session(ChatAiFinalizeRequest.Session.builder()
+                            .chatSessionId(chatSession.getId())
+                            .requestedTimerMinutes(chatSession.getRequestedTimerMinutes())
+                            .actualDurationSeconds(chatSession.getActualDurationSeconds())
+                            .startedAt(chatSession.getStartedAt())
+                            .endedAt(chatSession.getEndedAt())
+                            .isActive(chatSession.getIsActive())
+                            .build())
+                    .build();
+        }
+        return null;
+    }
+
+    private ChatSession findChatSession(Long chatSessionId) {
+        return chatSessionRepository.findById(chatSessionId)
+                .orElseThrow(() -> new BbaekkomException(ErrorCode.CHAT_SESSION_NOT_FOUND));
+    }
+
+    private String resolveConversationSummary(Long chatSessionId, ChatAiFinalizeResponse response) {
+        if (response == null || isBlank(response.getConversationSummary())) {
+            throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
+        }
+        if (!chatSessionId.equals(response.getChatSessionId())) {
+            throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
+        }
+        return response.getConversationSummary();
     }
 }

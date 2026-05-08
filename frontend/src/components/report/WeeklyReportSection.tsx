@@ -10,6 +10,7 @@ import type {
   ParentingGuideStep,
   WeeklyReportSectionProps,
 } from '../../types/report';
+import { formatEmotionName } from '../../utils/report/formatEmotionName';
 import WordCloud from './WordCloud';
 
 const EMOTION_COLORS = ['#FFD21E', '#66D4FF', '#FF859F', '#A9E241'];
@@ -108,7 +109,7 @@ function WeeklyReportSection({ report }: WeeklyReportSectionProps) {
                       }`}
                     />
                     <Text className="font-bold text-sm text-black">
-                      {emotion.emotionName}
+                      {formatEmotionName(emotion.emotionName)}
                     </Text>
                   </View>
                 </View>

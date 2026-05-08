@@ -17,6 +17,7 @@ import {
   formatDateLabel,
   getCharacterDescription,
   getCharacterDisplayImageUrl,
+  getCharacterDisplayName,
   getCharacterSettingsDescription,
   isCharacterDetail,
 } from '../../utils/collection/characterDisplay';
@@ -191,7 +192,7 @@ function CharacterDetailModal({
                       부모 설정
                     </Text>
                     <Text className="mt-2 text-center font-bold text-sm leading-5 text-black/45">
-                      {getCharacterSettingsDescription(character.characterName)}
+                      {getCharacterSettingsDescription(character)}
                     </Text>
                   </View>
 
@@ -251,7 +252,7 @@ function CharacterDetailModal({
                     </View>
 
                     <Text className="mt-5 text-center font-extrabold text-3xl text-black">
-                      {character.characterName}
+                      {getCharacterDisplayName(character)}
                     </Text>
                     <Text className="mt-3 text-center font-regular text-base leading-6 text-black/65">
                       {isLoading

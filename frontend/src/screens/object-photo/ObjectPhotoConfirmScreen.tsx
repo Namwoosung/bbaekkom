@@ -12,6 +12,7 @@ import DetailHeader from '../../components/common/DetailHeader';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useImageUploadModalStore } from '../../store/useImageUploadModalStore';
 import { useObjectPhotoStore } from '../../store/useObjectPhotoStore';
+import type { CharacterPage } from '../../types/character';
 import type { ScreenName } from '../../types/navigation';
 
 const MAX_CHARACTER_NAME_LENGTH = 20;
@@ -104,8 +105,39 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
     },
     onSuccess: (character) => {
       setCreatedCharacter(character);
+      queryClient.setQueryData<CharacterPage>(
+        ['characters', selectedProfileId],
+        (previous) => {
+          if (!previous) {
+            return previous;
+          }
+
+          const nextCharacter = {
+            characterId: character.characterId,
+            characterImageUrl: character.characterImageUrl ?? null,
+            characterName: character.characterName,
+            objectName: character.objectName,
+            thumbnailImageUrl: character.thumbnailImageUrl,
+          };
+          const content = previous.content.filter(
+            (item) => item.characterId !== character.characterId,
+          );
+
+          return {
+            ...previous,
+            content: [nextCharacter, ...content],
+            totalElements:
+              content.length === previous.content.length
+                ? previous.totalElements + 1
+                : previous.totalElements,
+          };
+        },
+      );
       queryClient.invalidateQueries({
         queryKey: ['recentCharacter', selectedProfileId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['characters', selectedProfileId],
       });
     },
   });
@@ -148,9 +180,32 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
           ...createdCharacter,
           characterName: data.characterName,
         });
+        queryClient.setQueryData<CharacterPage>(
+          ['characters', selectedProfileId],
+          (previous) => {
+            if (!previous) {
+              return previous;
+            }
+
+            return {
+              ...previous,
+              content: previous.content.map((character) =>
+                character.characterId === createdCharacter.characterId
+                  ? { ...character, characterName: data.characterName }
+                  : character,
+              ),
+            };
+          },
+        );
       }
       queryClient.invalidateQueries({
         queryKey: ['recentCharacter', selectedProfileId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['characters', selectedProfileId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['character', selectedProfileId, createdCharacter?.characterId],
       });
       clearSelectedImage();
       navigate('Home');

@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import CupCharacter from '../../assets/images/collection/CupCharacter';
 import type { CharacterSummary } from '../../types/character';
 import {
+  getCharacterDisplayName,
   getCharacterDisplayImageUrl,
   getParticle,
 } from '../../utils/collection/characterDisplay';
@@ -21,6 +22,8 @@ function CollectionHero({
   message: string;
   onPress: () => void;
 }) {
+  const characterName = character ? getCharacterDisplayName(character) : '';
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -46,7 +49,7 @@ function CollectionHero({
         <View className="flex-1">
           <Text className="font-extrabold text-2xl leading-8 text-black">
             {character
-              ? `${character.characterName}${getParticle(character.characterName, '과', '와')} 놀아볼까요?`
+              ? `${characterName}${getParticle(characterName, '과', '와')} 놀아볼까요?`
               : '새 친구를 기다리고 있어요'}
           </Text>
           <Text className="mt-2 font-bold text-sm leading-5 text-black/50">

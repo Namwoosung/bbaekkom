@@ -1,5 +1,4 @@
 import { Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type DetailHeaderProps = {
   title: string;
@@ -8,11 +7,11 @@ type DetailHeaderProps = {
 };
 
 function DetailHeader({ title, onBack, theme = 'white' }: DetailHeaderProps) {
-  const insets = useSafeAreaInsets();
-  const isWhite = theme === 'white';
+  const backgroundClassName =
+    theme === 'white' ? 'bg-white' : 'bg-transparent';
 
   return (
-    <View className={`bg-white p-6`}>
+    <View className={`${backgroundClassName} p-6`}>
       <View className="flex-row items-center justify-between">
         <Pressable
           accessibilityLabel="뒤로 가기"

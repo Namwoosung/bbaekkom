@@ -29,8 +29,10 @@ export function getCharacterDescription(
   return '아이와 대화하며 조금씩 친해지는 캐릭터예요.';
 }
 
-export function getCharacterSettingsDescription(characterName: string | null) {
-  const name = getDisplayText(characterName, '친구');
+export function getCharacterSettingsDescription(
+  character: CharacterDetail | CharacterSummary,
+) {
+  const name = getCharacterDisplayName(character);
 
   return `${name}${getParticle(name, '이', '가')} 아이와 대화하면서 알려줄 내용이나 지켜야 할 내용을 정해주세요.`;
 }
@@ -49,6 +51,16 @@ export function getCharacterDisplayImageUrl(
   character: CharacterSummary | CharacterDetail,
 ) {
   return character.thumbnailImageUrl ?? null;
+}
+
+export function getCharacterDisplayName(
+  character: CharacterSummary | CharacterDetail,
+) {
+  return getDisplayText(character.characterName, character.objectName ?? '친구');
+}
+
+export function hasCharacterName(character: CharacterSummary | CharacterDetail) {
+  return Boolean(character.characterName?.trim());
 }
 
 export function formatDateLabel(date: string | null | undefined) {
@@ -92,7 +104,7 @@ export function getParticle(
 }
 
 function getCharacterName(character: CharacterDetail | CharacterSummary) {
-  return getDisplayText(character.characterName, '친구');
+  return getCharacterDisplayName(character);
 }
 
 function getDisplayText(text: string | null | undefined, fallback: string) {

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import type { CharacterDetail } from '../../types/character';
+import { getCharacterDisplayName } from '../../utils/collection/characterDisplay';
 import CharacterArtwork from '../collection/CharacterArtwork';
 
 const HARD_SHADOW_OFFSET = {
@@ -23,6 +24,7 @@ function RecentObjectCard({
   const objectLabel = recentCharacter.objectName
     ? `${recentCharacter.objectName} 친구`
     : '최근 대화한 친구';
+  const characterName = getCharacterDisplayName(recentCharacter);
 
   return (
     <View className="pt-8">
@@ -65,7 +67,7 @@ function RecentObjectCard({
         </HardShadowBox>
 
         <Pressable
-          accessibilityLabel={`${recentCharacter.characterName}와 대화하러 가기`}
+          accessibilityLabel={`${characterName}와 대화하러 가기`}
           accessibilityRole="button"
           className="absolute bottom-6 right-[26px] h-11 w-[150px] overflow-hidden rounded-[22px]"
           disabled={isStartingConversation}

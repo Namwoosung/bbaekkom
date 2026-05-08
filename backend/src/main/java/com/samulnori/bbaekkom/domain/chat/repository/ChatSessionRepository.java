@@ -31,6 +31,12 @@ public interface ChatSessionRepository extends JpaRepository<ChatSession, Long> 
             Pageable pageable);
 
     @Query("SELECT cs FROM ChatSession cs " +
+           "JOIN FETCH cs.character c " +
+           "WHERE c.profile.id = :profileId " +
+           "AND cs.isActive = true")
+    List<ChatSession> findActiveSessionsByProfileId(@Param("profileId") Long profileId);
+
+    @Query("SELECT cs FROM ChatSession cs " +
            "JOIN cs.character c " +
            "WHERE c.profile.id = :profileId " +
            "AND cs.startedAt >= :startDate AND cs.startedAt < :endDate")

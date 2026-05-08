@@ -15,7 +15,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Slf4j
@@ -29,7 +28,6 @@ public class ChatSseService {
 
     private final Map<Long, SseEmitter> emitters = new ConcurrentHashMap<>();
 
-    @Transactional(readOnly = true)
     public SseEmitter subscribe(Long userId, Long profileId, String encodedSessionId) {
         Long chatSessionId = sqidsUtils.decode(encodedSessionId);
         if (chatSessionId == null) {

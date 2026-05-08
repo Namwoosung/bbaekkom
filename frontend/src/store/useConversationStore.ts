@@ -14,6 +14,11 @@ export const useConversationStore = create<ConversationState>(set => ({
       messages: [...state.messages, user, system],
       errorMessage: null,
     })),
+  addConversationMessages: messages =>
+    set(state => ({
+      messages: mergeMessages(state.messages, messages),
+      errorMessage: null,
+    })),
   clearChatSessionId: () =>
     set({
       chatSessionId: null,
@@ -51,3 +56,18 @@ export const useConversationStore = create<ConversationState>(set => ({
   setChatSessionId: chatSessionId => set({ chatSessionId }),
   setErrorMessage: errorMessage => set({ errorMessage }),
 }));
+
+function mergeMessages(
+  currentMessages: ConversationState['messages'],
+  nextMessages: ConversationState['messages'],
+) {
+  const messageById = new Map<number, ConversationState['messages'][number]>();
+
+  [...currentMessages, ...nextMessages].forEach(message => {
+    messageById.set(message.messageId, message);
+  });
+
+  return Array.from(messageById.values()).sort(
+    (left, right) => left.messageId - right.messageId,
+  );
+}

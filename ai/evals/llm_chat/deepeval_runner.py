@@ -86,14 +86,27 @@ def build_llm_output_result_text(row: dict[str, Any]) -> str:
 
 def build_context(row: dict[str, Any]) -> list[str]:
     return [
-        f"llm_input: {build_llm_input_text(row)}",
+        (
+            "canonical_eval_context: "
+            f"{json.dumps(row['canonical_eval_context'], ensure_ascii=False)}"
+        ),
         f"llm_output_result: {build_llm_output_result_text(row)}",
+        (
+            "variant_generation_llm_input_for_reference_only: "
+            f"{build_llm_input_text(row)}"
+        ),
     ]
 
 
 def build_test_case(row: dict[str, Any]) -> LLMTestCase:
     return LLMTestCase(
-        input=build_llm_input_text(row),
+        input=json.dumps(
+            {
+                "canonical_eval_context": row["canonical_eval_context"],
+                "variant_generation_llm_input_for_reference_only": row["llm_input"],
+            },
+            ensure_ascii=False,
+        ),
         actual_output=row["llm_output"]["result"]["text"],
         context=build_context(row),
     )

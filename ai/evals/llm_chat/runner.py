@@ -633,6 +633,7 @@ async def generate_variant_row(
     case: EvalCase,
     variant_name: str,
     snapshot: dict[str, Any],
+    canonical_eval_context: dict[str, Any],
 ) -> dict[str, Any]:
     try:
         output_result, raw_content, latency_ms = await generate_structured_reply(snapshot["llm_input"]["messages"])
@@ -642,6 +643,7 @@ async def generate_variant_row(
             "variant": variant_name,
             "success": True,
             "input_context": snapshot["input_context"],
+            "canonical_eval_context": canonical_eval_context,
             "llm_input": snapshot["llm_input"],
             "llm_output": {
                 "raw_content": raw_content,
@@ -680,6 +682,7 @@ async def run_eval_case(db, case: EvalCase, ordinal: int) -> dict[str, dict[str,
             started_at=case_started_at,
         )
         context = await build_generation_context(db, chat_session_id, case.user_text)
+        canonical_eval_context = _build_user_payload(context)
         snapshots = {
             "current": build_generation_snapshot(context),
             "no_rag": build_no_rag_snapshot(context),
@@ -692,6 +695,7 @@ async def run_eval_case(db, case: EvalCase, ordinal: int) -> dict[str, dict[str,
                 case=case,
                 variant_name=variant_name,
                 snapshot=snapshot,
+                canonical_eval_context=canonical_eval_context,
             )
 
         elapsed_ms = int((time.perf_counter() - measured_start) * 1000)

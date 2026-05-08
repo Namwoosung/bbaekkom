@@ -48,15 +48,15 @@ class Settings(BaseSettings):
     vision_generator_keep_intermediate_files: bool = False
 
     # Database Settings
-    db_host: str = "localhost"
-    db_port: int = 5432
+    ai_postgres_host: str
+    ai_postgres_port: int
     ai_postgres_user: str
     ai_postgres_password: str
     ai_postgres_db: str
 
     # Redis Settings
-    redis_host: str = "localhost"
-    redis_port: int = 6380
+    redis_host: str
+    redis_port: int
 
     project_name: str = "Bbaekkom AI Server"
 

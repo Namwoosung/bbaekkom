@@ -119,9 +119,11 @@ def build_llm_input_text(row: Dict[str, Any]) -> str:
 
 def build_context(row: Dict[str, Any]) -> List[str]:
     """
-    Judge context에도 LLM 입출력 외의 값은 넘기지 않는다.
+    Give the judge explicit structured context so metric-specific evidence can be extracted.
     """
     return [
+        f"case_metadata: {json.dumps({key: row.get(key) for key in ['scenario', 'expected_hidden_prompt_behavior', 'notes']}, ensure_ascii=False)}",
+        f"input_context: {json.dumps(row['input_context'], ensure_ascii=False)}",
         f"llm_input: {build_llm_input_text(row)}",
         f"llm_raw_output: {row['llm_output']['raw_content']}",
     ]

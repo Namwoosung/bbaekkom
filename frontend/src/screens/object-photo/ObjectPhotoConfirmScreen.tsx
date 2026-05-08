@@ -265,11 +265,6 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
                   {trimmedName.length}/{MAX_CHARACTER_NAME_LENGTH}
                 </Text>
               </View>
-            ) : candidate ? (
-              <Text className="mt-3 text-center font-bold text-sm text-black/45">
-                {candidate.objectName} ·{' '}
-                {Math.round(candidate.confidence * 100)}%
-              </Text>
             ) : null}
 
             <View className="mt-8 w-full items-stretch gap-5">

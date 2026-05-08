@@ -1,5 +1,6 @@
 ﻿-- Insert production face master data.
 -- This migration is idempotent: existing rows are updated instead of duplicated.
+-- Rows that still point to example.com are removed and intentionally not reinserted.
 
 INSERT INTO `personalities` (`personality_id`, `personality_name`) VALUES
   (1, 'prickly'),
@@ -16,19 +17,14 @@ ON DUPLICATE KEY UPDATE
   `personality_id` = VALUES(`personality_id`),
   `style_code` = VALUES(`style_code`);
 
-INSERT INTO `faces` (`face_id`, `face_style_id`, `emotion`, `left_eye_url`, `right_eye_url`, `nose_url`, `mouth_url`, `part_metadata`)
-VALUES (1, 1, 'HAPPY', 'https://bbaekkom-s3-132249064905-ap-northeast-2-an.s3.ap-northeast-2.amazonaws.com/faces/prickly/personality_1_default/happy/pricklyHappy_left_eye.png', 'https://bbaekkom-s3-132249064905-ap-northeast-2-an.s3.ap-northeast-2.amazonaws.com/faces/prickly/personality_1_default/happy/pricklyHappy_right_eye.png', 'https://bbaekkom-s3-132249064905-ap-northeast-2-an.s3.ap-northeast-2.amazonaws.com/faces/prickly/personality_1_default/happy/pricklyHappy_nose.png', 'https://bbaekkom-s3-132249064905-ap-northeast-2-an.s3.ap-northeast-2.amazonaws.com/faces/prickly/personality_1_default/happy/pricklyHappy_mouth.png', CAST('{"nose":{"core":{"x":0.0444,"y":0.0549,"width":0.8778,"height":0.8681,"centerX":0.4778,"centerY":0.4835},"file":"pricklyHappy_nose.png","role":"nose","anchor":{"x":0.4778,"y":0.4835,"type":"coreCenter"},"rotation":0,"naturalSize":{"width":90,"height":91}},"mouth":{"core":{"x":0.0155,"y":0.0638,"width":0.9574,"height":0.8617,"centerX":0.4922,"centerY":0.4894},"file":"pricklyHappy_mouth.png","role":"mouth","anchor":{"x":0.4922,"y":0.4894,"type":"coreCenter"},"rotation":0,"naturalSize":{"width":258,"height":94}},"leftEye":{"core":{"x":0.4219,"y":0.0843,"width":0.5234,"height":0.8313,"centerX":0.6875,"centerY":0.506},"file":"pricklyHappy_left_eye.png","role":"leftEye","anchor":{"x":0.6875,"y":0.506,"type":"coreCenter"},"rotation":0,"naturalSize":{"width":128,"height":83}},"rightEye":{"core":{"x":0.4252,"y":0.0843,"width":0.5197,"height":0.8313,"centerX":0.685,"centerY":0.506},"file":"pricklyHappy_right_eye.png","role":"rightEye","anchor":{"x":0.685,"y":0.506,"type":"coreCenter"},"rotation":0,"naturalSize":{"width":127,"height":83}}}' AS JSON))
-ON DUPLICATE KEY UPDATE
-  `face_style_id` = VALUES(`face_style_id`),
-  `emotion` = VALUES(`emotion`),
-  `left_eye_url` = VALUES(`left_eye_url`),
-  `right_eye_url` = VALUES(`right_eye_url`),
-  `nose_url` = VALUES(`nose_url`),
-  `mouth_url` = VALUES(`mouth_url`),
-  `part_metadata` = VALUES(`part_metadata`);
+DELETE FROM `faces`
+WHERE `left_eye_url` LIKE 'https://example.com/%'
+   OR `right_eye_url` LIKE 'https://example.com/%'
+   OR `nose_url` LIKE 'https://example.com/%'
+   OR `mouth_url` LIKE 'https://example.com/%';
 
 INSERT INTO `faces` (`face_id`, `face_style_id`, `emotion`, `left_eye_url`, `right_eye_url`, `nose_url`, `mouth_url`, `part_metadata`)
-VALUES (2, 1, 'ANGRY', 'https://example.com/faces/prickly/angry-left-eye.png', 'https://example.com/faces/prickly/angry-right-eye.png', 'https://example.com/faces/prickly/nose.png', 'https://example.com/faces/prickly/angry-mouth.png', CAST('{"nose":{},"mouth":{},"leftEye":{},"rightEye":{}}' AS JSON))
+VALUES (1, 1, 'HAPPY', 'https://bbaekkom-s3-132249064905-ap-northeast-2-an.s3.ap-northeast-2.amazonaws.com/faces/prickly/personality_1_default/happy/pricklyHappy_left_eye.png', 'https://bbaekkom-s3-132249064905-ap-northeast-2-an.s3.ap-northeast-2.amazonaws.com/faces/prickly/personality_1_default/happy/pricklyHappy_right_eye.png', 'https://bbaekkom-s3-132249064905-ap-northeast-2-an.s3.ap-northeast-2.amazonaws.com/faces/prickly/personality_1_default/happy/pricklyHappy_nose.png', 'https://bbaekkom-s3-132249064905-ap-northeast-2-an.s3.ap-northeast-2.amazonaws.com/faces/prickly/personality_1_default/happy/pricklyHappy_mouth.png', CAST('{"nose":{"core":{"x":0.0444,"y":0.0549,"width":0.8778,"height":0.8681,"centerX":0.4778,"centerY":0.4835},"file":"pricklyHappy_nose.png","role":"nose","anchor":{"x":0.4778,"y":0.4835,"type":"coreCenter"},"rotation":0,"naturalSize":{"width":90,"height":91}},"mouth":{"core":{"x":0.0155,"y":0.0638,"width":0.9574,"height":0.8617,"centerX":0.4922,"centerY":0.4894},"file":"pricklyHappy_mouth.png","role":"mouth","anchor":{"x":0.4922,"y":0.4894,"type":"coreCenter"},"rotation":0,"naturalSize":{"width":258,"height":94}},"leftEye":{"core":{"x":0.4219,"y":0.0843,"width":0.5234,"height":0.8313,"centerX":0.6875,"centerY":0.506},"file":"pricklyHappy_left_eye.png","role":"leftEye","anchor":{"x":0.6875,"y":0.506,"type":"coreCenter"},"rotation":0,"naturalSize":{"width":128,"height":83}},"rightEye":{"core":{"x":0.4252,"y":0.0843,"width":0.5197,"height":0.8313,"centerX":0.685,"centerY":0.506},"file":"pricklyHappy_right_eye.png","role":"rightEye","anchor":{"x":0.685,"y":0.506,"type":"coreCenter"},"rotation":0,"naturalSize":{"width":127,"height":83}}}' AS JSON))
 ON DUPLICATE KEY UPDATE
   `face_style_id` = VALUES(`face_style_id`),
   `emotion` = VALUES(`emotion`),
@@ -62,17 +58,6 @@ ON DUPLICATE KEY UPDATE
 
 INSERT INTO `faces` (`face_id`, `face_style_id`, `emotion`, `left_eye_url`, `right_eye_url`, `nose_url`, `mouth_url`, `part_metadata`)
 VALUES (5, 2, 'CRY', 'https://bbaekkom-s3-132249064905-ap-northeast-2-an.s3.ap-northeast-2.amazonaws.com/faces/shy/personality_2_default/cry/shyCry_left_eye.png', 'https://bbaekkom-s3-132249064905-ap-northeast-2-an.s3.ap-northeast-2.amazonaws.com/faces/shy/personality_2_default/cry/shyCry_right_eye.png', 'https://bbaekkom-s3-132249064905-ap-northeast-2-an.s3.ap-northeast-2.amazonaws.com/faces/shy/personality_2_default/cry/shyCry_nose.png', 'https://bbaekkom-s3-132249064905-ap-northeast-2-an.s3.ap-northeast-2.amazonaws.com/faces/shy/personality_2_default/cry/shyCry_mouth.png', CAST('{"nose":{"core":{"x":0.0556,"y":0.0833,"width":0.8889,"height":0.8333,"centerX":0.5,"centerY":0.5},"file":"shyCry_nose.png","role":"nose","anchor":{"x":0.5,"y":0.5,"type":"coreCenter"},"rotation":0,"naturalSize":{"width":72,"height":48}},"mouth":{"core":{"x":0.037,"y":0.0667,"width":0.9259,"height":0.8667,"centerX":0.5,"centerY":0.5},"file":"shyCry_mouth.png","role":"mouth","anchor":{"x":0.5,"y":0.5,"type":"coreCenter"},"rotation":0,"naturalSize":{"width":108,"height":60}},"leftEye":{"core":{"x":0.0385,"y":0.2734,"width":0.9231,"height":0.6978,"centerX":0.5,"centerY":0.6187},"file":"shyCry_left_eye.png","role":"leftEye","anchor":{"x":0.5,"y":0.6187,"type":"coreCenter"},"rotation":0,"naturalSize":{"width":104,"height":139}},"rightEye":{"core":{"x":0.0385,"y":0.2734,"width":0.9231,"height":0.6978,"centerX":0.5,"centerY":0.6187},"file":"shyCry_right_eye.png","role":"rightEye","anchor":{"x":0.5,"y":0.6187,"type":"coreCenter"},"rotation":0,"naturalSize":{"width":104,"height":139}}}' AS JSON))
-ON DUPLICATE KEY UPDATE
-  `face_style_id` = VALUES(`face_style_id`),
-  `emotion` = VALUES(`emotion`),
-  `left_eye_url` = VALUES(`left_eye_url`),
-  `right_eye_url` = VALUES(`right_eye_url`),
-  `nose_url` = VALUES(`nose_url`),
-  `mouth_url` = VALUES(`mouth_url`),
-  `part_metadata` = VALUES(`part_metadata`);
-
-INSERT INTO `faces` (`face_id`, `face_style_id`, `emotion`, `left_eye_url`, `right_eye_url`, `nose_url`, `mouth_url`, `part_metadata`)
-VALUES (6, 2, 'BORING', 'https://example.com/faces/shy/boring-left-eye.png', 'https://example.com/faces/shy/boring-right-eye.png', 'https://example.com/faces/shy/nose.png', 'https://example.com/faces/shy/boring-mouth.png', CAST('{"nose":{},"mouth":{},"leftEye":{},"rightEye":{}}' AS JSON))
 ON DUPLICATE KEY UPDATE
   `face_style_id` = VALUES(`face_style_id`),
   `emotion` = VALUES(`emotion`),

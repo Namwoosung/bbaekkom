@@ -41,8 +41,18 @@ def build_report_dir_for_llm_response(input_path: Path) -> Path:
     match = re.fullmatch(r"(?:deterministic_results|llm_results)_(\d{8}_v\d+)\.json", input_path.name)
     report_name = match.group(1) if match else input_path.stem
 
-    report_dir = REPORTS_DIR / report_name
-    report_dir.mkdir(parents=True, exist_ok=True)
+    return create_unique_report_dir(REPORTS_DIR / report_name)
+
+
+def create_unique_report_dir(base_report_dir: Path) -> Path:
+    report_dir = base_report_dir
+    suffix = 1
+
+    while report_dir.exists():
+        report_dir = base_report_dir.with_name(f"{base_report_dir.name} ({suffix})")
+        suffix += 1
+
+    report_dir.mkdir(parents=True)
     return report_dir
 
 

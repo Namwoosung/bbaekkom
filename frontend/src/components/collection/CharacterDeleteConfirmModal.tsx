@@ -8,7 +8,7 @@ function CharacterDeleteConfirmModal({
   onConfirm,
   visible,
 }: {
-  characterName?: string;
+  characterName?: string | null;
   errorMessage: string;
   isDeleting: boolean;
   onClose: () => void;

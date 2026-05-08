@@ -1,7 +1,8 @@
 export type CharacterSummary = {
   characterId: number;
-  characterName: string;
+  characterName: string | null;
   characterImageUrl: string | null;
+  objectName?: string | null;
   thumbnailImageUrl?: string | null;
 };
 

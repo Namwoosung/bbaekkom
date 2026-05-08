@@ -1,7 +1,11 @@
 import { Pressable, Text, View } from 'react-native';
 
 import type { CharacterDetail, CharacterSummary } from '../../types/character';
-import { getCharacterDisplayImageUrl } from '../../utils/collection/characterDisplay';
+import {
+  getCharacterDisplayImageUrl,
+  getCharacterDisplayName,
+  hasCharacterName,
+} from '../../utils/collection/characterDisplay';
 import CharacterArtwork from './CharacterArtwork';
 
 function CharacterCard({
@@ -31,8 +35,13 @@ function CharacterCard({
         className="mt-3 text-center font-extrabold text-lg text-black"
         numberOfLines={1}
       >
-        {character.characterName}
+        {getCharacterDisplayName(character)}
       </Text>
+      {!hasCharacterName(character) ? (
+        <Text className="mt-1 text-center font-bold text-xs text-primary">
+          이름을 지어주세요
+        </Text>
+      ) : null}
     </Pressable>
   );
 }

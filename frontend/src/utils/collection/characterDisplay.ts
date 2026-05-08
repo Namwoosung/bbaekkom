@@ -23,14 +23,16 @@ export function getCharacterDescription(
   character: CharacterDetail | CharacterSummary,
 ) {
   if (isCharacterDetail(character) && character.objectName) {
-    return `${character.objectName}에서 태어난 ${getCharacterName(character)}이에요.`;
+    return `${character.objectName}에서 태어난 ${getCharacterDisplayName(character)}이에요.`;
   }
 
   return '아이와 대화하며 조금씩 친해지는 캐릭터예요.';
 }
 
-export function getCharacterSettingsDescription(characterName: string | null) {
-  const name = getDisplayText(characterName, '친구');
+export function getCharacterSettingsDescription(
+  character: CharacterDetail | CharacterSummary,
+) {
+  const name = getCharacterDisplayName(character);
 
   return `${name}${getParticle(name, '이', '가')} 아이와 대화하면서 알려줄 내용이나 지켜야 할 내용을 정해주세요.`;
 }
@@ -49,6 +51,16 @@ export function getCharacterDisplayImageUrl(
   character: CharacterSummary | CharacterDetail,
 ) {
   return character.thumbnailImageUrl ?? null;
+}
+
+export function getCharacterDisplayName(
+  character: CharacterSummary | CharacterDetail,
+) {
+  return getDisplayText(character.characterName, character.objectName ?? '친구');
+}
+
+export function hasCharacterName(character: CharacterSummary | CharacterDetail) {
+  return Boolean(character.characterName?.trim());
 }
 
 export function formatDateLabel(date: string | null | undefined) {
@@ -89,10 +101,6 @@ export function getParticle(
   return (lastCharCode - hangulBaseCode) % 28 === 0
     ? withoutBatchim
     : withBatchim;
-}
-
-function getCharacterName(character: CharacterDetail | CharacterSummary) {
-  return getDisplayText(character.characterName, '친구');
 }
 
 function getDisplayText(text: string | null | undefined, fallback: string) {

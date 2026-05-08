@@ -217,7 +217,7 @@ async def build_prompt_context(
     )
 
     embedding_start_time = time.perf_counter()
-    user_embedding = (await create_chat_message_embeddings([user_text]))[0]
+    user_embedding = (await create_chat_message_embeddings([user_text], input_type="query"))[0]
     embedding_latency_ms = _elapsed_ms(embedding_start_time)
 
     rag_search_start_time = time.perf_counter()

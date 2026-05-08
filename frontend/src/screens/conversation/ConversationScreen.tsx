@@ -34,6 +34,8 @@ import type { ScreenName } from '../../types/navigation';
 import { getVoiceButtonText } from '../../utils/conversation/conversationDisplay';
 
 const HISTORY_PAGE_SIZE = 20;
+const MISSED_MESSAGES_PAGE_SIZE = 50;
+const MAX_MISSED_MESSAGE_SYNC_PAGES = 10;
 
 type ConversationScreenProps = {
   navigate: (screen: ScreenName) => void;
@@ -50,11 +52,17 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const chatSessionId = useConversationStore((state) => state.chatSessionId);
   const character = useConversationStore((state) => state.character);
   const currentEmotion = useConversationStore((state) => state.currentEmotion);
+  const connectionStatus = useConversationStore(
+    (state) => state.connectionStatus,
+  );
   const recorder = useVADRecorder();
   const messages = useConversationStore((state) => state.messages);
   const errorMessage = useConversationStore((state) => state.errorMessage);
   const addConversationPair = useConversationStore(
     (state) => state.addConversationPair,
+  );
+  const addConversationMessages = useConversationStore(
+    (state) => state.addConversationMessages,
   );
   const setConnectionStatus = useConversationStore(
     (state) => state.setConnectionStatus,
@@ -107,9 +115,59 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     setConnectionStatus('connecting');
     setErrorMessage(null);
 
+    const activeProfileId = profileId;
+    const activeChatSessionId = chatSessionId;
+
+    async function syncMissedMessages() {
+      const latestMessageId = Math.max(
+        0,
+        ...useConversationStore
+          .getState()
+          .messages.map((message) => message.messageId),
+      );
+      const missedMessages: ChatConversationMessage[] = [];
+      let cursor: number | null = null;
+      let pageCount = 0;
+
+      try {
+        do {
+          const page = await getConversationMessages({
+            profileId: activeProfileId,
+            chatSessionId: activeChatSessionId,
+            cursor,
+            size: MISSED_MESSAGES_PAGE_SIZE,
+            accessToken,
+          });
+          const pageMissedMessages = page.messages.filter(
+            (message) => message.messageId > latestMessageId,
+          );
+
+          missedMessages.push(...pageMissedMessages);
+          pageCount += 1;
+
+          if (
+            !page.hasNext ||
+            !page.nextCursor ||
+            pageMissedMessages.length < page.messages.length ||
+            pageCount >= MAX_MISSED_MESSAGE_SYNC_PAGES
+          ) {
+            break;
+          }
+
+          cursor = page.nextCursor;
+        } while (true);
+
+        if (missedMessages.length > 0) {
+          addConversationMessages(missedMessages);
+        }
+      } catch {
+        setErrorMessage('대화 내용을 다시 동기화하지 못했습니다.');
+      }
+    }
+
     const subscription = subscribeConversation({
-      profileId,
-      chatSessionId,
+      profileId: activeProfileId,
+      chatSessionId: activeChatSessionId,
       accessToken,
       onInit: (initEvent) => {
         if (initEvent.character) {
@@ -144,6 +202,15 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         setConnectionStatus('error');
         setErrorMessage(error.message);
       },
+      onReconnected: () => {
+        setConnectionStatus('connected');
+        setErrorMessage(null);
+        syncMissedMessages().catch(() => undefined);
+      },
+      onReconnecting: () => {
+        setConnectionStatus('reconnecting');
+        setErrorMessage(null);
+      },
     });
 
     return () => {
@@ -153,6 +220,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   }, [
     accessToken,
     addConversationPair,
+    addConversationMessages,
     chatSessionId,
     profileId,
     setConnectionStatus,
@@ -262,6 +330,14 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         <View className="mt-4 rounded-2xl bg-white px-5 py-4">
           <Text className="font-extrabold text-base text-error">
             {visibleErrorMessage}
+          </Text>
+        </View>
+      ) : null}
+
+      {connectionStatus === 'reconnecting' ? (
+        <View className="mt-4 rounded-2xl bg-white px-5 py-4">
+          <Text className="font-extrabold text-base text-black/45">
+            다시 연결 중입니다...
           </Text>
         </View>
       ) : null}
@@ -392,9 +468,9 @@ function ConversationHistoryModal({
       visible={visible}
     >
       <View className="flex-1 bg-black/45 px-5 py-10">
-        <View className="flex-1 rounded-2xl bg-background-base px-4 py-4">
+        <View className="flex-1 rounded-2xl bg-white px-4 py-4">
           <View className="mb-4 flex-row items-center justify-between">
-            <Text className="font-extrabold text-2xl text-black">
+            <Text className="p-3 font-extrabold text-2xl text-black">
               지난 채팅
             </Text>
             <Pressable
@@ -410,6 +486,7 @@ function ConversationHistoryModal({
             contentContainerClassName="gap-3 pb-3"
             onScroll={handleHistoryScroll}
             scrollEventThrottle={80}
+            className="rounded-2xl bg-background-base p-4"
           >
             {isFetchingNextPage ? (
               <Text className="self-center rounded-xl bg-white px-5 py-3 font-extrabold text-sm text-black">
@@ -426,27 +503,16 @@ function ConversationHistoryModal({
             ) : (
               messages.map((message) => (
                 <View
-                  className={`max-w-full rounded-2xl px-5 py-4 ${
+                  className={`mb-1 max-w-[80%] rounded-3xl px-5 py-4 shadow-sm ${
                     message.senderType === 'USER'
-                      ? 'self-end bg-primary'
-                      : 'self-start bg-white'
+                      ? 'self-end rounded-tr-sm bg-primary'
+                      : 'self-start rounded-tl-sm bg-white'
                   }`}
                   key={message.messageId}
                 >
-                  <Text
-                    className={`font-bold text-lg leading-7 ${
-                      message.senderType === 'USER'
-                        ? 'text-white'
-                        : 'text-black'
-                    }`}
-                  >
+                  <Text className="font-regular text-base leading-7 text-black">
                     {message.displayText ?? message.content}
                   </Text>
-                  {message.senderType === 'SYSTEM' && message.emotion ? (
-                    <Text className="mt-2 font-bold text-sm text-black/35">
-                      {message.emotion} · {message.animation}
-                    </Text>
-                  ) : null}
                 </View>
               ))
             )}

@@ -55,6 +55,7 @@ export type ConversationConnectionStatus =
   | 'idle'
   | 'connecting'
   | 'connected'
+  | 'reconnecting'
   | 'disconnected'
   | 'error';
 
@@ -77,6 +78,7 @@ export type ConversationState = {
     user: ConversationMessage,
     system: ConversationMessage,
   ) => void;
+  addConversationMessages: (messages: ConversationMessage[]) => void;
   clearChatSessionId: () => void;
   resetConversation: () => void;
   setConnectionStatus: (connectionStatus: ConversationConnectionStatus) => void;
@@ -103,6 +105,8 @@ export type SubscribeConversationParams = {
   onConversation?: (data: ChatConversationEvent) => void;
   onEnd?: (data: ChatSseEndEvent) => void;
   onError?: (error: Error) => void;
+  onReconnected?: () => void;
+  onReconnecting?: () => void;
 };
 
 export type ConversationSubscription = {

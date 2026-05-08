@@ -180,23 +180,6 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
           ...createdCharacter,
           characterName: data.characterName,
         });
-        queryClient.setQueryData<CharacterPage>(
-          ['characters', selectedProfileId],
-          (previous) => {
-            if (!previous) {
-              return previous;
-            }
-
-            return {
-              ...previous,
-              content: previous.content.map((character) =>
-                character.characterId === createdCharacter.characterId
-                  ? { ...character, characterName: data.characterName }
-                  : character,
-              ),
-            };
-          },
-        );
       }
       queryClient.invalidateQueries({
         queryKey: ['recentCharacter', selectedProfileId],

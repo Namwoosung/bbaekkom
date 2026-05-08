@@ -23,7 +23,7 @@ export function getCharacterDescription(
   character: CharacterDetail | CharacterSummary,
 ) {
   if (isCharacterDetail(character) && character.objectName) {
-    return `${character.objectName}에서 태어난 ${getCharacterName(character)}이에요.`;
+    return `${character.objectName}에서 태어난 ${getCharacterDisplayName(character)}이에요.`;
   }
 
   return '아이와 대화하며 조금씩 친해지는 캐릭터예요.';
@@ -101,10 +101,6 @@ export function getParticle(
   return (lastCharCode - hangulBaseCode) % 28 === 0
     ? withoutBatchim
     : withBatchim;
-}
-
-function getCharacterName(character: CharacterDetail | CharacterSummary) {
-  return getCharacterDisplayName(character);
 }
 
 function getDisplayText(text: string | null | undefined, fallback: string) {

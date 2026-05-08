@@ -24,12 +24,7 @@ import TimerModal from '../../components/collection/TimerModal';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useVerifyPin } from '../../hooks/mypage/useVerifyPin';
 import { useConversationStore } from '../../store/useConversationStore';
-import type {
-  CharacterDetail,
-  CharacterPage,
-  CharacterSummary,
-  HiddenPrompt,
-} from '../../types/character';
+import type { CharacterSummary, HiddenPrompt } from '../../types/character';
 import type { ScreenName } from '../../types/navigation';
 import {
   findSelectedCharacter,
@@ -200,7 +195,7 @@ function CollectionScreen({
         '캐릭터 이름을 저장하지 못했어요. 잠시 후 다시 시도해주세요.',
       );
     },
-    onSuccess: async (data) => {
+    onSuccess: async () => {
       const nextSelectedCharacterId =
         pendingNameSetupCharacter?.characterId ?? selectedCharacterId;
       const nextTimerMinutes =
@@ -212,28 +207,6 @@ function CollectionScreen({
       setCharacterNameErrorMessage('');
       setIsNameSetupModalVisible(false);
       setPendingNameSetupCharacter(null);
-      queryClient.setQueryData<CharacterPage>(
-        ['characters', selectedProfileId],
-        (previous) => {
-          if (!previous) {
-            return previous;
-          }
-
-          return {
-            ...previous,
-            content: previous.content.map((character) =>
-              character.characterId === data.characterId
-                ? { ...character, characterName: data.characterName }
-                : character,
-            ),
-          };
-        },
-      );
-      queryClient.setQueryData<CharacterDetail>(
-        ['character', selectedProfileId, data.characterId],
-        (previous) =>
-          previous ? { ...previous, characterName: data.characterName } : previous,
-      );
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: ['characters', selectedProfileId],

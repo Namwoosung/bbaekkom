@@ -35,5 +35,5 @@ app:
   logging:
     method:
       enabled: true
-      log-start: false
+      log-start: true
       slow-threshold-ms: 500

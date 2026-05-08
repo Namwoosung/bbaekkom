@@ -92,7 +92,7 @@ pipeline {
                             cd ${DEPLOY_PATH}
                             export DOCKER_HUB_USERNAME=${DOCKER_HUB_CREDS_USR}
                             docker pull ${DOCKER_HUB_CREDS_USR}/bbaekkom-ai:latest
-                            docker compose -f infra/docker-compose-ai.yml up -d --force-recreate
+                            docker compose -f infra/docker-compose-ai.yml --env-file .env up -d --force-recreate
                             docker image prune -f
                         '
                         """

@@ -105,10 +105,18 @@ function normalizeFrame(rawFrame: readonly number[]): number[] {
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
-    return error.message;
+    const message = error.message.toLowerCase();
+
+    if (message.includes('permission')) {
+      return '마이크 권한이 필요해요. 설정에서 마이크 권한을 허용해 주세요.';
+    }
+
+    if (message.includes('record') || message.includes('microphone')) {
+      return '마이크를 사용할 수 없어요. 잠시 후 다시 시도해 주세요.';
+    }
   }
 
-  return 'Unexpected voice processing error occurred.';
+  return '음성 녹음 중 문제가 발생했어요. 다시 시도해 주세요.';
 }
 
 function samplesToDurationMs(sampleCount: number): number {
@@ -205,7 +213,7 @@ export function useVADRecorder(): VADRecorderState {
   const startRecordingWatchdog = useCallback(() => {
     clearRecordingWatchdog();
     recordingWatchdogRef.current = setInterval(() => {
-      void ensureRecorderRunning();
+      ensureRecorderRunning().catch(() => undefined);
     }, RECORDING_WATCHDOG_INTERVAL_MS);
   }, [clearRecordingWatchdog, ensureRecorderRunning]);
 
@@ -224,7 +232,7 @@ export function useVADRecorder(): VADRecorderState {
     }
 
     resetSpeechState();
-    void ensureRecorderRunning();
+    ensureRecorderRunning().catch(() => undefined);
   }, [ensureRecorderRunning, resetSpeechState]);
 
   finalizeSpeechRef.current = finalizeSpeech;
@@ -323,7 +331,7 @@ export function useVADRecorder(): VADRecorderState {
 
     if (!hasPermission) {
       if (isMountedRef.current) {
-        setError('Microphone permission was denied.');
+        setError('마이크 권한이 필요해요. 설정에서 마이크 권한을 허용해 주세요.');
       }
       return;
     }
@@ -424,7 +432,7 @@ export function useVADRecorder(): VADRecorderState {
       clearRecordingWatchdog();
       resetSpeechState();
       removeListeners();
-      void voiceProcessor.stop().catch(() => undefined);
+      voiceProcessor.stop().catch(() => undefined);
     };
   }, [clearRecordingWatchdog, removeListeners, resetSpeechState]);
 

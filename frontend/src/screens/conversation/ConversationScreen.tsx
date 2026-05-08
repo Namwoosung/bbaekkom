@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import axios from 'axios';
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -10,14 +11,12 @@ import {
   View,
 } from 'react-native';
 
+import type { ApiResponse } from '../../api/api';
 import { endConversation } from '../../api/conversation/endConversation';
 import { getConversationMessages } from '../../api/conversation/getConversationMessages';
 import { sendConversationMessage } from '../../api/conversation/sendConversationMessage';
 import { subscribeConversation } from '../../api/conversation/subscribeConversation';
-import {
-  deleteTempWavFile,
-  writeTempWavFile,
-} from '../../ai/tempWavFile';
+import { deleteTempWavFile, writeTempWavFile } from '../../ai/tempWavFile';
 import {
   playConversationTts,
   stopConversationTts,
@@ -32,10 +31,7 @@ import type {
   ConversationMessage,
 } from '../../types/conversation';
 import type { ScreenName } from '../../types/navigation';
-import {
-  getConversationStatusText,
-  getVoiceButtonText,
-} from '../../utils/conversation/conversationDisplay';
+import { getVoiceButtonText } from '../../utils/conversation/conversationDisplay';
 
 const HISTORY_PAGE_SIZE = 20;
 
@@ -48,15 +44,13 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const [isSendingVoice, setIsSendingVoice] = useState(false);
   const [isAwaitingAiResponse, setIsAwaitingAiResponse] = useState(false);
   const [isHistoryVisible, setIsHistoryVisible] = useState(false);
+  const [greetingAnimationKey, setGreetingAnimationKey] = useState(0);
   const accessToken = useAuthStore((state) => state.accessToken);
   const profileId = useConversationStore((state) => state.profileId);
   const chatSessionId = useConversationStore((state) => state.chatSessionId);
   const character = useConversationStore((state) => state.character);
   const currentEmotion = useConversationStore((state) => state.currentEmotion);
   const recorder = useVADRecorder();
-  const connectionStatus = useConversationStore(
-    (state) => state.connectionStatus,
-  );
   const messages = useConversationStore((state) => state.messages);
   const errorMessage = useConversationStore((state) => state.errorMessage);
   const addConversationPair = useConversationStore(
@@ -103,6 +97,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         .flatMap((page) => page.messages)
     : [];
   const historyMessages = mergeMessages(apiHistoryMessages, messages);
+  const visibleErrorMessage = errorMessage ?? recorder.error;
 
   useEffect(() => {
     if (!profileId || !chatSessionId) {
@@ -134,6 +129,9 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         const completedEvent = event as ChatConversationCompletedEvent;
         addConversationPair(completedEvent.user, completedEvent.system);
         setCurrentEmotion(completedEvent.system.emotion);
+        if (isWaveAnimation(completedEvent.system.animation)) {
+          setGreetingAnimationKey((key) => key + 1);
+        }
         playConversationTts(completedEvent.system.tts).catch(() => {
           setErrorMessage('음성 재생에 실패했습니다.');
         });
@@ -164,7 +162,12 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   ]);
 
   async function handleVoiceButtonPress() {
-    if (!profileId || !chatSessionId || isSendingVoice || isEndingConversation) {
+    if (
+      !profileId ||
+      !chatSessionId ||
+      isSendingVoice ||
+      isEndingConversation
+    ) {
       return;
     }
 
@@ -232,11 +235,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       stopConversationTts().catch(() => undefined);
       navigate('Home');
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : '대화 세션 종료에 실패했습니다.',
-      );
+      setErrorMessage(getEndConversationErrorMessage(error));
     } finally {
       setIsEndingConversation(false);
     }
@@ -248,12 +247,6 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1">
             <Text className="font-extrabold text-2xl text-black">대화 중</Text>
-            <Text className="mt-2 font-bold text-base text-black/50">
-              {getConversationStatusText(connectionStatus)}
-            </Text>
-            <Text className="mt-1 font-bold text-sm text-black/35">
-              {chatSessionId ?? '세션 없음'}
-            </Text>
           </View>
           <Pressable
             accessibilityRole="button"
@@ -265,23 +258,21 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         </View>
       </View>
 
-      {errorMessage ? (
+      {visibleErrorMessage ? (
         <View className="mt-4 rounded-2xl bg-white px-5 py-4">
           <Text className="font-extrabold text-base text-error">
-            {errorMessage}
+            {visibleErrorMessage}
           </Text>
         </View>
       ) : null}
 
       <ScrollView className="mt-5 flex-1" contentContainerClassName="pb-6">
-        <AnimatedCharacterPreview character={character} emotion={currentEmotion} />
+        <AnimatedCharacterPreview
+          character={character}
+          emotion={currentEmotion}
+          greetingAnimationKey={greetingAnimationKey}
+        />
       </ScrollView>
-
-      {recorder.error ? (
-        <Text className="mb-3 text-center font-bold text-sm text-error">
-          {recorder.error}
-        </Text>
-      ) : null}
 
       {isAwaitingAiResponse ? (
         <Text className="mb-3 text-center font-bold text-sm text-black/45">
@@ -347,6 +338,25 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   );
 }
 
+function getEndConversationErrorMessage(error: unknown) {
+  if (axios.isAxiosError<ApiResponse<unknown>>(error)) {
+    const status = error.response?.status;
+    const message = error.response?.data?.message;
+
+    if (
+      status === 502 ||
+      message?.includes('AI 대화 요약') ||
+      message?.includes('AI 서버 응답')
+    ) {
+      return '요약할 대화가 없어요. 대화를 나눈 뒤 종료해 주세요.';
+    }
+
+    return message ?? '대화 세션 종료에 실패했습니다.';
+  }
+
+  return '대화 세션 종료에 실패했습니다.';
+}
+
 function ConversationHistoryModal({
   errorMessage,
   hasNextPage,
@@ -384,7 +394,9 @@ function ConversationHistoryModal({
       <View className="flex-1 bg-black/45 px-5 py-10">
         <View className="flex-1 rounded-2xl bg-background-base px-4 py-4">
           <View className="mb-4 flex-row items-center justify-between">
-            <Text className="font-extrabold text-2xl text-black">지난 채팅</Text>
+            <Text className="font-extrabold text-2xl text-black">
+              지난 채팅
+            </Text>
             <Pressable
               accessibilityRole="button"
               className="rounded-xl bg-black px-4 py-2"
@@ -478,6 +490,14 @@ function mergeMessages(
   return Array.from(messageById.values()).sort(
     (left, right) => left.messageId - right.messageId,
   );
+}
+
+function isWaveAnimation(animation?: string | null) {
+  if (!animation) {
+    return false;
+  }
+
+  return animation.trim().toUpperCase() === 'WAVE';
 }
 
 export default ConversationScreen;

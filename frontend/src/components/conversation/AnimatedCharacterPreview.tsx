@@ -2,15 +2,18 @@ import { Text, View } from 'react-native';
 
 import CompositedCharacterArtwork from '../character/CompositedCharacterArtwork';
 import type { CharacterDetail } from '../../types/character';
+import GreetingHandAnimation from './GreetingHandAnimation';
 
 type AnimatedCharacterPreviewProps = {
   character: CharacterDetail | null;
   emotion?: string | null;
+  greetingAnimationKey?: number;
 };
 
 function AnimatedCharacterPreview({
   character,
   emotion,
+  greetingAnimationKey = 0,
 }: AnimatedCharacterPreviewProps) {
   return (
     <View className="rounded-2xl bg-white px-4 pb-4 pt-5">
@@ -27,6 +30,7 @@ function AnimatedCharacterPreview({
             facePosition={character?.facePosition}
             size={224}
           />
+          <GreetingHandAnimation triggerKey={greetingAnimationKey} />
         </View>
 
         <Text className="mt-4 text-center font-extrabold text-2xl text-black">

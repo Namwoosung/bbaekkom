@@ -1,4 +1,5 @@
 import type { SimulationNodeDatum } from 'd3-force';
+import type { EmotionCode } from '../utils/report/formatEmotionName';
 
 export type ReportCalendarDay = {
   date: string;
@@ -64,7 +65,7 @@ export type ParentingGuide = {
 };
 
 export type EmotionScore = {
-  emotionName: string;
+  emotionName: EmotionCode | string;
   score: number;
 };
 

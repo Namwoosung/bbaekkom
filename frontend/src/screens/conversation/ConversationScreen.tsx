@@ -468,9 +468,9 @@ function ConversationHistoryModal({
       visible={visible}
     >
       <View className="flex-1 bg-black/45 px-5 py-10">
-        <View className="flex-1 rounded-2xl bg-background-base px-4 py-4">
+        <View className="flex-1 rounded-2xl bg-white px-4 py-4">
           <View className="mb-4 flex-row items-center justify-between">
-            <Text className="p-2 font-extrabold text-2xl text-black">
+            <Text className="p-3 font-extrabold text-2xl text-black">
               지난 채팅
             </Text>
             <Pressable
@@ -486,6 +486,7 @@ function ConversationHistoryModal({
             contentContainerClassName="gap-3 pb-3"
             onScroll={handleHistoryScroll}
             scrollEventThrottle={80}
+            className="rounded-2xl bg-background-base p-4"
           >
             {isFetchingNextPage ? (
               <Text className="self-center rounded-xl bg-white px-5 py-3 font-extrabold text-sm text-black">
@@ -502,20 +503,14 @@ function ConversationHistoryModal({
             ) : (
               messages.map((message) => (
                 <View
-                  className={`max-w-full rounded-2xl px-5 py-4 ${
+                  className={`mb-1 max-w-[80%] rounded-3xl px-5 py-4 shadow-sm ${
                     message.senderType === 'USER'
-                      ? 'self-end bg-primary'
-                      : 'self-start bg-white'
+                      ? 'self-end rounded-tr-sm bg-primary'
+                      : 'self-start rounded-tl-sm bg-white'
                   }`}
                   key={message.messageId}
                 >
-                  <Text
-                    className={`font-bold text-lg leading-7 ${
-                      message.senderType === 'USER'
-                        ? 'text-white'
-                        : 'text-black'
-                    }`}
-                  >
+                  <Text className="font-regular text-base leading-7 text-black">
                     {message.displayText ?? message.content}
                   </Text>
                 </View>

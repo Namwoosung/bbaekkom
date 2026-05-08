@@ -4,8 +4,6 @@ services:
   bbaekkom-ai-postgres:
     image: pgvector/pgvector:pg15
     container_name: bbaekkom-ai-postgres
-    ports:
-      - "5432:5432"
     environment:
       POSTGRES_USER: ${AI_POSTGRES_USER}
       POSTGRES_PASSWORD: ${AI_POSTGRES_PASSWORD}
@@ -17,8 +15,6 @@ services:
   bbaekkom-redis:
     image: redis:alpine
     container_name: bbaekkom-redis
-    ports:
-      - "6379:6379"
     environment:
       TZ: Asia/Seoul
 

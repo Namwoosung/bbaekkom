@@ -92,7 +92,7 @@ pipeline {
                             cd ${DEPLOY_PATH}
                             export DOCKER_HUB_USERNAME=${DOCKER_HUB_CREDS_USR}
                             docker pull ${DOCKER_HUB_CREDS_USR}/bbaekkom-ai:latest
-                            docker compose -f infra/docker-compose-ai.yml up -d --force-recreate
+                            docker compose -f infra/docker-compose-ai.yml --env-file .env up -d --force-recreate
                             docker image prune -f
                         '
                         """
@@ -137,11 +137,9 @@ EOF
         }
         success {
             echo "🎉 [SUCCESS] AI 배포 완료!"
-            updateGitlabCommitStatus name: 'jenkins-deploy', state: 'success'
         }
         failure {
             echo "🚨 [FAILURE] AI 빌드 또는 배포 실패! 젠킨스 로그를 확인해주세요."
-            updateGitlabCommitStatus name: 'jenkins-deploy', state: 'failed'
         }
     }
 }

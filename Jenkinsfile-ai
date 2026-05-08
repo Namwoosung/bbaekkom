@@ -137,11 +137,9 @@ EOF
         }
         success {
             echo "🎉 [SUCCESS] AI 배포 완료!"
-            updateGitlabCommitStatus name: 'jenkins-deploy', state: 'success'
         }
         failure {
             echo "🚨 [FAILURE] AI 빌드 또는 배포 실패! 젠킨스 로그를 확인해주세요."
-            updateGitlabCommitStatus name: 'jenkins-deploy', state: 'failed'
         }
     }
 }

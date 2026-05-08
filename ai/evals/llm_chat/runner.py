@@ -22,6 +22,7 @@ from app.domains.chat.embedding import CHAT_EMBEDDING_MODEL, create_chat_message
 from app.domains.chat.generation import (
     _build_llm_messages,
     _build_system_prompt,
+    _build_user_payload,
     build_prompt_context,
     generate_chat_reply,
 )
@@ -466,7 +467,7 @@ async def build_generation_snapshot(db, chat_session_id: int, user_text: str) ->
     system_prompt = _build_system_prompt(context)
     messages = _build_llm_messages(context, system_prompt)
     return {
-        "input_context": context.model_dump(mode="json"),
+        "input_context": _build_user_payload(context),
         "llm_input": {
             "messages": messages,
         },
@@ -494,12 +495,14 @@ async def run_eval_case(db, case: EvalCase, ordinal: int) -> dict[str, Any]:
             started_at=case_started_at,
         )
         snapshot = await build_generation_snapshot(db, chat_session_id, case.user_text)
+        generation_start_time = time.perf_counter()
         generation = await generate_chat_reply(
             db=db,
             redis_client=redis_client,
             chat_session_id=chat_session_id,
             user_text=case.user_text,
         )
+        generation_latency_ms = int((time.perf_counter() - generation_start_time) * 1000)
         elapsed_ms = int((time.perf_counter() - measured_start) * 1000)
         await cleanup_test_session(db, chat_session_id)
 
@@ -515,6 +518,7 @@ async def run_eval_case(db, case: EvalCase, ordinal: int) -> dict[str, Any]:
             "llm_input": snapshot["llm_input"],
             "llm_output": {
                 "raw_content": json.dumps(output_result, ensure_ascii=False),
+                "response_latency_ms": generation_latency_ms,
                 "result": output_result,
             },
         }
@@ -533,31 +537,58 @@ async def run_eval_case(db, case: EvalCase, ordinal: int) -> dict[str, Any]:
 
 
 async def generate_results(cases_dir: Path, limit: int | None, character_id: int | None) -> Path:
-    await validate_runtime_dependencies()
-    cases = load_eval_cases(cases_dir)
-    if character_id is not None:
-        cases = [case for case in cases if case.character_id == character_id]
-    if limit is not None:
-        cases = cases[:limit]
+    try:
+        await validate_runtime_dependencies()
+        cases = load_eval_cases(cases_dir)
+        if character_id is not None:
+            cases = [case for case in cases if case.character_id == character_id]
+        if limit is not None:
+            cases = cases[:limit]
 
-    print(f"Loaded eval cases: {len(cases)}")
-    if not cases:
-        raise RuntimeError("No eval cases selected.")
+        print(f"Loaded eval cases: {len(cases)}")
+        if not cases:
+            raise RuntimeError("No eval cases selected.")
 
-    results = []
-    async with AsyncSessionLocal() as db:
-        for ordinal, case in enumerate(cases):
-            results.append(await run_eval_case(db, case, ordinal))
+        output_path = build_versioned_path(LLM_RESPONSE_DIR, "llm_results")
+        generated_at = datetime.now().isoformat()
+        results = []
+        write_llm_response_results(
+            output_path=output_path,
+            generated_at=generated_at,
+            total_cases=len(cases),
+            results=results,
+        )
 
-    output_path = build_versioned_path(LLM_RESPONSE_DIR, "llm_results")
+        async with AsyncSessionLocal() as db:
+            for ordinal, case in enumerate(cases):
+                results.append(await run_eval_case(db, case, ordinal))
+                write_llm_response_results(
+                    output_path=output_path,
+                    generated_at=generated_at,
+                    total_cases=len(cases),
+                    results=results,
+                )
+
+        print(f"Saved LLM response results to: {output_path}")
+        return output_path
+    finally:
+        await redis_client.aclose()
+
+
+def write_llm_response_results(
+    *,
+    output_path: Path,
+    generated_at: str,
+    total_cases: int,
+    results: list[dict[str, Any]],
+) -> None:
     output_payload = {
-        "generated_at": datetime.now().isoformat(),
-        "total_cases": len(cases),
+        "generated_at": generated_at,
+        "total_cases": total_cases,
+        "completed_cases": len(results),
         "results": results,
     }
     output_path.write_text(json.dumps(output_payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Saved LLM response results to: {output_path}")
-    return output_path
 
 
 def run() -> None:

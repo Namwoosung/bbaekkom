@@ -44,6 +44,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const [isSendingVoice, setIsSendingVoice] = useState(false);
   const [isAwaitingAiResponse, setIsAwaitingAiResponse] = useState(false);
   const [isHistoryVisible, setIsHistoryVisible] = useState(false);
+  const [greetingAnimationKey, setGreetingAnimationKey] = useState(0);
   const accessToken = useAuthStore((state) => state.accessToken);
   const profileId = useConversationStore((state) => state.profileId);
   const chatSessionId = useConversationStore((state) => state.chatSessionId);
@@ -128,6 +129,9 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         const completedEvent = event as ChatConversationCompletedEvent;
         addConversationPair(completedEvent.user, completedEvent.system);
         setCurrentEmotion(completedEvent.system.emotion);
+        if (isWaveAnimation(completedEvent.system.animation)) {
+          setGreetingAnimationKey((key) => key + 1);
+        }
         playConversationTts(completedEvent.system.tts).catch(() => {
           setErrorMessage('음성 재생에 실패했습니다.');
         });
@@ -266,6 +270,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         <AnimatedCharacterPreview
           character={character}
           emotion={currentEmotion}
+          greetingAnimationKey={greetingAnimationKey}
         />
       </ScrollView>
 
@@ -485,6 +490,14 @@ function mergeMessages(
   return Array.from(messageById.values()).sort(
     (left, right) => left.messageId - right.messageId,
   );
+}
+
+function isWaveAnimation(animation?: string | null) {
+  if (!animation) {
+    return false;
+  }
+
+  return animation.trim().toUpperCase() === 'WAVE';
 }
 
 export default ConversationScreen;

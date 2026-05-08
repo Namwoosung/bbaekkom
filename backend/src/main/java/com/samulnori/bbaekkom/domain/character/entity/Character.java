@@ -100,4 +100,10 @@ public class Character {
         this.characterName = characterName;
         this.updatedAt = LocalDateTime.now();
     }
+
+    public void updateLastChatInfo(LocalDateTime lastChatAt, Integer lastTimerMinutes) {
+        this.lastChatAt = lastChatAt;
+        this.lastTimerMinutes = lastTimerMinutes;
+        this.updatedAt = LocalDateTime.now();
+    }
 }

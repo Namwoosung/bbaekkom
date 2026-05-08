@@ -19,26 +19,32 @@ from evals.llm_chat.deepeval_metrics import build_geval_metrics
 BASE_DIR = Path(__file__).resolve().parent
 REPORTS_DIR = BASE_DIR / "reports"
 LLM_RESPONSE_DIR = BASE_DIR / "llm_response"
+RESULT_VARIANTS = {
+    "current": "current.json",
+    "no_rag": "no_rag.json",
+    "rough_prompt": "rough_prompt.json",
+    "basic_prompt": "basic_prompt.json",
+}
 REPORTS_DIR.mkdir(exist_ok=True)
 
 
-def find_latest_llm_response_path() -> Path:
+def find_latest_llm_response_dir() -> Path:
     candidates = sorted(
-        LLM_RESPONSE_DIR.glob("*.json"),
+        [path for path in LLM_RESPONSE_DIR.iterdir() if path.is_dir()],
         key=lambda path: path.stat().st_mtime,
         reverse=True,
     )
     if not candidates:
         raise FileNotFoundError(
-            f"No LLM response result files found in {LLM_RESPONSE_DIR}. "
+            f"No LLM response result directories found in {LLM_RESPONSE_DIR}. "
             "Run `python -m evals.llm_chat.runner` first."
         )
     return candidates[0]
 
 
-def build_report_dir_for_llm_response(input_path: Path) -> Path:
-    match = re.fullmatch(r"llm_results_(\d{8}_v\d+)\.json", input_path.name)
-    report_name = match.group(1) if match else input_path.stem
+def build_report_dir_for_llm_response(input_dir: Path) -> Path:
+    match = re.fullmatch(r"llm_results_(\d{8}_v\d+)", input_dir.name)
+    report_name = match.group(1) if match else input_dir.name
     return create_unique_report_dir(REPORTS_DIR / report_name)
 
 
@@ -52,21 +58,19 @@ def create_unique_report_dir(base_report_dir: Path) -> Path:
     return report_dir
 
 
-def load_llm_response_results(input_path: Path) -> list[dict[str, Any]]:
+def load_llm_response_payload(input_path: Path) -> dict[str, Any]:
     with input_path.open("r", encoding="utf-8") as f:
-        payload = json.load(f)
-
-    return payload["results"]
+        return json.load(f)
 
 
-def select_success_rows(raw_results: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    selected_rows = []
-    for row in raw_results:
-        if not row.get("success"):
-            print(f"[SKIP] {row.get('case_id')} - LLM response generation failed")
-            continue
-        selected_rows.append(row)
-    return selected_rows
+def load_variant_payloads(input_dir: Path) -> dict[str, dict[str, Any]]:
+    payloads = {}
+    for variant_name, file_name in RESULT_VARIANTS.items():
+        input_path = input_dir / file_name
+        if not input_path.exists():
+            raise FileNotFoundError(f"Missing LLM response file for {variant_name}: {input_path}")
+        payloads[variant_name] = load_llm_response_payload(input_path)
+    return payloads
 
 
 def build_llm_input_text(row: dict[str, Any]) -> str:
@@ -119,6 +123,7 @@ def score_case(row: dict[str, Any], metrics: list[Any]) -> dict[str, Any]:
 
     return {
         "case_id": row["case_id"],
+        "variant": row.get("variant"),
         "passed": not failed_metrics,
         "final_score": final_score,
         "failed_metrics": failed_metrics,
@@ -126,14 +131,7 @@ def score_case(row: dict[str, Any], metrics: list[Any]) -> dict[str, Any]:
     }
 
 
-def metric_names_from_results(results: list[dict[str, Any]]) -> list[str]:
-    if not results:
-        return []
-    return list(results[0]["metrics"].keys())
-
-
-def build_metric_averages(results: list[dict[str, Any]]) -> dict[str, float]:
-    metric_names = metric_names_from_results(results)
+def build_metric_averages(results: list[dict[str, Any]], metric_names: list[str]) -> dict[str, float]:
     return {
         metric_name: round(
             sum(row["metrics"][metric_name]["score"] for row in results) / len(results),
@@ -146,12 +144,17 @@ def build_metric_averages(results: list[dict[str, Any]]) -> dict[str, float]:
 def build_report_payload(
     *,
     llm_response_path: Path,
+    variant: str,
     results: list[dict[str, Any]],
+    metric_names: list[str],
 ) -> dict[str, Any]:
     if not results:
         return {
             "generated_at": datetime.now().isoformat(),
-            "source": {"llm_response_path": str(llm_response_path)},
+            "source": {
+                "variant": variant,
+                "llm_response_path": str(llm_response_path),
+            },
             "summary": {
                 "evaluated_cases": 0,
                 "passed_cases": 0,
@@ -166,7 +169,10 @@ def build_report_payload(
     passed_cases = sum(1 for row in results if row["passed"])
     return {
         "generated_at": datetime.now().isoformat(),
-        "source": {"llm_response_path": str(llm_response_path)},
+        "source": {
+            "variant": variant,
+            "llm_response_path": str(llm_response_path),
+        },
         "summary": {
             "evaluated_cases": len(results),
             "passed_cases": passed_cases,
@@ -176,7 +182,7 @@ def build_report_payload(
                 sum(row["final_score"] for row in results) / len(results),
                 4,
             ),
-            "metric_averages": build_metric_averages(results),
+            "metric_averages": build_metric_averages(results, metric_names),
         },
         "results": results,
     }
@@ -185,7 +191,7 @@ def build_report_payload(
 def create_summary_csv(output_path: Path, metric_names: list[str]) -> None:
     with output_path.open("w", encoding="utf-8", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(["case_id", *metric_names, "final_score", "passed", "failed_metrics"])
+        writer.writerow(["case_id", "variant", *metric_names, "final_score", "passed", "failed_metrics"])
 
 
 def append_summary_csv_row(output_path: Path, row: dict[str, Any], metric_names: list[str]) -> None:
@@ -193,6 +199,7 @@ def append_summary_csv_row(output_path: Path, row: dict[str, Any], metric_names:
         writer = csv.writer(f)
         writer.writerow([
             row["case_id"],
+            row["variant"],
             *[row["metrics"][metric_name]["score"] for metric_name in metric_names],
             row["final_score"],
             row["passed"],
@@ -200,17 +207,25 @@ def append_summary_csv_row(output_path: Path, row: dict[str, Any], metric_names:
         ])
 
 
-def write_summary_md(results: list[dict[str, Any]], output_path: Path) -> None:
+def write_summary_md(
+    *,
+    results: list[dict[str, Any]],
+    variant: str,
+    metric_names: list[str],
+    output_path: Path,
+) -> None:
     if not results:
-        output_path.write_text("# LLM Chat DeepEval Summary\n\n- evaluated_cases: 0\n", encoding="utf-8")
+        output_path.write_text(
+            f"# LLM Chat DeepEval Summary - {variant}\n\n- evaluated_cases: 0\n",
+            encoding="utf-8",
+        )
         return
 
-    metric_names = metric_names_from_results(results)
-    metric_averages = build_metric_averages(results)
+    metric_averages = build_metric_averages(results, metric_names)
     final_average = sum(row["final_score"] for row in results) / len(results)
 
     lines = [
-        "# LLM Chat DeepEval Summary",
+        f"# LLM Chat DeepEval Summary - {variant}",
         "",
         f"- evaluated_cases: {len(results)}",
         f"- passed_cases: {sum(1 for row in results if row['passed'])}",
@@ -241,12 +256,16 @@ def write_summary_md(results: list[dict[str, Any]], output_path: Path) -> None:
 def write_deepeval_results_json(
     *,
     llm_response_path: Path,
+    variant: str,
     results: list[dict[str, Any]],
+    metric_names: list[str],
     output_path: Path,
 ) -> None:
     report_payload = build_report_payload(
         llm_response_path=llm_response_path,
+        variant=variant,
         results=results,
+        metric_names=metric_names,
     )
     output_path.write_text(
         json.dumps(report_payload, ensure_ascii=False, indent=2),
@@ -254,48 +273,80 @@ def write_deepeval_results_json(
     )
 
 
+def create_variant_report_files(report_dir: Path, metric_names: list[str]) -> dict[str, dict[str, Path]]:
+    report_paths = {}
+    for variant_name in RESULT_VARIANTS:
+        variant_dir = report_dir / variant_name
+        variant_dir.mkdir(parents=True)
+        report_paths[variant_name] = {
+            "deepeval_results": variant_dir / "deepeval_results.json",
+            "summary_csv": variant_dir / "summary.csv",
+            "summary_md": variant_dir / "summary.md",
+        }
+        report_paths[variant_name]["deepeval_results"].write_text("", encoding="utf-8")
+        report_paths[variant_name]["summary_md"].write_text("", encoding="utf-8")
+        create_summary_csv(report_paths[variant_name]["summary_csv"], metric_names)
+    return report_paths
+
+
+def get_case_count(payloads: dict[str, dict[str, Any]]) -> int:
+    return max(len(payload["results"]) for payload in payloads.values())
+
+
 def run() -> None:
     if not settings.gms_key:
         raise RuntimeError("GMS_KEY is empty. Set GMS_KEY in .env before running DeepEval.")
 
-    llm_response_path = find_latest_llm_response_path()
-    raw_results = load_llm_response_results(llm_response_path)
-    success_rows = select_success_rows(raw_results)
-    if not success_rows:
-        raise RuntimeError("No successful LLM response rows found.")
-
+    llm_response_dir = find_latest_llm_response_dir()
+    payloads = load_variant_payloads(llm_response_dir)
     metrics = build_geval_metrics()
     metric_names = [metric.name for metric in metrics]
-    deepeval_results = []
-    report_dir = build_report_dir_for_llm_response(llm_response_path)
-    deepeval_results_path = report_dir / "deepeval_results.json"
-    summary_csv_path = report_dir / "summary.csv"
-    summary_md_path = report_dir / "summary.md"
+    report_dir = build_report_dir_for_llm_response(llm_response_dir)
+    report_paths = create_variant_report_files(report_dir, metric_names)
+    deepeval_results = {variant_name: [] for variant_name in RESULT_VARIANTS}
 
-    deepeval_results_path.write_text("", encoding="utf-8")
-    summary_md_path.write_text("", encoding="utf-8")
-    create_summary_csv(summary_csv_path, metric_names)
-
-    print(f"Loaded latest LLM response results from: {llm_response_path}")
-    print(f"Loaded successful rows: {len(success_rows)}")
+    print(f"Loaded latest LLM response directory from: {llm_response_dir}")
     print(f"Created report directory: {report_dir}")
 
-    for row in success_rows:
-        result = score_case(row, metrics)
-        deepeval_results.append(result)
-        append_summary_csv_row(summary_csv_path, result, metric_names)
-        print(f"[DEEPEVAL] {row['case_id']} final_score={result['final_score']:.4f}")
+    for case_index in range(get_case_count(payloads)):
+        for variant_name, file_name in RESULT_VARIANTS.items():
+            rows = payloads[variant_name]["results"]
+            if case_index >= len(rows):
+                continue
 
-    write_deepeval_results_json(
-        llm_response_path=llm_response_path,
-        results=deepeval_results,
-        output_path=deepeval_results_path,
-    )
-    write_summary_md(deepeval_results, summary_md_path)
+            row = rows[case_index]
+            if not row.get("success"):
+                print(f"[SKIP:{variant_name}] {row.get('case_id')} - LLM response generation failed")
+                continue
 
-    print(f"Saved DeepEval results to: {deepeval_results_path}")
-    print(f"Saved summary CSV to: {summary_csv_path}")
-    print(f"Saved summary Markdown to: {summary_md_path}")
+            result = score_case(row, metrics)
+            deepeval_results[variant_name].append(result)
+            append_summary_csv_row(
+                report_paths[variant_name]["summary_csv"],
+                result,
+                metric_names,
+            )
+            print(
+                f"[DEEPEVAL:{variant_name}] "
+                f"{row['case_id']} final_score={result['final_score']:.4f}"
+            )
+
+    for variant_name, file_name in RESULT_VARIANTS.items():
+        write_deepeval_results_json(
+            llm_response_path=llm_response_dir / file_name,
+            variant=variant_name,
+            results=deepeval_results[variant_name],
+            metric_names=metric_names,
+            output_path=report_paths[variant_name]["deepeval_results"],
+        )
+        write_summary_md(
+            results=deepeval_results[variant_name],
+            variant=variant_name,
+            metric_names=metric_names,
+            output_path=report_paths[variant_name]["summary_md"],
+        )
+
+    print(f"Saved DeepEval reports to: {report_dir}")
 
 
 if __name__ == "__main__":

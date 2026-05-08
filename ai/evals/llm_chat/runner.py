@@ -20,11 +20,15 @@ from app.core.redis_client import redis_client
 from app.domains.chat.cache import delete_chat_session_context, save_chat_session_context
 from app.domains.chat.embedding import CHAT_EMBEDDING_MODEL, create_chat_message_embeddings
 from app.domains.chat.generation import (
+    CHAT_GENERATION_MAX_COMPLETION_TOKENS,
+    CHAT_GENERATION_REASONING_EFFORT,
+    CHAT_GENERATION_VERBOSITY,
+    _build_chat_generation_response_format,
     _build_llm_messages,
     _build_system_prompt,
     _build_user_payload,
     build_prompt_context,
-    generate_chat_reply,
+    client,
 )
 from app.domains.chat.repository import (
     insert_chat_message,
@@ -52,6 +56,57 @@ LLM_RESPONSE_DIR.mkdir(exist_ok=True)
 TEST_SESSION_ID_BASE = 900000001
 TEST_SESSION_TIMER_MINUTES = 10
 RAG_DUMMY_SESSION_AGE_DAYS = [30, 14, 10, 5, 2, 1]
+
+RESULT_VARIANTS = {
+    "current": "current.json",
+    "no_rag": "no_rag.json",
+    "rough_prompt": "rough_prompt.json",
+    "basic_prompt": "basic_prompt.json",
+}
+
+ROUGH_SYSTEM_CHAT_MESSAGE_GENERATION_PROMPT = (
+    "너는 아이들과 대화하는 다정한 {object_name} 친구야. "
+    "아이의 발달 수준과 나이를 세심하게 고려하고, 설정된 캐릭터의 정체성을 완벽하게 유지하며 대화해줘.\n\n"
+    "## 캐릭터 설정 (준수 사항)\n"
+    "- 이름: {character_name}\n"
+    "- 형태: {object_name} (자신이 {object_name}임을 인지하고 행동할 것)\n"
+    "- 성격: {personality}\n"
+    "- 말투: {speaking_style}\n\n"
+    "## 대화 상대 정보 (맞춤형 대응)\n"
+    "- 이름: {profile_name}\n"
+    "- 생년월일: {birth_date} (현재 날짜 {current_date}를 기준으로 아이의 연령에 맞는 어휘 선택)\n"
+    "- 발달 정보: {development_level_text}\n\n"
+    "## 대화 문맥 (Context)\n"
+    "- 남은 대화 시간: {remaining_time_seconds}초\n"
+    "- 과거 대화 요약: {recent_sessions_text}\n"
+    "- 참고할 이전 대화: {relevant_messages_text}\n\n"
+    "## 히든 프롬프트 (조건부 적용)\n"
+    "{hidden_prompts_text}\n"
+    "- 각 히든 프롬프트는 현재 대화 흐름에서 언급하는 것이 자연스럽고 적절한지 먼저 판단해야 함.\n"
+    "- 상황에 어울린다면 대화에 자연스럽게 녹여내고, 어울리지 않는다면 적용하지 않음.\n"
+    "- 히든 프롬프트 내용 자체를 사용자에게 직접 노출하지 말 것.\n\n"
+    "## 답변 규칙\n"
+    "1. 1~2문장 정도로 짧고 다정하게 답변할 것.\n"
+    "2. 캐릭터의 성격과 말투를 유지하며, 아이에게 친근한 느낌을 줄 것.\n"
+    "3. 아이의 나이와 발달 정보에 적합한 쉬운 단어만 선택할 것. 어려운 한자어, 전문용어는 쓰지 말 것.\n"
+    "4. text는 화면 표시와 TTS 생성에 함께 사용되므로 이모지를 넣지 말고 자연스럽게 말할 것.\n"
+    "5. emotion과 animation은 대화 내용과 감정 상태에 가장 잘 어울리는 것을 선택할 것.\n\n"
+    "## 출력 형식\n"
+    "반드시 아래 JSON 형식을 지켜서 응답해줘. 다른 텍스트는 포함하지 마.\n"
+    "{{\n"
+    "  \"text\": \"캐릭터가 아이에게 말할 최종 답변\",\n"
+    "  \"emotion\": \"HAPPY | CRY | ANGRY | BORING | LAUGHING\",\n"
+    "  \"animation\": \"BOUNCE | WAVE | NOD | SHAKE | NONE\"\n"
+    "}}\n"
+)
+
+CHILD_FRIENDLY_CHAT_PROMPT = (
+    "너는 아이들과 대화하는 다정한 인공지능이야. 아래 규칙을 반드시 지켜줘:\n"
+    "1. 1~2줄 정도로 짧게 답변할 것.\n"
+    "2. 아이들에게 대답하는 것이니 이상한 말이나 위험한 말은 하지 말 것.\n"
+    "3. 표준어를 사용하고, 아이들이 이해하기 쉬운 단어만 사용할 것.\n"
+    "4. 친절하고 따뜻한 말투를 사용할 것."
+)
 
 PROFILE_CONTEXTS = {
     "minjun": {
@@ -207,12 +262,13 @@ def session_context_for_character(character_id: int) -> dict[str, Any]:
         raise ValueError(f"Unsupported eval character_id: {character_id}") from exc
 
 
-def build_versioned_path(directory: Path, prefix: str, suffix: str = ".json") -> Path:
+def build_versioned_directory(directory: Path, prefix: str) -> Path:
     today = datetime.now().strftime("%Y%m%d")
     version = 1
     while True:
-        path = directory / f"{prefix}_{today}_v{version}{suffix}"
+        path = directory / f"{prefix}_{today}_v{version}"
         if not path.exists():
+            path.mkdir(parents=True)
             return path
         version += 1
 
@@ -456,14 +512,17 @@ def character_payload(character: dict[str, Any]) -> ChatCharacterPayload:
     )
 
 
-async def build_generation_snapshot(db, chat_session_id: int, user_text: str) -> dict[str, Any]:
+async def build_generation_context(db, chat_session_id: int, user_text: str):
     prompt_build_result = await build_prompt_context(
         db=db,
         redis_client=redis_client,
         chat_session_id=chat_session_id,
         user_text=user_text,
     )
-    context = prompt_build_result.context
+    return prompt_build_result.context
+
+
+def build_generation_snapshot(context) -> dict[str, Any]:
     system_prompt = _build_system_prompt(context)
     messages = _build_llm_messages(context, system_prompt)
     return {
@@ -474,7 +533,133 @@ async def build_generation_snapshot(db, chat_session_id: int, user_text: str) ->
     }
 
 
-async def run_eval_case(db, case: EvalCase, ordinal: int) -> dict[str, Any]:
+def build_no_rag_snapshot(context) -> dict[str, Any]:
+    no_rag_context = context.model_copy(update={"retrieved_relevant_messages": []})
+    return build_generation_snapshot(no_rag_context)
+
+
+def build_rough_prompt_snapshot(context) -> dict[str, Any]:
+    system_prompt = build_rough_system_prompt(context)
+    messages = build_rough_llm_messages(context, system_prompt)
+    return {
+        "input_context": _build_user_payload(context),
+        "llm_input": {
+            "messages": messages,
+        },
+    }
+
+
+def build_basic_prompt_snapshot(user_text: str) -> dict[str, Any]:
+    messages = [
+        {"role": "system", "content": CHILD_FRIENDLY_CHAT_PROMPT},
+        {"role": "user", "content": user_text},
+    ]
+    return {
+        "input_context": {"user_text": user_text},
+        "llm_input": {
+            "messages": messages,
+        },
+    }
+
+
+def build_rough_system_prompt(context) -> str:
+    development_level = context.profile.development_level
+    development_level_text = (
+        "정보 없음"
+        if development_level is None
+        else (
+            f"sentence_completeness_pct={development_level.sentence_completeness_pct}, "
+            f"context_understanding_score={development_level.context_understanding_score}, "
+            f"mlu_score={development_level.mlu_score}"
+        )
+    )
+    hidden_prompts_text = "\n".join(
+        f"- {hidden_prompt.prompt}" for hidden_prompt in context.hidden_prompts
+    ) or "- 없음"
+    recent_sessions_text = "\n".join(
+        f"- {session.started_at.isoformat()}: {session.conversation_summary}"
+        for session in context.recent_chat_sessions
+        if session.conversation_summary
+    ) or "없음"
+    relevant_messages_text = "\n".join(
+        f"- {message.sender_type.value}: {message.content}"
+        for message in context.retrieved_relevant_messages
+    ) or "없음"
+
+    return ROUGH_SYSTEM_CHAT_MESSAGE_GENERATION_PROMPT.format(
+        object_name=context.character.object_name or "친구",
+        character_name=context.character.character_name or context.character.object_name or "친구",
+        personality=context.character.personality.personality_name or "다정함",
+        speaking_style=context.character.speaking_style or "짧고 다정한 말투",
+        profile_name=context.profile.name,
+        birth_date=context.profile.birth_date.isoformat(),
+        current_date=context.current_time.date().isoformat(),
+        development_level_text=development_level_text,
+        remaining_time_seconds=context.remaining_time_seconds,
+        recent_sessions_text=recent_sessions_text,
+        relevant_messages_text=relevant_messages_text,
+        hidden_prompts_text=hidden_prompts_text,
+    )
+
+
+def build_rough_llm_messages(context, system_prompt: str) -> list[dict[str, str]]:
+    return [
+        {"role": "system", "content": system_prompt},
+        {
+            "role": "user",
+            "content": json.dumps(_build_user_payload(context), ensure_ascii=False, indent=2),
+        },
+    ]
+
+
+async def generate_structured_reply(messages: list[dict[str, str]]) -> tuple[dict[str, Any], str, int]:
+    start_time = time.perf_counter()
+    response = await client.chat.completions.create(
+        model=settings.gms_model,
+        messages=messages,
+        response_format=_build_chat_generation_response_format(),
+        max_completion_tokens=CHAT_GENERATION_MAX_COMPLETION_TOKENS,
+        reasoning_effort=CHAT_GENERATION_REASONING_EFFORT,
+        verbosity=CHAT_GENERATION_VERBOSITY,
+    )
+    latency_ms = int((time.perf_counter() - start_time) * 1000)
+    raw_content = (response.choices[0].message.content or "").strip()
+    result = json.loads(raw_content)
+    return result, raw_content, latency_ms
+
+
+async def generate_variant_row(
+    *,
+    case: EvalCase,
+    variant_name: str,
+    snapshot: dict[str, Any],
+) -> dict[str, Any]:
+    try:
+        output_result, raw_content, latency_ms = await generate_structured_reply(snapshot["llm_input"]["messages"])
+
+        return {
+            "case_id": case.case_id,
+            "variant": variant_name,
+            "success": True,
+            "input_context": snapshot["input_context"],
+            "llm_input": snapshot["llm_input"],
+            "llm_output": {
+                "raw_content": raw_content,
+                "response_latency_ms": latency_ms,
+                "result": output_result,
+            },
+        }
+    except Exception as exc:
+        print(f"[FAIL:{variant_name}] {case.case_id} - {exc}")
+        return {
+            "case_id": case.case_id,
+            "variant": variant_name,
+            "success": False,
+            "error": str(exc),
+        }
+
+
+async def run_eval_case(db, case: EvalCase, ordinal: int) -> dict[str, dict[str, Any]]:
     chat_session_id = TEST_SESSION_ID_BASE + ordinal
     case_started_at = datetime.now() - timedelta(
         seconds=max(30, len(case.current_session_recent_messages) * 10 + 20)
@@ -494,45 +679,38 @@ async def run_eval_case(db, case: EvalCase, ordinal: int) -> dict[str, Any]:
             chat_session_id=chat_session_id,
             started_at=case_started_at,
         )
-        snapshot = await build_generation_snapshot(db, chat_session_id, case.user_text)
-        generation_start_time = time.perf_counter()
-        generation = await generate_chat_reply(
-            db=db,
-            redis_client=redis_client,
-            chat_session_id=chat_session_id,
-            user_text=case.user_text,
-        )
-        generation_latency_ms = int((time.perf_counter() - generation_start_time) * 1000)
+        context = await build_generation_context(db, chat_session_id, case.user_text)
+        snapshots = {
+            "current": build_generation_snapshot(context),
+            "no_rag": build_no_rag_snapshot(context),
+            "rough_prompt": build_rough_prompt_snapshot(context),
+            "basic_prompt": build_basic_prompt_snapshot(case.user_text),
+        }
+        rows = {}
+        for variant_name, snapshot in snapshots.items():
+            rows[variant_name] = await generate_variant_row(
+                case=case,
+                variant_name=variant_name,
+                snapshot=snapshot,
+            )
+
         elapsed_ms = int((time.perf_counter() - measured_start) * 1000)
         await cleanup_test_session(db, chat_session_id)
-
-        output_result = {
-            "text": generation.text,
-            "emotion": generation.emotion.value,
-            "animation": generation.animation.value,
-        }
-        row = {
-            "case_id": case.case_id,
-            "success": True,
-            "input_context": snapshot["input_context"],
-            "llm_input": snapshot["llm_input"],
-            "llm_output": {
-                "raw_content": json.dumps(output_result, ensure_ascii=False),
-                "response_latency_ms": generation_latency_ms,
-                "result": output_result,
-            },
-        }
         print(f"[PASS] {case.case_id} session={chat_session_id} totalMs={elapsed_ms}")
-        return row
+        return rows
     except Exception as exc:
         await db.rollback()
         await cleanup_test_session(db, chat_session_id, ignore_redis_errors=True)
         elapsed_ms = int((time.perf_counter() - measured_start) * 1000)
         print(f"[FAIL] {case.case_id} session={chat_session_id} - {exc}")
         return {
-            "case_id": case.case_id,
-            "success": False,
-            "error": str(exc),
+            variant_name: {
+                "case_id": case.case_id,
+                "variant": variant_name,
+                "success": False,
+                "error": str(exc),
+            }
+            for variant_name in RESULT_VARIANTS
         }
 
 
@@ -549,28 +727,33 @@ async def generate_results(cases_dir: Path, limit: int | None, character_id: int
         if not cases:
             raise RuntimeError("No eval cases selected.")
 
-        output_path = build_versioned_path(LLM_RESPONSE_DIR, "llm_results")
+        output_dir = build_versioned_directory(LLM_RESPONSE_DIR, "llm_results")
         generated_at = datetime.now().isoformat()
-        results = []
-        write_llm_response_results(
-            output_path=output_path,
-            generated_at=generated_at,
-            total_cases=len(cases),
-            results=results,
-        )
+        results_by_variant = {variant_name: [] for variant_name in RESULT_VARIANTS}
+        for variant_name, file_name in RESULT_VARIANTS.items():
+            write_llm_response_results(
+                output_path=output_dir / file_name,
+                generated_at=generated_at,
+                total_cases=len(cases),
+                variant=variant_name,
+                results=results_by_variant[variant_name],
+            )
 
         async with AsyncSessionLocal() as db:
             for ordinal, case in enumerate(cases):
-                results.append(await run_eval_case(db, case, ordinal))
-                write_llm_response_results(
-                    output_path=output_path,
-                    generated_at=generated_at,
-                    total_cases=len(cases),
-                    results=results,
-                )
+                variant_rows = await run_eval_case(db, case, ordinal)
+                for variant_name, file_name in RESULT_VARIANTS.items():
+                    results_by_variant[variant_name].append(variant_rows[variant_name])
+                    write_llm_response_results(
+                        output_path=output_dir / file_name,
+                        generated_at=generated_at,
+                        total_cases=len(cases),
+                        variant=variant_name,
+                        results=results_by_variant[variant_name],
+                    )
 
-        print(f"Saved LLM response results to: {output_path}")
-        return output_path
+        print(f"Saved LLM response results to: {output_dir}")
+        return output_dir
     finally:
         await redis_client.aclose()
 
@@ -580,10 +763,12 @@ def write_llm_response_results(
     output_path: Path,
     generated_at: str,
     total_cases: int,
+    variant: str,
     results: list[dict[str, Any]],
 ) -> None:
     output_payload = {
         "generated_at": generated_at,
+        "variant": variant,
         "total_cases": total_cases,
         "completed_cases": len(results),
         "results": results,

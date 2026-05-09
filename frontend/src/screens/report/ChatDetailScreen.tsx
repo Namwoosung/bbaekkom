@@ -1,5 +1,12 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { FlatList, Image, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
 import CupCharacter from '../../assets/images/collection/CupCharacter';
 import DetailHeader from '../../components/common/DetailHeader';
 import { ChatMessagesLoadingSkeleton } from '../../components/report/ReportLoadingSkeleton';
@@ -8,10 +15,7 @@ import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useChatReport } from '../../hooks/report/useChatReport';
 import { useChatMessages } from '../../hooks/report/useChatMessages';
 import { getReportErrorMessage } from '../../utils/report/getReportErrorMessage';
-import type {
-  ChatDetailScreenProps,
-  ChatMessageListItemProps,
-} from '../../types/report';
+import type { ChatDetailScreenProps, ChatMessage } from '../../types/report';
 
 function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
   const selectedProfileQuery = useSelectedProfile();
@@ -38,40 +42,19 @@ function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
     messages[0]?.createdAt ?? '',
   );
 
-  const renderItem = ({ item }: ChatMessageListItemProps) => {
-    const isUser = item.senderType === 'USER';
-
-    return (
-      <View className={`mb-4 ${isUser ? 'items-end' : 'items-start'}`}>
-        <View
-          className={`flex-row items-end ${isUser ? 'justify-end' : 'justify-start'}`}
-        >
-          {!isUser ? (
-            <CharacterMessageAvatar imageUrl={characterImageUrl} />
-          ) : null}
-
-          <View
-            className={`max-w-[76%] rounded-3xl px-5 py-3.5 shadow-sm ${
-              isUser
-                ? 'rounded-br-md bg-primary'
-                : 'ml-2 rounded-bl-md bg-white'
-            }`}
-          >
-            <Text className="font-regular text-base leading-7 text-black/85">
-              {item.content}
-            </Text>
-          </View>
-        </View>
-        <Text
-          className={`mt-1.5 font-bold text-xs text-black/35 ${
-            isUser ? 'mr-1' : 'ml-14'
-          }`}
-        >
-          {formatMessageTime(item.createdAt)}
-        </Text>
-      </View>
-    );
-  };
+  const renderItem = ({
+    item,
+    index,
+  }: {
+    item: ChatMessage;
+    index: number;
+  }) => (
+    <AnimatedChatMessage
+      animationOrder={index}
+      characterImageUrl={characterImageUrl}
+      item={item}
+    />
+  );
 
   return (
     <View className="flex-1 bg-background-base">
@@ -150,6 +133,70 @@ function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
         </View>
       )}
     </View>
+  );
+}
+
+function AnimatedChatMessage({
+  item,
+  animationOrder,
+  characterImageUrl,
+}: {
+  item: ChatMessage;
+  animationOrder: number;
+  characterImageUrl: string;
+}) {
+  const opacity = useSharedValue(0);
+  const translateY = useSharedValue(18);
+  const isUser = item.senderType === 'USER';
+
+  useEffect(() => {
+    const delay = Math.min(animationOrder, 12) * 85;
+
+    opacity.value = withDelay(delay, withTiming(1, { duration: 420 }));
+    translateY.value = withDelay(
+      delay,
+      withTiming(0, {
+        duration: 520,
+        easing: Easing.out(Easing.cubic),
+      }),
+    );
+  }, [animationOrder, opacity, translateY]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateY: translateY.value }],
+  }));
+
+  return (
+    <Animated.View
+      className={`mb-4 ${isUser ? 'items-end' : 'items-start'}`}
+      style={animatedStyle}
+    >
+      <View
+        className={`flex-row items-end ${isUser ? 'justify-end' : 'justify-start'}`}
+      >
+        {!isUser ? (
+          <CharacterMessageAvatar imageUrl={characterImageUrl} />
+        ) : null}
+
+        <View
+          className={`max-w-[76%] rounded-3xl px-5 py-3.5 shadow-sm ${
+            isUser ? 'rounded-br-md bg-primary' : 'ml-2 rounded-bl-md bg-white'
+          }`}
+        >
+          <Text className="font-regular text-base leading-7 text-black/85">
+            {item.content}
+          </Text>
+        </View>
+      </View>
+      <Text
+        className={`mt-1.5 font-bold text-xs text-black/35 ${
+          isUser ? 'mr-1' : 'ml-14'
+        }`}
+      >
+        {formatMessageTime(item.createdAt)}
+      </Text>
+    </Animated.View>
   );
 }
 

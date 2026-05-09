@@ -1,4 +1,11 @@
+import { useEffect } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import CupCharacter from '../../assets/images/collection/CupCharacter';
 import DetailHeader from '../../components/common/DetailHeader';
 import { ReportDetailLoadingSkeleton } from '../../components/report/ReportLoadingSkeleton';
@@ -15,11 +22,15 @@ import type {
 const BEAR_ICON = require('../../assets/images/report/bear.png');
 const BUBBLE_ICON = require('../../assets/images/report/bubble.png');
 
+const AnimatedScrollView = Animated.createAnimatedComponent(ScrollView);
+
 function ChatReportDetailScreen({
   chatSessionId,
   onBack,
   onChatDetailPress,
 }: ChatReportDetailScreenProps) {
+  const sheetOpacity = useSharedValue(0);
+  const sheetTranslateY = useSharedValue(52);
   const selectedProfileQuery = useSelectedProfile();
   const profileId = selectedProfileQuery.selectedProfileId;
   const targetChatSessionId = chatSessionId ?? '';
@@ -30,6 +41,19 @@ function ChatReportDetailScreen({
   const report = normalizeChatReport(chatQuery.data, targetChatSessionId);
   const childName = selectedProfileQuery.selectedProfile?.name ?? '우리 아이';
 
+  useEffect(() => {
+    sheetOpacity.value = withTiming(1, { duration: 480 });
+    sheetTranslateY.value = withTiming(0, {
+      duration: 560,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [sheetOpacity, sheetTranslateY]);
+
+  const sheetAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: sheetOpacity.value,
+    transform: [{ translateY: sheetTranslateY.value }],
+  }));
+
   return (
     <View className="flex-1 bg-background-base">
       <DetailHeader
@@ -37,7 +61,7 @@ function ChatReportDetailScreen({
         onBack={onBack}
         theme="transparent"
       />
-      <ScrollView
+      <AnimatedScrollView
         className="flex-1"
         contentContainerClassName="flex-grow"
         showsVerticalScrollIndicator={false}
@@ -108,7 +132,10 @@ function ChatReportDetailScreen({
               </View>
             </View>
 
-            <View className="mt-8 flex-1 rounded-t-[32px] bg-white px-6 py-8 shadow-sm">
+            <Animated.View
+              className="mt-8 flex-1 rounded-t-[32px] bg-white px-6 py-8 shadow-sm"
+              style={sheetAnimatedStyle}
+            >
               <View className="flex-row items-center">
                 <View className="h-9 w-9 items-center justify-center">
                   <Image
@@ -150,7 +177,7 @@ function ChatReportDetailScreen({
               </Pressable>
 
               <View className="mt-5 pb-8" />
-            </View>
+            </Animated.View>
           </>
         ) : (
           <View className="px-6 pt-6">
@@ -160,7 +187,7 @@ function ChatReportDetailScreen({
             />
           </View>
         )}
-      </ScrollView>
+      </AnimatedScrollView>
     </View>
   );
 }

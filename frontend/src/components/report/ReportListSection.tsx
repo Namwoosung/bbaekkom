@@ -84,7 +84,7 @@ function ReportListState({
   description: string;
 }) {
   return (
-    <View className="items-center rounded-3xl bg-white px-4 pb-4 pt-2">
+    <View className="min-h-56 items-center justify-center rounded-3xl bg-white px-4 pb-4 pt-2">
       <CupCharacter size={92} />
       <Text className="mt-4 text-center font-extrabold text-2xl text-black">
         {title}

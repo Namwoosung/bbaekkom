@@ -1,5 +1,12 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ScrollView, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
 import ReportCalendar from '../../components/report/ReportCalendar';
 import ReportListSection from '../../components/report/ReportListSection';
 import { ReportOverviewLoadingSkeleton } from '../../components/report/ReportLoadingSkeleton';
@@ -15,6 +22,8 @@ import type {
 } from '../../types/report';
 import type { ProfileColorTone } from '../../types/mypage';
 
+const AnimatedScrollView = Animated.createAnimatedComponent(ScrollView);
+
 function ReportScreen({
   selectedDate,
   visibleMonth,
@@ -23,6 +32,11 @@ function ReportScreen({
   onChatReportPress,
   onWeeklyReportPress,
 }: ReportScreenProps) {
+  const calendarOpacity = useSharedValue(0);
+  const calendarTranslateY = useSharedValue(16);
+  const listOpacity = useSharedValue(0);
+  const listTranslateY = useSharedValue(14);
+  const hasAnimatedListOnMount = useRef(false);
   const selectedProfileQuery = useSelectedProfile();
   const profileId = selectedProfileQuery.selectedProfileId;
   const profileColorTone = useMemo(() => {
@@ -63,6 +77,40 @@ function ReportScreen({
 
   const dailyReport = normalizeDailyReport(dailyQuery.data, selectedDate);
 
+  useEffect(() => {
+    calendarOpacity.value = withTiming(1, { duration: 520 });
+    calendarTranslateY.value = withTiming(0, {
+      duration: 520,
+      easing: Easing.out(Easing.quad),
+    });
+  }, [calendarOpacity, calendarTranslateY]);
+
+  useEffect(() => {
+    const delay = hasAnimatedListOnMount.current ? 0 : 110;
+
+    hasAnimatedListOnMount.current = true;
+    listOpacity.value = 0;
+    listTranslateY.value = 14;
+    listOpacity.value = withDelay(delay, withTiming(1, { duration: 520 }));
+    listTranslateY.value = withDelay(
+      delay,
+      withTiming(0, {
+        duration: 560,
+        easing: Easing.out(Easing.cubic),
+      }),
+    );
+  }, [listOpacity, listTranslateY, selectedDate]);
+
+  const calendarAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: calendarOpacity.value,
+    transform: [{ translateY: calendarTranslateY.value }],
+  }));
+
+  const listAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: listOpacity.value,
+    transform: [{ translateY: listTranslateY.value }],
+  }));
+
   const handleChangeMonth = (offset: number) => {
     const nextDate = new Date(
       visibleMonth.year,
@@ -83,7 +131,10 @@ function ReportScreen({
 
   return (
     <View className="flex-1 bg-background-base">
-      <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
+      <AnimatedScrollView
+        className="flex-1"
+        showsVerticalScrollIndicator={false}
+      >
         <View className="px-6 pb-8 pt-12">
           {selectedProfileQuery.isLoading ? (
             <ReportOverviewLoadingSkeleton />
@@ -115,43 +166,47 @@ function ReportScreen({
             />
           ) : (
             <>
-              <ReportCalendar
-                days={calendar.days}
-                month={calendar.month}
-                selectedDate={selectedDate}
-                year={calendar.year}
-                onChangeMonth={handleChangeMonth}
-                onSelectDate={onChangeSelectedDate}
-              />
+              <Animated.View style={calendarAnimatedStyle}>
+                <ReportCalendar
+                  days={calendar.days}
+                  month={calendar.month}
+                  selectedDate={selectedDate}
+                  year={calendar.year}
+                  onChangeMonth={handleChangeMonth}
+                  onSelectDate={onChangeSelectedDate}
+                />
+              </Animated.View>
 
-              {dailyQuery.isLoading ? (
-                <ReportListSection
-                  report={dailyReport}
-                  status="loading"
-                  profileColorTone={profileColorTone}
-                  profileName={selectedProfileQuery.selectedProfile?.name}
-                  onChatReportPress={onChatReportPress}
-                  onWeeklyReportPress={onWeeklyReportPress}
-                />
-              ) : dailyQuery.isError ? (
-                <ReportStateCard
-                  title="날짜별 리포트를 불러오지 못했어요"
-                  description={getReportErrorMessage(dailyQuery.error)}
-                  tone="error"
-                />
-              ) : (
-                <ReportListSection
-                  report={dailyReport}
-                  profileColorTone={profileColorTone}
-                  profileName={selectedProfileQuery.selectedProfile?.name}
-                  onChatReportPress={onChatReportPress}
-                  onWeeklyReportPress={onWeeklyReportPress}
-                />
-              )}
+              <Animated.View style={listAnimatedStyle}>
+                {dailyQuery.isLoading ? (
+                  <ReportListSection
+                    report={dailyReport}
+                    status="loading"
+                    profileColorTone={profileColorTone}
+                    profileName={selectedProfileQuery.selectedProfile?.name}
+                    onChatReportPress={onChatReportPress}
+                    onWeeklyReportPress={onWeeklyReportPress}
+                  />
+                ) : dailyQuery.isError ? (
+                  <ReportStateCard
+                    title="날짜별 리포트를 불러오지 못했어요"
+                    description={getReportErrorMessage(dailyQuery.error)}
+                    tone="error"
+                  />
+                ) : (
+                  <ReportListSection
+                    report={dailyReport}
+                    profileColorTone={profileColorTone}
+                    profileName={selectedProfileQuery.selectedProfile?.name}
+                    onChatReportPress={onChatReportPress}
+                    onWeeklyReportPress={onWeeklyReportPress}
+                  />
+                )}
+              </Animated.View>
             </>
           )}
         </View>
-      </ScrollView>
+      </AnimatedScrollView>
     </View>
   );
 }

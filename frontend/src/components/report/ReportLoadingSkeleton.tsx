@@ -86,16 +86,18 @@ export function ReportOverviewLoadingSkeleton() {
 
 export function ReportListLoadingSkeleton() {
   return (
-    <View className="mt-5 gap-5">
-      <View className="border-b border-black/5 pb-3">
-        <SkeletonBar className="h-5 w-28 rounded-full" />
-      </View>
+    <View className="mt-5 min-h-56 justify-center">
+      <View className="gap-5">
+        <View className="border-b border-black/5 pb-3">
+          <SkeletonBar className="h-5 w-28 rounded-full" />
+        </View>
 
-      <View className="flex-row items-center">
-        <SkeletonBlock className="h-14 w-14 rounded-full" />
-        <View className="ml-3 flex-1">
-          <SkeletonBar className="h-6 w-48 rounded-full" />
-          <SkeletonBar className="mt-2 h-4 w-32 rounded-full" />
+        <View className="flex-row items-center">
+          <SkeletonBlock className="h-14 w-14 rounded-full" />
+          <View className="ml-3 flex-1">
+            <SkeletonBar className="h-6 w-48 rounded-full" />
+            <SkeletonBar className="mt-2 h-4 w-32 rounded-full" />
+          </View>
         </View>
       </View>
     </View>

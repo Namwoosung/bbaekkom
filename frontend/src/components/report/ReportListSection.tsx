@@ -4,7 +4,7 @@ import type {
   ReportListSectionProps,
   WeeklyReportCardProps,
 } from '../../types/report';
-import CupAvatar from './CupAvatar';
+import CupCharacter from '../../assets/images/collection/CupCharacter';
 
 function ReportListSection({
   report,
@@ -42,7 +42,7 @@ function ReportListSection({
         </View>
       ) : (
         <View className="mt-6 items-center rounded-3xl bg-background-base px-4 py-10">
-          <CupAvatar size={92} />
+          <CupCharacter size={92} />
           <Text className="mt-5 text-center font-extrabold text-2xl text-black">
             이날은 아직 리포트가 없어요
           </Text>
@@ -129,7 +129,7 @@ function ChatReportCard({
                 source={{ uri: item.characterImageUrl }}
               />
             ) : (
-              <CupAvatar size={56} />
+              <CupCharacter size={56} />
             )}
             <View className="ml-3 flex-1">
               <Text className="font-extrabold text-lg text-black">

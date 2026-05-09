@@ -226,10 +226,6 @@ export type ReportStateCardProps = {
   tone?: 'default' | 'error';
 };
 
-export type CupAvatarProps = {
-  size?: number;
-};
-
 export type WordCloudProps = {
   words: ReportKeyword[];
 };

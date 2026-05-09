@@ -1,7 +1,7 @@
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import CupCharacter from '../../assets/images/collection/CupCharacter';
 import DetailHeader from '../../components/common/DetailHeader';
-import CupAvatar from '../../components/report/CupAvatar';
 import ReportStateCard from '../../components/report/ReportStateCard';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useChatReport } from '../../hooks/report/useChatReport';
@@ -126,7 +126,7 @@ function ChatReportDetailScreen({
                       source={{ uri: report.character.characterImageUrl }}
                     />
                   ) : (
-                    <CupAvatar size={176} />
+                    <CupCharacter size={176} />
                   )}
                 </View>
                 <Text className="mt-4 font-extrabold text-2xl text-black">

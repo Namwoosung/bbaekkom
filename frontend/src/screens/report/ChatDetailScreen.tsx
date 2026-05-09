@@ -1,9 +1,11 @@
 import { useMemo } from 'react';
-import { FlatList, Text, View } from 'react-native';
+import { FlatList, Image, Text, View } from 'react-native';
+import CupCharacter from '../../assets/images/collection/CupCharacter';
 import DetailHeader from '../../components/common/DetailHeader';
 import { ChatMessagesLoadingSkeleton } from '../../components/report/ReportLoadingSkeleton';
 import ReportStateCard from '../../components/report/ReportStateCard';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
+import { useChatReport } from '../../hooks/report/useChatReport';
 import { useChatMessages } from '../../hooks/report/useChatMessages';
 import { getReportErrorMessage } from '../../utils/report/getReportErrorMessage';
 import type {
@@ -18,6 +20,10 @@ function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
     profileId,
     chatSessionId,
   });
+  const chatReportQuery = useChatReport({
+    profileId,
+    chatSessionId,
+  });
 
   const messages = useMemo(() => {
     const apiMessages =
@@ -26,19 +32,42 @@ function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
     return apiMessages.slice().reverse();
   }, [messagesQuery.data]);
 
+  const characterImageUrl =
+    chatReportQuery.data?.character?.characterImageUrl ?? '';
+  const conversationDateLabel = formatConversationDate(
+    messages[0]?.createdAt ?? '',
+  );
+
   const renderItem = ({ item }: ChatMessageListItemProps) => {
     const isUser = item.senderType === 'USER';
 
     return (
-      <View
-        className={`mb-4 max-w-[80%] rounded-3xl px-5 py-4 shadow-sm ${
-          isUser
-            ? 'self-end rounded-tr-sm bg-primary'
-            : 'self-start rounded-tl-sm bg-white'
-        }`}
-      >
-        <Text className="font-regular text-base leading-7 text-black">
-          {item.content}
+      <View className={`mb-4 ${isUser ? 'items-end' : 'items-start'}`}>
+        <View
+          className={`flex-row items-end ${isUser ? 'justify-end' : 'justify-start'}`}
+        >
+          {!isUser ? (
+            <CharacterMessageAvatar imageUrl={characterImageUrl} />
+          ) : null}
+
+          <View
+            className={`max-w-[76%] rounded-3xl px-5 py-3.5 shadow-sm ${
+              isUser
+                ? 'rounded-br-md bg-primary'
+                : 'ml-2 rounded-bl-md bg-white'
+            }`}
+          >
+            <Text className="font-regular text-base leading-7 text-black/85">
+              {item.content}
+            </Text>
+          </View>
+        </View>
+        <Text
+          className={`mt-1.5 font-bold text-xs text-black/35 ${
+            isUser ? 'mr-1' : 'ml-14'
+          }`}
+        >
+          {formatMessageTime(item.createdAt)}
         </Text>
       </View>
     );
@@ -92,27 +121,79 @@ function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
           />
         </View>
       ) : (
-        <FlatList
-          inverted
-          data={messages}
-          keyExtractor={(item) => String(item.messageId)}
-          renderItem={renderItem}
-          className="flex-1 px-6"
-          contentContainerClassName="py-6"
-          showsVerticalScrollIndicator={false}
-          onEndReached={() => {
-            if (
-              messagesQuery.hasNextPage &&
-              !messagesQuery.isFetchingNextPage
-            ) {
-              messagesQuery.fetchNextPage();
-            }
-          }}
-          onEndReachedThreshold={0.4}
-        />
+        <View className="flex-1">
+          <View className="flex-row items-center px-6 pb-3 pt-4">
+            <View className="h-px flex-1 bg-black/10" />
+            <Text className="mx-3 font-extrabold text-sm text-black/35">
+              {conversationDateLabel}
+            </Text>
+            <View className="h-px flex-1 bg-black/10" />
+          </View>
+          <FlatList
+            inverted
+            data={messages}
+            keyExtractor={(item) => String(item.messageId)}
+            renderItem={renderItem}
+            className="flex-1 px-6"
+            contentContainerClassName="pb-6 pt-2"
+            showsVerticalScrollIndicator={false}
+            onEndReached={() => {
+              if (
+                messagesQuery.hasNextPage &&
+                !messagesQuery.isFetchingNextPage
+              ) {
+                messagesQuery.fetchNextPage();
+              }
+            }}
+            onEndReachedThreshold={0.4}
+          />
+        </View>
       )}
     </View>
   );
+}
+
+function CharacterMessageAvatar({ imageUrl }: { imageUrl: string }) {
+  return (
+    <View className="relative h-11 w-11">
+      <View className="absolute -bottom-0.5 left-0 h-11 w-11 rounded-full bg-black/5" />
+      <View className="h-11 w-11 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white shadow-sm">
+        {imageUrl ? (
+          <Image
+            className="h-full w-full rounded-full"
+            source={{ uri: imageUrl }}
+          />
+        ) : (
+          <CupCharacter size={38} />
+        )}
+      </View>
+    </View>
+  );
+}
+
+function formatConversationDate(value: string) {
+  const date = new Date(value);
+
+  if (!Number.isFinite(date.getTime())) {
+    return '';
+  }
+
+  return `${date.getMonth() + 1}월 ${date.getDate()}일`;
+}
+
+function formatMessageTime(value: string) {
+  const date = new Date(value);
+
+  if (!Number.isFinite(date.getTime())) {
+    return '';
+  }
+
+  const hours = date.getHours();
+  const meridiem = hours < 12 ? '오전' : '오후';
+  const displayHours = hours % 12 || 12;
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+
+  return `${meridiem} ${displayHours}:${minutes}`;
 }
 
 export default ChatDetailScreen;

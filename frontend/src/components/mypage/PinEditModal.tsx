@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   BackHandler,
   Dimensions,
@@ -301,7 +307,7 @@ function PinEditModal({
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <Animated.View
-            className="rounded-t-[40px] bg-background-base px-6 pb-12 pt-4 shadow-2xl"
+            className="rounded-t-[40px] bg-white pt-4 "
             style={sheetStyle}
           >
             {/* Handle */}
@@ -310,7 +316,7 @@ function PinEditModal({
             </View>
 
             {/* Character Peeking (Decorative) */}
-            <View className="absolute -top-12 left-10 flex-row items-end">
+            {/* <View className="absolute -top-12 left-10 flex-row items-end">
               <View className="h-14 w-14 overflow-hidden rounded-full border-4 border-white bg-primary shadow-sm">
                 <View className="absolute bottom-1 right-2 -rotate-6 flex-row items-end">
                   <View className="h-5 w-5 items-center justify-end rounded-full bg-white pb-0.5 shadow-sm">
@@ -321,9 +327,9 @@ function PinEditModal({
                   </View>
                 </View>
               </View>
-            </View>
+            </View> */}
 
-            <View className="rounded-[32px] border border-black/5 bg-white p-8 shadow-sm">
+            <View className="rounded-[32px] bg-white p-8">
               <View className="mb-6 flex-row items-start justify-between">
                 <View className="flex-1">
                   <Text className="font-extrabold text-2xl text-black">
@@ -335,14 +341,6 @@ function PinEditModal({
                       : '앞으로 사용할 새 PIN을 입력해 주세요.'}
                   </Text>
                 </View>
-                <Pressable
-                  accessibilityLabel="PIN 수정 닫기"
-                  accessibilityRole="button"
-                  className="h-10 w-10 items-center justify-center rounded-full bg-background-base"
-                  onPress={resetAndClose}
-                >
-                  <Text className="font-bold text-xl text-black/40">×</Text>
-                </Pressable>
               </View>
 
               <View className="gap-4">
@@ -400,9 +398,7 @@ function PinEditModal({
                       placeholder="한 번 더 입력"
                       isActive={focusedField === 'confirm'}
                       errorMessage={
-                        touchedFields.confirm
-                          ? validation.errors.confirm
-                          : null
+                        touchedFields.confirm ? validation.errors.confirm : null
                       }
                       onBlur={() => {
                         blurField('confirm');
@@ -468,8 +464,8 @@ function ModernPinInput({
 
   return (
     <Pressable onPress={focusInput}>
-      <View className="relative rounded-xl border-2 border-black/5 bg-background-base px-5 py-2.5">
-        <Text className="mb-0.5 font-bold text-[10px] uppercase tracking-widest text-black/30">
+      <View className="relative rounded-xl border border-black/5 bg-background-gray px-5 py-2.5">
+        <Text className="mb-0.5 font-bold text-[10px] uppercase tracking-widest text-black/60">
           {label}
         </Text>
         <TextInput

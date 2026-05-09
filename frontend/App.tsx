@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Alert, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
-  launchCamera,
   launchImageLibrary,
+  type Asset,
   type ImagePickerResponse,
 } from 'react-native-image-picker';
 import { updatePin } from './src/api/profile/updatePin';
@@ -11,13 +11,13 @@ import QueryProvider from './src/app/providers/QueryProvider';
 import BottomBar from './src/components/BottomBar';
 import NewUserPinSetupModal from './src/components/auth/NewUserPinSetupModal';
 import ImageUploadModal from './src/components/ImageUploadModal';
-import ObjectCaptureGuideModal from './src/components/ObjectCaptureGuideModal';
 import { initializeGoogleSignIn } from './src/lib/google';
 import { initializeKakao } from './src/lib/kakao';
 import LoginScreen from './src/screens/auth/LoginScreen';
 import CollectionScreen from './src/screens/collection/CollectionScreen';
 import ConversationScreen from './src/screens/conversation/ConversationScreen';
 import HomeScreen from './src/screens/home/HomeScreen';
+import ObjectInAppCameraScreen from './src/screens/object-photo/ObjectInAppCameraScreen';
 import ObjectPhotoConfirmScreen from './src/screens/object-photo/ObjectPhotoConfirmScreen';
 import ProfileOnboardingScreen from './src/screens/profile/ProfileOnboardingScreen';
 import ProfileScreen from './src/screens/profile/ProfileScreen';
@@ -33,7 +33,6 @@ import {
   markAuthSessionUnauthenticated,
 } from './src/services/authBootstrap';
 import { useAuthStore } from './src/store/useAuthStore';
-import { useCaptureGuideModalStore } from './src/store/useCaptureGuideModalStore';
 import { useImageUploadModalStore } from './src/store/useImageUploadModalStore';
 import { useObjectPhotoStore } from './src/store/useObjectPhotoStore';
 import type { ReportVisibleMonth } from './src/types/report';
@@ -78,15 +77,11 @@ function AppContent() {
   const [selectedChatSessionId, setSelectedChatSessionId] = useState<
     string | null
   >(null);
+  const [cameraBackScreen, setCameraBackScreen] =
+    useState<ScreenName>('Home');
   const authStatus = useAuthStore((state) => state.authStatus);
   const unauthenticatedReason = useAuthStore(
     (state) => state.unauthenticatedReason,
-  );
-  const closeCaptureGuideModal = useCaptureGuideModalStore(
-    (state) => state.close,
-  );
-  const isCaptureGuideModalOpen = useCaptureGuideModalStore(
-    (state) => state.isOpen,
   );
   const closeImageUploadModal = useImageUploadModalStore(
     (state) => state.close,
@@ -197,29 +192,14 @@ function AppContent() {
     activeScreen !== 'ProfileSelect' &&
     activeScreen !== 'Conversation' &&
     activeScreen !== 'ProfileOnboarding' &&
+    activeScreen !== 'ObjectInAppCamera' &&
     activeScreen !== 'ObjectPhotoConfirm' &&
     activeScreen !== 'WeeklyReportDetail' &&
     activeScreen !== 'ChatReportDetail' &&
     activeScreen !== 'ChatDetail' &&
     activeScreen !== 'ProfileSettings';
 
-  const handleImagePickerResponse = async (result: ImagePickerResponse) => {
-    if (result.didCancel) {
-      return;
-    }
-
-    if (result.errorCode) {
-      Alert.alert('이미지 선택 실패', '이미지를 선택하지 못했어요.');
-      return;
-    }
-
-    const image = result.assets?.[0];
-
-    if (!image?.uri) {
-      Alert.alert('이미지 선택 실패', '선택한 이미지 정보를 찾지 못했어요.');
-      return;
-    }
-
+  const handleSelectedImage = async (image: Asset) => {
     try {
       const validation = await validateImageAsset(image);
 
@@ -241,20 +221,33 @@ function AppContent() {
     }
   };
 
-  const handleCameraPress = async () => {
-    closeCaptureGuideModal();
+  const handleImagePickerResponse = async (result: ImagePickerResponse) => {
+    if (result.didCancel) {
+      return;
+    }
+
+    if (result.errorCode) {
+      Alert.alert('이미지 선택 실패', '이미지를 선택하지 못했어요.');
+      return;
+    }
+
+    const image = result.assets?.[0];
+
+    if (!image?.uri) {
+      Alert.alert('이미지 선택 실패', '선택한 이미지 정보를 찾지 못했어요.');
+      return;
+    }
+
+    await handleSelectedImage(image);
+  };
+
+  const handleCameraPress = () => {
     closeImageUploadModal();
-
-    const result = await launchCamera({
-      mediaType: 'photo',
-      saveToPhotos: false,
-    });
-
-    await handleImagePickerResponse(result);
+    setCameraBackScreen('Home');
+    navigate('ObjectInAppCamera');
   };
 
   const handleImageUploadPress = async () => {
-    closeCaptureGuideModal();
     closeImageUploadModal();
 
     const result = await launchImageLibrary({
@@ -293,6 +286,7 @@ function AppContent() {
             reportVisibleMonth={reportVisibleMonth}
             selectedChatSessionId={selectedChatSessionId}
             selectedWeeklyReportId={selectedWeeklyReportId}
+            cameraBackScreen={cameraBackScreen}
             onChatReportPress={(chatSessionId) => {
               setSelectedChatSessionId(chatSessionId);
               navigate('ChatReportDetail');
@@ -308,6 +302,8 @@ function AppContent() {
               setSelectedWeeklyReportId(reportId);
               navigate('WeeklyReportDetail');
             }}
+            onObjectCaptureUploadPress={handleImageUploadPress}
+            onObjectCaptureImageSelected={handleSelectedImage}
           />
         </View>
         {showBottomBar && (
@@ -318,12 +314,6 @@ function AppContent() {
             onTabPress={handleTabPress}
           />
         )}
-        <ObjectCaptureGuideModal
-          visible={isCaptureGuideModalOpen}
-          onCameraPress={handleCameraPress}
-          onClose={closeCaptureGuideModal}
-          onUploadPress={handleImageUploadPress}
-        />
         <ImageUploadModal
           visible={isImageUploadModalOpen}
           onCameraPress={handleCameraPress}
@@ -351,11 +341,14 @@ function CurrentScreen({
   onChangeReportVisibleMonth,
   onReportBack,
   onWeeklyReportPress,
+  onObjectCaptureUploadPress,
+  onObjectCaptureImageSelected,
   authNoticeMessage,
   reportSelectedDate,
   reportVisibleMonth,
   selectedChatSessionId,
   selectedWeeklyReportId,
+  cameraBackScreen,
 }: {
   screen: ScreenName;
   navigate: (screen: ScreenName) => void;
@@ -366,11 +359,14 @@ function CurrentScreen({
   onChangeReportVisibleMonth: (visibleMonth: ReportVisibleMonth) => void;
   onReportBack: () => void;
   onWeeklyReportPress: (reportId: number) => void;
+  onObjectCaptureUploadPress: () => void;
+  onObjectCaptureImageSelected: (image: Asset) => Promise<void>;
   authNoticeMessage: string;
   reportSelectedDate: string;
   reportVisibleMonth: ReportVisibleMonth;
   selectedChatSessionId: string | null;
   selectedWeeklyReportId: number | null;
+  cameraBackScreen: ScreenName;
 }) {
   switch (screen) {
     case 'Login':
@@ -428,6 +424,14 @@ function CurrentScreen({
       return <SettingsScreen navigate={navigate} />;
     case 'Conversation':
       return <ConversationScreen navigate={navigate} />;
+    case 'ObjectInAppCamera':
+      return (
+        <ObjectInAppCameraScreen
+          onBack={() => navigate(cameraBackScreen)}
+          onCapture={onObjectCaptureImageSelected}
+          onUploadPress={onObjectCaptureUploadPress}
+        />
+      );
     case 'ObjectPhotoConfirm':
       return <ObjectPhotoConfirmScreen navigate={navigate} />;
     case 'Home':

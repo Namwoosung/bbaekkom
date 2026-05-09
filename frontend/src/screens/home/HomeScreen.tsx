@@ -10,10 +10,7 @@ import ProfileChip from '../../components/home/ProfileChip';
 import RecentCharacterStateCard from '../../components/home/RecentCharacterStateCard';
 import RecentObjectCard from '../../components/home/RecentObjectCard';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
-import { getShouldHideCaptureGuide } from '../../services/captureGuidePreference';
-import { useCaptureGuideModalStore } from '../../store/useCaptureGuideModalStore';
 import { useConversationStore } from '../../store/useConversationStore';
-import { useImageUploadModalStore } from '../../store/useImageUploadModalStore';
 import type { ProfileColorTone } from '../../types/mypage';
 import type { ScreenName } from '../../types/navigation';
 
@@ -24,10 +21,6 @@ type HomeScreenProps = {
 };
 
 function HomeScreen({ navigate }: HomeScreenProps) {
-  const openCaptureGuideModal = useCaptureGuideModalStore(
-    (state) => state.open,
-  );
-  const openImageUploadModal = useImageUploadModalStore((state) => state.open);
   const setConversation = useConversationStore(
     (state) => state.setConversation,
   );
@@ -128,13 +121,8 @@ function HomeScreen({ navigate }: HomeScreenProps) {
     </View>
   );
 
-  async function handleNewFriendPress() {
-    if (await getShouldHideCaptureGuide()) {
-      openImageUploadModal();
-      return;
-    }
-
-    openCaptureGuideModal();
+  function handleNewFriendPress() {
+    navigate('ObjectInAppCamera');
   }
 }
 

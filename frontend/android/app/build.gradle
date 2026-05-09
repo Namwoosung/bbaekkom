@@ -112,6 +112,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        manifestPlaceholders = [usesCleartextTraffic: "true"]
         resValue "string", "kakao_native_app_key", kakaoNativeAppKey
         resValue "string", "kakao_auth_scheme", "kakao${kakaoNativeAppKey}"
     }

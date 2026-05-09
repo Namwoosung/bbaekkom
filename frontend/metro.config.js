@@ -29,4 +29,7 @@ const config = mergeConfig(defaultConfig, {
   },
 });
 
-module.exports = withNativeWind(config, { input: './global.css' });
+module.exports = withNativeWind(config, {
+  input: './global.css',
+  forceWriteFileSystem: true,
+});

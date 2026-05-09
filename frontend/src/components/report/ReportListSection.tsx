@@ -25,7 +25,7 @@ function ReportListSection({
 
   return (
     <View className="mt-5 rounded-3xl bg-white px-5 py-5 shadow-sm">
-      <View className="flex-row items-center justify-between">
+      <View className="h-10 flex-row items-center justify-between">
         <View className="flex-1 justify-center pr-4">
           <Text className="font-bold text-base text-black/50">
             {dateParts.month}월 {dateParts.day}일

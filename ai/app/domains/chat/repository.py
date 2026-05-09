@@ -317,12 +317,17 @@ async def find_relevant_messages(
     query_embedding: list[float],
     character_id: int,
     embedding_model: str,
-    limit: int = 10,
+    limit: int = 5,
     candidate_limit: int = 50,
     min_similarity_score: float = 0.70,
     recency_boost_weight: float = 0.08,
     recency_half_life_days: float = 7.0,
 ) -> list[StoredChatMessage]:
+    """Find relevant chat history as adjacent USER/SYSTEM message pairs.
+
+    `limit` is the maximum number of pairs. The returned list is flattened in
+    pair order, so it can contain up to `limit * 2` messages.
+    """
     if not query_embedding:
         return []
 
@@ -347,6 +352,138 @@ async def find_relevant_messages(
                       AND e.embedding_model = :embedding_model
                     ORDER BY e.embedding_vector <=> CAST(:query_embedding AS vector)
                     LIMIT :candidate_limit
+                ),
+                scored_candidates AS (
+                    SELECT
+                        *,
+                        (1 - distance) + (
+                            :recency_boost_weight * EXP(
+                                -GREATEST(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - created_at)), 0)
+                                / :recency_half_life_seconds
+                            )
+                        ) AS final_score
+                    FROM nearest_candidates
+                ),
+                filtered_candidates AS (
+                    SELECT
+                        *,
+                        ROW_NUMBER() OVER (
+                            ORDER BY final_score DESC, created_at DESC, chat_message_id DESC
+                        ) AS candidate_rank
+                    FROM scored_candidates
+                    WHERE final_score >= :min_similarity_score
+                ),
+                session_messages AS (
+                    SELECT
+                        m.chat_message_id,
+                        m.chat_session_id,
+                        m.sender_type,
+                        m.content,
+                        m.response_latency_ms,
+                        m.created_at,
+                        m.is_interrupted,
+                        LAG(m.chat_message_id) OVER (
+                            PARTITION BY m.chat_session_id
+                            ORDER BY m.created_at ASC, m.chat_message_id ASC
+                        ) AS previous_chat_message_id,
+                        LAG(m.sender_type) OVER (
+                            PARTITION BY m.chat_session_id
+                            ORDER BY m.created_at ASC, m.chat_message_id ASC
+                        ) AS previous_sender_type,
+                        LEAD(m.chat_message_id) OVER (
+                            PARTITION BY m.chat_session_id
+                            ORDER BY m.created_at ASC, m.chat_message_id ASC
+                        ) AS next_chat_message_id,
+                        LEAD(m.sender_type) OVER (
+                            PARTITION BY m.chat_session_id
+                            ORDER BY m.created_at ASC, m.chat_message_id ASC
+                        ) AS next_sender_type
+                    FROM chat_messages m
+                    WHERE m.chat_session_id IN (
+                        SELECT DISTINCT chat_session_id
+                        FROM filtered_candidates
+                    )
+                ),
+                candidate_pairs AS (
+                    SELECT
+                        fc.candidate_rank,
+                        fc.final_score,
+                        CASE
+                            WHEN sm.sender_type = 'USER'
+                             AND sm.next_sender_type = 'SYSTEM'
+                                THEN sm.chat_message_id
+                            WHEN sm.sender_type = 'SYSTEM'
+                             AND sm.previous_sender_type = 'USER'
+                                THEN sm.previous_chat_message_id
+                            ELSE NULL
+                        END AS user_message_id,
+                        CASE
+                            WHEN sm.sender_type = 'USER'
+                             AND sm.next_sender_type = 'SYSTEM'
+                                THEN sm.next_chat_message_id
+                            WHEN sm.sender_type = 'SYSTEM'
+                             AND sm.previous_sender_type = 'USER'
+                                THEN sm.chat_message_id
+                            ELSE NULL
+                        END AS system_message_id
+                    FROM filtered_candidates fc
+                    JOIN session_messages sm
+                      ON sm.chat_message_id = fc.chat_message_id
+                ),
+                deduplicated_pairs AS (
+                    SELECT
+                        *,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY user_message_id, system_message_id
+                            ORDER BY final_score DESC, candidate_rank ASC
+                        ) AS duplicate_rank
+                    FROM candidate_pairs
+                    WHERE user_message_id IS NOT NULL
+                      AND system_message_id IS NOT NULL
+                ),
+                selected_pairs AS (
+                    SELECT
+                        *,
+                        ROW_NUMBER() OVER (
+                            ORDER BY final_score DESC, candidate_rank ASC
+                        ) AS pair_rank
+                    FROM deduplicated_pairs
+                    WHERE duplicate_rank = 1
+                    ORDER BY final_score DESC, candidate_rank ASC
+                    LIMIT :limit
+                ),
+                paired_messages AS (
+                    SELECT
+                        sp.pair_rank,
+                        sp.final_score,
+                        1 AS pair_message_order,
+                        m.chat_message_id,
+                        m.chat_session_id,
+                        m.sender_type,
+                        m.content,
+                        m.response_latency_ms,
+                        m.created_at,
+                        m.is_interrupted
+                    FROM selected_pairs sp
+                    JOIN chat_messages m
+                      ON m.chat_message_id = sp.user_message_id
+
+                    UNION ALL
+
+                    SELECT
+                        sp.pair_rank,
+                        sp.final_score,
+                        2 AS pair_message_order,
+                        m.chat_message_id,
+                        m.chat_session_id,
+                        m.sender_type,
+                        m.content,
+                        m.response_latency_ms,
+                        m.created_at,
+                        m.is_interrupted
+                    FROM selected_pairs sp
+                    JOIN chat_messages m
+                      ON m.chat_message_id = sp.system_message_id
                 )
                 SELECT
                     chat_message_id,
@@ -357,23 +494,11 @@ async def find_relevant_messages(
                     created_at,
                     is_interrupted,
                     final_score AS similarity_score
-                FROM (
-                    SELECT
-                        *,
-                        (1 - distance) + (
-                            :recency_boost_weight * EXP(
-                                -GREATEST(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - created_at)), 0)
-                                / :recency_half_life_seconds
-                            )
-                        ) AS final_score
-                    FROM nearest_candidates
-                ) scored_candidates
+                FROM paired_messages
                 WHERE final_score >= :min_similarity_score
                 ORDER BY
-                    final_score DESC,
-                    created_at DESC,
-                    chat_message_id DESC
-                LIMIT :limit
+                    pair_rank ASC,
+                    pair_message_order ASC
                 """
             ),
             {
@@ -381,7 +506,7 @@ async def find_relevant_messages(
                 "character_id": character_id,
                 "embedding_model": embedding_model,
                 "limit": limit,
-                "candidate_limit": max(candidate_limit, limit),
+                "candidate_limit": max(candidate_limit, limit * 2),
                 "min_similarity_score": min_similarity_score,
                 "recency_boost_weight": recency_boost_weight,
                 "recency_half_life_seconds": recency_half_life_days * 24 * 60 * 60,

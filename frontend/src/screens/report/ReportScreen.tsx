@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import ReportCalendar from '../../components/report/ReportCalendar';
 import ReportListSection from '../../components/report/ReportListSection';
 import ReportStateCard from '../../components/report/ReportStateCard';
@@ -75,15 +75,6 @@ function ReportScreen({
     <View className="flex-1 bg-background-base">
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
         <View className="px-6 pb-8 pt-12">
-          <View className="mb-8">
-            <Text className="font-extrabold text-3xl text-black">
-              자녀 리포트
-            </Text>
-            <Text className="mt-3 font-regular text-base leading-6 text-black/70">
-              달력에서 날짜를 고르면{'\n'}주간 리포트와 대화 리포트를 볼 수 있어요.
-            </Text>
-          </View>
-
           {selectedProfileQuery.isLoading ? (
             <ReportStateCard
               title="프로필 정보를 확인하고 있어요"

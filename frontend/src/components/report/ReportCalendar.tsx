@@ -5,7 +5,7 @@ import type {
   ReportCalendarProps,
 } from '../../types/report';
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
 function ReportCalendar({
   year,
@@ -19,28 +19,28 @@ function ReportCalendar({
   const todayKey = toDateKey(new Date());
 
   return (
-    <View className="rounded-3xl bg-white px-4 py-5 shadow-sm">
-      <View className="mb-4 flex-row items-center justify-between">
+    <View className="-mx-2 px-1 py-2">
+      <View className="mb-6 flex-row items-center justify-between px-1">
         <Pressable
           accessibilityLabel="이전 달"
           accessibilityRole="button"
-          className="h-10 w-10 items-center justify-center rounded-full bg-background-base"
+          className="h-10 w-10 items-center justify-center rounded-full bg-white"
           onPress={() => onChangeMonth(-1)}
         >
           <Text className="font-extrabold text-2xl text-black">‹</Text>
         </Pressable>
-        <Text className="font-extrabold text-2xl text-black">{month}월</Text>
+        <Text className="font-extrabold text-3xl text-black">{month}월</Text>
         <Pressable
           accessibilityLabel="다음 달"
           accessibilityRole="button"
-          className="h-10 w-10 items-center justify-center rounded-full bg-background-base"
+          className="h-10 w-10 items-center justify-center rounded-full bg-white"
           onPress={() => onChangeMonth(1)}
         >
           <Text className="font-extrabold text-2xl text-black">›</Text>
         </Pressable>
       </View>
 
-      <View className="mb-2 flex-row">
+      <View className="mb-1 flex-row px-1">
         {WEEKDAYS.map((day) => (
           <Text
             key={day}
@@ -61,7 +61,7 @@ function ReportCalendar({
           return (
             <View
               key={cell?.date ?? `empty-${index}`}
-              className="w-[14.285%] p-1"
+              className="w-[14.285%] p-0.5"
             >
               {cell ? (
                 <Pressable
@@ -96,7 +96,7 @@ function ReportCalendar({
         })}
       </View>
 
-      <View className="mt-4 flex-row items-center justify-center gap-4">
+      <View className="mt-3 flex-row items-center justify-center gap-4">
         <LegendDot className="bg-info" label="대화" />
         <LegendDot className="bg-button-pink" label="주간" />
       </View>

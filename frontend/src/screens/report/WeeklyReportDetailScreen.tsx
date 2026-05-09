@@ -1,5 +1,6 @@
 import { ScrollView, View } from 'react-native';
 import DetailHeader from '../../components/common/DetailHeader';
+import { WeeklyReportLoadingSkeleton } from '../../components/report/ReportLoadingSkeleton';
 import ReportStateCard from '../../components/report/ReportStateCard';
 import WeeklyReportSection from '../../components/report/WeeklyReportSection';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
@@ -32,10 +33,7 @@ function WeeklyReportDetailScreen({
       >
         <View className="px-6 pb-8 pt-6">
           {selectedProfileQuery.isLoading ? (
-            <ReportStateCard
-              title="프로필 정보를 확인하고 있어요"
-              description="선택된 자녀 프로필을 불러오는 중이에요."
-            />
+            <WeeklyReportLoadingSkeleton />
           ) : selectedProfileQuery.isError ? (
             <ReportStateCard
               title="프로필을 불러오지 못했어요"
@@ -55,10 +53,7 @@ function WeeklyReportDetailScreen({
               tone="error"
             />
           ) : weeklyQuery.isLoading ? (
-            <ReportStateCard
-              title="주간 리포트를 불러오고 있어요"
-              description="아이의 주간 리포트 데이터를 준비하는 중이에요."
-            />
+            <WeeklyReportLoadingSkeleton />
           ) : weeklyQuery.isError ? (
             <ReportStateCard
               title="주간 리포트를 불러오지 못했어요"

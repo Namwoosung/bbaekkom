@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import DetailHeader from '../../components/common/DetailHeader';
+import { ChatMessagesLoadingSkeleton } from '../../components/report/ReportLoadingSkeleton';
 import ReportStateCard from '../../components/report/ReportStateCard';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useChatMessages } from '../../hooks/report/useChatMessages';
@@ -48,12 +49,7 @@ function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
       <DetailHeader title="대화 내역" onBack={onBack} />
 
       {selectedProfileQuery.isLoading ? (
-        <View className="px-6 pt-6">
-          <ReportStateCard
-            title="프로필 정보를 확인하고 있어요"
-            description="선택된 자녀 프로필을 불러오는 중이에요."
-          />
-        </View>
+        <ChatMessagesLoadingSkeleton />
       ) : selectedProfileQuery.isError ? (
         <View className="px-6 pt-6">
           <ReportStateCard
@@ -79,12 +75,7 @@ function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
           />
         </View>
       ) : messagesQuery.isLoading ? (
-        <View className="px-6 pt-6">
-          <ReportStateCard
-            title="대화 내역을 불러오고 있어요"
-            description="아이와 캐릭터의 대화 내용을 준비하는 중이에요."
-          />
-        </View>
+        <ChatMessagesLoadingSkeleton />
       ) : messagesQuery.isError ? (
         <View className="px-6 pt-6">
           <ReportStateCard

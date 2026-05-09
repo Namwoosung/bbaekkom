@@ -1,6 +1,7 @@
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import CupCharacter from '../../assets/images/collection/CupCharacter';
 import DetailHeader from '../../components/common/DetailHeader';
+import { ReportDetailLoadingSkeleton } from '../../components/report/ReportLoadingSkeleton';
 import ReportStateCard from '../../components/report/ReportStateCard';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useChatReport } from '../../hooks/report/useChatReport';
@@ -43,10 +44,7 @@ function ChatReportDetailScreen({
       >
         {selectedProfileQuery.isLoading ? (
           <View className="px-6 pt-6">
-            <ReportStateCard
-              title="프로필 정보를 확인하고 있어요"
-              description="선택된 자녀 프로필을 불러오는 중이에요."
-            />
+            <ReportDetailLoadingSkeleton />
           </View>
         ) : selectedProfileQuery.isError ? (
           <View className="px-6 pt-6">
@@ -74,10 +72,7 @@ function ChatReportDetailScreen({
           </View>
         ) : chatQuery.isLoading ? (
           <View className="px-6 pt-6">
-            <ReportStateCard
-              title="대화 리포트를 불러오고 있어요"
-              description="대화 요약 정보를 준비하는 중이에요."
-            />
+            <ReportDetailLoadingSkeleton />
           </View>
         ) : chatQuery.isError ? (
           <View className="px-6 pt-6">

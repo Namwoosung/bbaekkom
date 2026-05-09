@@ -11,6 +11,7 @@ import {
 } from '../../utils/report/formatReportDuration';
 import CupCharacter from '../../assets/images/collection/CupCharacter';
 import ProfileAvatar from '../mypage/ProfileAvatar';
+import { ReportListLoadingSkeleton } from './ReportLoadingSkeleton';
 
 function ReportListSection({
   report,
@@ -45,10 +46,7 @@ function ReportListSection({
       </View>
 
       {isLoading ? (
-        <ReportListState
-          title="선택한 날짜를 확인하고 있어요"
-          description="리포트를 불러오고 있어요."
-        />
+        <ReportListLoadingSkeleton />
       ) : hasReports ? (
         <View className="mt-5 gap-3">
           {weeklyReport && (

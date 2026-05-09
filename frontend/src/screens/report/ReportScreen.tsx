@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { ScrollView, View } from 'react-native';
 import ReportCalendar from '../../components/report/ReportCalendar';
 import ReportListSection from '../../components/report/ReportListSection';
+import { ReportOverviewLoadingSkeleton } from '../../components/report/ReportLoadingSkeleton';
 import ReportStateCard from '../../components/report/ReportStateCard';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useDailyReports } from '../../hooks/report/useDailyReports';
@@ -85,10 +86,7 @@ function ReportScreen({
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
         <View className="px-6 pb-8 pt-12">
           {selectedProfileQuery.isLoading ? (
-            <ReportStateCard
-              title="프로필 정보를 확인하고 있어요"
-              description="선택된 자녀 프로필을 불러오는 중이에요."
-            />
+            <ReportOverviewLoadingSkeleton />
           ) : selectedProfileQuery.isError ? (
             <ReportStateCard
               title="프로필을 불러오지 못했어요"
@@ -102,10 +100,7 @@ function ReportScreen({
               tone="error"
             />
           ) : calendarQuery.isLoading ? (
-            <ReportStateCard
-              title="리포트를 불러오고 있어요"
-              description="아이의 리포트 달력을 준비하는 중이에요."
-            />
+            <ReportOverviewLoadingSkeleton />
           ) : calendarQuery.isError ? (
             <ReportStateCard
               title="리포트를 불러오지 못했어요"

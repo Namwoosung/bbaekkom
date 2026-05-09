@@ -1,23 +1,11 @@
-import * as Keychain from 'react-native-keychain';
+import RNFS from 'react-native-fs';
 
-const OBJECT_CAPTURE_GUIDE_SERVICE = 'objectCaptureGuide.seen';
-const OBJECT_CAPTURE_GUIDE_KEY = 'hasSeenObjectCaptureGuide';
-const OBJECT_CAPTURE_GUIDE_SEEN_VALUE = 'true';
+const OBJECT_CAPTURE_GUIDE_SEEN_PATH = `${RNFS.DocumentDirectoryPath}/object-capture-guide-seen`;
 
 export async function hasSeenObjectCaptureGuide() {
-  const credentials = await Keychain.getGenericPassword({
-    service: OBJECT_CAPTURE_GUIDE_SERVICE,
-  });
-
-  return credentials?.password === OBJECT_CAPTURE_GUIDE_SEEN_VALUE;
+  return RNFS.exists(OBJECT_CAPTURE_GUIDE_SEEN_PATH);
 }
 
 export async function markObjectCaptureGuideSeen() {
-  await Keychain.setGenericPassword(
-    OBJECT_CAPTURE_GUIDE_KEY,
-    OBJECT_CAPTURE_GUIDE_SEEN_VALUE,
-    {
-      service: OBJECT_CAPTURE_GUIDE_SERVICE,
-    },
-  );
+  await RNFS.writeFile(OBJECT_CAPTURE_GUIDE_SEEN_PATH, 'true', 'utf8');
 }

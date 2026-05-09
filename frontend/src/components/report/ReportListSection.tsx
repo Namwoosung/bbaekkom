@@ -174,21 +174,25 @@ function ChatReportCard({ item, onPress }: ChatReportCardProps) {
           }`}
         >
           <View className="flex-row items-center">
-            {item.characterImageUrl ? (
-              <Image
-                className="h-14 w-14 rounded-full bg-white"
-                source={{ uri: item.characterImageUrl }}
-              />
-            ) : (
-              <CupCharacter size={56} />
-            )}
+            <View className="relative h-14 w-14">
+              <View className="absolute -bottom-1 left-0 h-14 w-14 rounded-full bg-black/5" />
+              <View className="h-14 w-14 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-white shadow-sm">
+                {item.characterImageUrl ? (
+                  <Image
+                    className="h-full w-full rounded-full"
+                    source={{ uri: item.characterImageUrl }}
+                  />
+                ) : (
+                  <CupCharacter size={48} />
+                )}
+              </View>
+            </View>
             <View className="ml-3 flex-1">
               <Text className="font-extrabold text-lg text-black">
-                <Text className="text-secondary">{item.characterName}</Text>와
-                대화했어요
+                {item.characterName}와 대화했어요
               </Text>
               <Text className="mt-1 font-bold text-sm text-black/50">
-                대화 시간 {formatDuration(item.startedAt, item.endedAt)}
+                {formatDuration(item.startedAt, item.endedAt)}
               </Text>
             </View>
             <Text className="font-extrabold text-2xl text-black/30">›</Text>
@@ -216,6 +220,17 @@ function formatDuration(startedAt: string, endedAt: string) {
   const started = new Date(startedAt).getTime();
   const ended = new Date(endedAt).getTime();
   const minutes = Math.max(1, Math.round((ended - started) / 1000 / 60));
+
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+
+  if (hours > 0 && remainingMinutes > 0) {
+    return `${hours}시간 ${remainingMinutes}분`;
+  }
+
+  if (hours > 0) {
+    return `${hours}시간`;
+  }
 
   return `${minutes}분`;
 }

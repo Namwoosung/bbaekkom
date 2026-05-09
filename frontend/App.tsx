@@ -21,6 +21,7 @@ import HomeScreen from './src/screens/home/HomeScreen';
 import ObjectPhotoConfirmScreen from './src/screens/object-photo/ObjectPhotoConfirmScreen';
 import ProfileOnboardingScreen from './src/screens/profile/ProfileOnboardingScreen';
 import ProfileScreen from './src/screens/profile/ProfileScreen';
+import ProfileSettingsScreen from './src/screens/profile/ProfileSettingsScreen';
 import ProfileSelectScreen from './src/screens/profile/ProfileSelectScreen';
 import ReportScreen from './src/screens/report/ReportScreen';
 import ChatDetailScreen from './src/screens/report/ChatDetailScreen';
@@ -201,7 +202,8 @@ function AppContent() {
     activeScreen !== 'ObjectPhotoConfirm' &&
     activeScreen !== 'WeeklyReportDetail' &&
     activeScreen !== 'ChatReportDetail' &&
-    activeScreen !== 'ChatDetail';
+    activeScreen !== 'ChatDetail' &&
+    activeScreen !== 'ProfileSettings';
 
   const handleImagePickerResponse = async (result: ImagePickerResponse) => {
     if (result.didCancel) {
@@ -422,6 +424,8 @@ function CurrentScreen({
       );
     case 'Profile':
       return <ProfileScreen navigate={navigate} />;
+    case 'ProfileSettings':
+      return <ProfileSettingsScreen navigate={navigate} />;
     case 'Settings':
       return <SettingsScreen navigate={navigate} />;
     case 'Conversation':

@@ -7,12 +7,11 @@ type DetailHeaderProps = {
 };
 
 function DetailHeader({ title, onBack, theme = 'white' }: DetailHeaderProps) {
-  const backgroundClassName =
-    theme === 'white' ? 'bg-white' : 'bg-transparent';
+  const backgroundClassName = theme === 'white' ? 'bg-white' : 'bg-transparent';
 
   return (
     <View className={`${backgroundClassName} p-6`}>
-      <View className="flex-row items-center justify-between">
+      <View className="flex-row items-center justify-between px-2">
         <Pressable
           accessibilityLabel="뒤로 가기"
           accessibilityRole="button"

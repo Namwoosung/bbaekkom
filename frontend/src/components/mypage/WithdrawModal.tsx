@@ -83,7 +83,7 @@ function WithdrawModal({
             </View>
           </View> */}
 
-          <View className="rounded-[40px] bg-white px-4">
+          <View className="rounded-[40px] bg-white px-2">
             <View className="items-center p-6">
               <Text className="text-center font-extrabold text-2xl text-black">
                 정말 탈퇴하시겠습니까?

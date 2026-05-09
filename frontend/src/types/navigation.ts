@@ -8,6 +8,7 @@ export type ScreenName =
   | 'ProfileOnboarding'
   | 'Settings'
   | 'Conversation'
+  | 'ObjectInAppCamera'
   | 'ObjectPhotoConfirm'
   | 'WeeklyReportDetail'
   | 'ChatReportDetail'

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import {
+  Image,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Modal,
@@ -21,7 +22,13 @@ import {
   playConversationTts,
   stopConversationTts,
 } from '../../ai/ttsAudioPlayback';
+import CallEndIcon from '../../assets/icons/conversation/callEndIcon.svg';
+import CallEndInactiveIcon from '../../assets/icons/conversation/callEndInactiveIcon.svg';
+import LockIcon from '../../assets/icons/conversation/lockIcon.svg';
+import MessageIcon from '../../assets/icons/conversation/messageIcon.svg';
+import UnlockIcon from '../../assets/icons/conversation/unlockIcon.svg';
 import AnimatedCharacterPreview from '../../components/conversation/AnimatedCharacterPreview';
+import ConversationStage from '../../components/conversation/ConversationStage';
 import { useVADRecorder } from '../../hooks/useVADRecorder';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useConversationStore } from '../../store/useConversationStore';
@@ -31,11 +38,12 @@ import type {
   ConversationMessage,
 } from '../../types/conversation';
 import type { ScreenName } from '../../types/navigation';
-import { getVoiceButtonText } from '../../utils/conversation/conversationDisplay';
 
 const HISTORY_PAGE_SIZE = 20;
 const MISSED_MESSAGES_PAGE_SIZE = 50;
 const MAX_MISSED_MESSAGE_SYNC_PAGES = 10;
+const MIC_ICON = require('../../assets/images/conversation/micIcon.png');
+const MIC_MUTE_ICON = require('../../assets/images/conversation/micMuteICon.png');
 
 type ConversationScreenProps = {
   navigate: (screen: ScreenName) => void;
@@ -46,6 +54,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const [isSendingVoice, setIsSendingVoice] = useState(false);
   const [isAwaitingAiResponse, setIsAwaitingAiResponse] = useState(false);
   const [isHistoryVisible, setIsHistoryVisible] = useState(false);
+  const [isControlsLocked, setIsControlsLocked] = useState(true);
   const [greetingAnimationKey, setGreetingAnimationKey] = useState(0);
   const accessToken = useAuthStore((state) => state.accessToken);
   const profileId = useConversationStore((state) => state.profileId);
@@ -106,6 +115,12 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     : [];
   const historyMessages = mergeMessages(apiHistoryMessages, messages);
   const visibleErrorMessage = errorMessage ?? recorder.error;
+  const areSessionControlsDisabled = !profileId || !chatSessionId;
+  const isVoiceButtonDisabled =
+    areSessionControlsDisabled || isSendingVoice || isEndingConversation;
+  const isEndButtonDisabled =
+    isControlsLocked || areSessionControlsDisabled || isEndingConversation;
+  const canOpenHistory = !isControlsLocked;
 
   useEffect(() => {
     if (!profileId || !chatSessionId) {
@@ -282,7 +297,12 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   }
 
   async function handleEndConversationPress() {
-    if (!profileId || !chatSessionId || isEndingConversation) {
+    if (
+      isControlsLocked ||
+      !profileId ||
+      !chatSessionId ||
+      isEndingConversation
+    ) {
       return;
     }
 
@@ -310,20 +330,32 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   }
 
   return (
-    <View className="flex-1 bg-background-base px-6 py-8">
-      <View className="rounded-2xl bg-white px-5 py-4">
-        <View className="flex-row items-start justify-between gap-3">
-          <View className="flex-1">
-            <Text className="font-extrabold text-2xl text-black">대화 중</Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            className="rounded-xl bg-background-base px-4 py-3"
-            onPress={() => setIsHistoryVisible(true)}
-          >
-            <Text className="font-extrabold text-sm text-black">기록</Text>
-          </Pressable>
-        </View>
+    <ConversationStage>
+      <View className="flex-row items-center justify-between">
+        <Pressable
+          accessibilityLabel={isControlsLocked ? '잠금 해제' : '잠금'}
+          accessibilityRole="button"
+          className="h-12 w-12 items-center justify-center"
+          onPress={() => setIsControlsLocked((locked) => !locked)}
+        >
+          {isControlsLocked ? (
+            <LockIcon height={24} width={24} />
+          ) : (
+            <UnlockIcon height={24} width={24} />
+          )}
+        </Pressable>
+
+        <Pressable
+          accessibilityLabel="대화 기록"
+          accessibilityRole="button"
+          className={`h-12 w-12 items-center justify-center ${
+            canOpenHistory ? 'opacity-100' : 'opacity-35'
+          }`}
+          disabled={!canOpenHistory}
+          onPress={() => setIsHistoryVisible(true)}
+        >
+          <MessageIcon height={24} width={24} />
+        </Pressable>
       </View>
 
       {visibleErrorMessage ? (
@@ -342,13 +374,14 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         </View>
       ) : null}
 
-      <ScrollView className="mt-5 flex-1" contentContainerClassName="pb-6">
+      <View className="flex-1 items-center justify-center">
         <AnimatedCharacterPreview
           character={character}
           emotion={currentEmotion}
+          frameless
           greetingAnimationKey={greetingAnimationKey}
         />
-      </ScrollView>
+      </View>
 
       {isAwaitingAiResponse ? (
         <Text className="mb-3 text-center font-bold text-sm text-black/45">
@@ -356,43 +389,41 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         </Text>
       ) : null}
 
-      <Pressable
-        accessibilityRole="button"
-        className={`mb-3 rounded-2xl py-4 ${
-          recorder.isMonitoring ? 'bg-error' : 'bg-primary'
-        }`}
-        disabled={
-          !profileId || !chatSessionId || isSendingVoice || isEndingConversation
-        }
-        onPress={handleVoiceButtonPress}
-      >
-        {({ pressed }) => (
-          <Text
-            className={`text-center font-extrabold text-xl text-white ${
-              pressed || isSendingVoice ? 'opacity-80' : 'opacity-100'
-            }`}
-          >
-            {getVoiceButtonText(recorder.isMonitoring, isSendingVoice)}
-          </Text>
-        )}
-      </Pressable>
+      <View className="relative mb-6 h-28 items-center justify-center">
+        <Pressable
+          accessibilityLabel={recorder.isMonitoring ? '녹음 종료' : '녹음 시작'}
+          accessibilityRole="button"
+          className={`h-24 w-24 items-center justify-center ${
+            isVoiceButtonDisabled ? 'opacity-35' : 'opacity-100'
+          }`}
+          disabled={isVoiceButtonDisabled}
+          onPress={handleVoiceButtonPress}
+        >
+          <Image
+            className="h-28 w-28"
+            resizeMode="contain"
+            source={
+              recorder.isMonitoring && !isVoiceButtonDisabled
+                ? MIC_ICON
+                : MIC_MUTE_ICON
+            }
+          />
+        </Pressable>
 
-      <Pressable
-        accessibilityRole="button"
-        className="rounded-2xl bg-black py-4"
-        disabled={!profileId || !chatSessionId || isEndingConversation}
-        onPress={handleEndConversationPress}
-      >
-        {({ pressed }) => (
-          <Text
-            className={`text-center font-extrabold text-xl text-white ${
-              pressed || isEndingConversation ? 'opacity-80' : 'opacity-100'
-            }`}
-          >
-            {isEndingConversation ? '대화 종료 중' : '대화 종료'}
-          </Text>
-        )}
-      </Pressable>
+        <Pressable
+          accessibilityLabel="통화 종료"
+          accessibilityRole="button"
+          className="absolute left-1/2 ml-24 h-16 w-16 items-center justify-center"
+          disabled={isEndButtonDisabled}
+          onPress={handleEndConversationPress}
+        >
+          {isEndButtonDisabled ? (
+            <CallEndInactiveIcon height={56} width={56} />
+          ) : (
+            <CallEndIcon height={56} width={56} />
+          )}
+        </Pressable>
+      </View>
 
       <ConversationHistoryModal
         errorMessage={
@@ -410,7 +441,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         onLoadMore={() => historyQuery.fetchNextPage()}
         visible={isHistoryVisible}
       />
-    </View>
+    </ConversationStage>
   );
 }
 
@@ -483,10 +514,10 @@ function ConversationHistoryModal({
           </View>
 
           <ScrollView
+            className="rounded-2xl bg-background-base p-4"
             contentContainerClassName="gap-3 pb-3"
             onScroll={handleHistoryScroll}
             scrollEventThrottle={80}
-            className="rounded-2xl bg-background-base p-4"
           >
             {isFetchingNextPage ? (
               <Text className="self-center rounded-xl bg-white px-5 py-3 font-extrabold text-sm text-black">

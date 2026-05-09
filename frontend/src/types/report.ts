@@ -19,7 +19,7 @@ export type DailyReportItem = {
   chatSessionId: string;
   characterId: number;
   characterName: string;
-  characterImageUrl: string;
+  thumbnailImageUrl: string;
   startedAt: string;
   endedAt: string;
   conversationSummary: string;
@@ -109,7 +109,7 @@ export type ChatReportDetail = {
   character: {
     characterId: number;
     characterName: string;
-    characterImageUrl: string;
+    thumbnailImageUrl: string;
   };
   chatSession: {
     actualDurationSeconds: number;

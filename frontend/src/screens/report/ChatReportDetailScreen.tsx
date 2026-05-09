@@ -56,11 +56,7 @@ function ChatReportDetailScreen({
 
   return (
     <View className="flex-1 bg-background-base">
-      <DetailHeader
-        title={`${childName}의 대화노트`}
-        onBack={onBack}
-        theme="transparent"
-      />
+      <DetailHeader title={`${childName}의 대화노트`} onBack={onBack} />
       <AnimatedScrollView
         className="flex-1"
         contentContainerClassName="flex-grow"
@@ -111,10 +107,10 @@ function ChatReportDetailScreen({
             <View className="px-6 pt-2">
               <View className="mt-4 items-center">
                 <View className="rounded-full bg-white p-2">
-                  {report.character.characterImageUrl ? (
+                  {report.character.thumbnailImageUrl ? (
                     <Image
                       className="h-44 w-44 rounded-full"
-                      source={{ uri: report.character.characterImageUrl }}
+                      source={{ uri: report.character.thumbnailImageUrl }}
                     />
                   ) : (
                     <CupCharacter size={176} />
@@ -207,7 +203,7 @@ function normalizeChatReport(
       ...report.character,
       characterId: report.character?.characterId ?? 0,
       characterName: report.character?.characterName ?? '',
-      characterImageUrl: report.character?.characterImageUrl ?? '',
+      thumbnailImageUrl: report.character?.thumbnailImageUrl ?? '',
     },
     chatSession: {
       ...report.chatSession,

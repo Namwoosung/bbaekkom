@@ -36,8 +36,8 @@ function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
     return apiMessages.slice().reverse();
   }, [messagesQuery.data]);
 
-  const characterImageUrl =
-    chatReportQuery.data?.character?.characterImageUrl ?? '';
+  const thumbnailImageUrl =
+    chatReportQuery.data?.character?.thumbnailImageUrl ?? '';
   const conversationDateLabel = formatConversationDate(
     messages[0]?.createdAt ?? '',
   );
@@ -51,7 +51,7 @@ function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
   }) => (
     <AnimatedChatMessage
       animationOrder={index}
-      characterImageUrl={characterImageUrl}
+      thumbnailImageUrl={thumbnailImageUrl}
       item={item}
     />
   );
@@ -139,11 +139,11 @@ function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
 function AnimatedChatMessage({
   item,
   animationOrder,
-  characterImageUrl,
+  thumbnailImageUrl,
 }: {
   item: ChatMessage;
   animationOrder: number;
-  characterImageUrl: string;
+  thumbnailImageUrl: string;
 }) {
   const opacity = useSharedValue(0);
   const translateY = useSharedValue(18);
@@ -176,7 +176,7 @@ function AnimatedChatMessage({
         className={`flex-row items-end ${isUser ? 'justify-end' : 'justify-start'}`}
       >
         {!isUser ? (
-          <CharacterMessageAvatar imageUrl={characterImageUrl} />
+          <CharacterMessageAvatar imageUrl={thumbnailImageUrl} />
         ) : null}
 
         <View

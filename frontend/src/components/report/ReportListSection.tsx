@@ -179,10 +179,10 @@ function ChatReportCard({ item, onPress }: ChatReportCardProps) {
             <View className="relative h-14 w-14">
               <View className="absolute -bottom-1 left-0 h-14 w-14 rounded-full bg-black/5" />
               <View className="h-14 w-14 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-white shadow-sm">
-                {item.characterImageUrl ? (
+                {item.thumbnailImageUrl ? (
                   <Image
                     className="h-full w-full rounded-full"
-                    source={{ uri: item.characterImageUrl }}
+                    source={{ uri: item.thumbnailImageUrl }}
                   />
                 ) : (
                   <CupCharacter size={48} />

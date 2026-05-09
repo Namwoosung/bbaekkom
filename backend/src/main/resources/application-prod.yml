@@ -34,11 +34,11 @@ logging:
     org.hibernate.SQL: ERROR
     org.hibernate.orm.jdbc.bind: ERROR
     org.hibernate.type.descriptor.sql.BasicBinder: ERROR
-    com.samulnori.bbaekkom: INFO
+    com.samulnori.bbaekkom: DEBUG
 
 app:
   logging:
     method:
       enabled: true
-      log-start: false
+      log-start: true
       slow-threshold-ms: 1000

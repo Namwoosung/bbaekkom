@@ -11,9 +11,9 @@ from transformers import AutoModel, AutoTokenizer
 
 logger = logging.getLogger(__name__)
 
-CHAT_EMBEDDING_MODEL = "dragonkue/multilingual-e5-small-ko"
-CHAT_EMBEDDING_DIMENSIONS = 384
-CHAT_EMBEDDING_MAX_LENGTH = 512
+CHAT_EMBEDDING_MODEL = "dragonkue/BGE-m3-ko"
+CHAT_EMBEDDING_DIMENSIONS = 1024
+CHAT_EMBEDDING_MAX_LENGTH = 1024
 
 _model_lock = threading.Lock()
 _tokenizer = None

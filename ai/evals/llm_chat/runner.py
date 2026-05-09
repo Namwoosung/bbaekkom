@@ -96,7 +96,7 @@ ROUGH_SYSTEM_CHAT_MESSAGE_GENERATION_PROMPT = (
     "{{\n"
     "  \"text\": \"캐릭터가 아이에게 말할 최종 답변\",\n"
     "  \"emotion\": \"HAPPY | CRY | ANGRY | BORING | LAUGHING\",\n"
-    "  \"animation\": \"BOUNCE | WAVE | NOD | SHAKE | NONE\"\n"
+    "  \"animation\": \"BOUNCE | WAVE | NOD | SHAKE | LAUGHROLL | HAPPYJUMP | NONE\"\n"
     "}}\n"
 )
 
@@ -616,7 +616,7 @@ def build_rough_system_prompt_without_history(
         "{{\n"
         "  \"text\": \"캐릭터가 아이에게 말할 최종 답변\",\n"
         "  \"emotion\": \"HAPPY | CRY | ANGRY | BORING | LAUGHING\",\n"
-        "  \"animation\": \"BOUNCE | WAVE | NOD | SHAKE | NONE\"\n"
+        "  \"animation\": \"BOUNCE | WAVE | NOD | SHAKE | LAUGHROLL | HAPPYJUMP | NONE\"\n"
         "}}"
     ).format(
         object_name=context.character.object_name or "친구",

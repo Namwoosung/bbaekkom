@@ -130,9 +130,13 @@ function ReportScreen({
               />
 
               {dailyQuery.isLoading ? (
-                <ReportStateCard
-                  title="선택한 날짜를 확인하고 있어요"
-                  description="대화 리포트와 주간 리포트를 불러오는 중이에요."
+                <ReportListSection
+                  report={dailyReport}
+                  status="loading"
+                  profileColorTone={profileColorTone}
+                  profileName={selectedProfileQuery.selectedProfile?.name}
+                  onChatReportPress={onChatReportPress}
+                  onWeeklyReportPress={onWeeklyReportPress}
                 />
               ) : dailyQuery.isError ? (
                 <ReportStateCard

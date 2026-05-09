@@ -209,6 +209,7 @@ export type ReportListSectionProps = {
   report: DailyReports;
   profileColorTone?: ProfileColorTone;
   profileName?: string;
+  status?: 'default' | 'loading';
   onChatReportPress: (chatSessionId: string) => void;
   onWeeklyReportPress: (reportId: number) => void;
 };

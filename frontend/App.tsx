@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, StatusBar, Text, useColorScheme, View } from 'react-native';
+import { Alert, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
   launchCamera,
@@ -41,8 +41,6 @@ import type { ScreenName } from './src/types/navigation';
 import { validateImageAsset } from './src/utils/imageValidation';
 
 function App() {
-  const isDarkMode = useColorScheme() === 'dark';
-
   useEffect(() => {
     initializeGoogleSignIn();
     initializeKakao();
@@ -53,7 +51,7 @@ function App() {
       <QueryProvider>
         <StatusBar
           backgroundColor="#FFFFFF"
-          barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+          barStyle="dark-content"
           hidden={false}
           translucent={false}
         />

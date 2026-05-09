@@ -4,6 +4,7 @@ import DetailHeader from '../../components/common/DetailHeader';
 import ReportStateCard from '../../components/report/ReportStateCard';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useChatReport } from '../../hooks/report/useChatReport';
+import { formatReportDurationSeconds } from '../../utils/report/formatReportDuration';
 import { getReportErrorMessage } from '../../utils/report/getReportErrorMessage';
 import type {
   ChatReportDetail,
@@ -105,7 +106,9 @@ function ChatReportDetailScreen({
                 </Text>
                 <Text className="mt-1 text-base font-medium text-black/80">
                   대화 시간{' '}
-                  {formatSeconds(report.chatSession.actualDurationSeconds)}
+                  {formatReportDurationSeconds(
+                    report.chatSession.actualDurationSeconds,
+                  )}
                 </Text>
               </View>
             </View>
@@ -195,10 +198,6 @@ function normalizeChatReport(
       conversationSummary: report.summary?.conversationSummary ?? '',
     },
   };
-}
-
-function formatSeconds(seconds: number | null | undefined) {
-  return `${Math.max(1, Math.round((seconds ?? 0) / 60))}분`;
 }
 
 export default ChatReportDetailScreen;

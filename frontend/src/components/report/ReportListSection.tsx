@@ -5,6 +5,10 @@ import type {
   ReportListSectionProps,
   WeeklyReportCardProps,
 } from '../../types/report';
+import {
+  formatReportDurationBetween,
+  formatReportDurationSeconds,
+} from '../../utils/report/formatReportDuration';
 import CupCharacter from '../../assets/images/collection/CupCharacter';
 import ProfileAvatar from '../mypage/ProfileAvatar';
 
@@ -131,7 +135,7 @@ function WeeklyReportCard({
               </View>
               <Text className="mt-1 font-bold text-sm text-black/60">
                 대화 {formatChatSessions(report.totalChatSessions)} · 총{' '}
-                {formatSeconds(report.totalChatDurationSeconds)}
+                {formatReportDurationSeconds(report.totalChatDurationSeconds)}
               </Text>
             </View>
             <Text className="font-extrabold text-2xl text-black/30">›</Text>
@@ -192,7 +196,7 @@ function ChatReportCard({ item, onPress }: ChatReportCardProps) {
                 {item.characterName}와 대화했어요
               </Text>
               <Text className="mt-1 font-bold text-sm text-black/50">
-                {formatDuration(item.startedAt, item.endedAt)}
+                {formatReportDurationBetween(item.startedAt, item.endedAt)}
               </Text>
             </View>
             <Text className="font-extrabold text-2xl text-black/30">›</Text>
@@ -216,50 +220,10 @@ function formatRange(start: string, end: string) {
   return `${start.slice(5).replace('-', '.')} - ${end.slice(5).replace('-', '.')}`;
 }
 
-function formatDuration(startedAt: string, endedAt: string) {
-  const started = new Date(startedAt).getTime();
-  const ended = new Date(endedAt).getTime();
-  const minutes = Math.max(1, Math.round((ended - started) / 1000 / 60));
-
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-
-  if (hours > 0 && remainingMinutes > 0) {
-    return `${hours}시간 ${remainingMinutes}분`;
-  }
-
-  if (hours > 0) {
-    return `${hours}시간`;
-  }
-
-  return `${minutes}분`;
-}
-
 function formatChatSessions(value: number | string | null | undefined) {
   const count = Number(value ?? 0);
 
   return `${Number.isFinite(count) ? count : 0}회`;
-}
-
-function formatSeconds(value: number | string | null | undefined) {
-  const seconds = Number(value ?? 0);
-
-  if (!Number.isFinite(seconds) || seconds <= 0) {
-    return '0분';
-  }
-
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.round((seconds % 3600) / 60);
-
-  if (hours > 0 && minutes > 0) {
-    return `${hours}시간 ${minutes}분`;
-  }
-
-  if (hours > 0) {
-    return `${hours}시간`;
-  }
-
-  return `${Math.max(1, minutes)}분`;
 }
 
 export default ReportListSection;

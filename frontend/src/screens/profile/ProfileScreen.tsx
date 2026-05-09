@@ -8,6 +8,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import type { ApiResponse } from '../../api/api';
+import SwapIcon from '../../assets/icons/profile/swapIcon.svg';
 import MyPageMenuItem from '../../components/mypage/MyPageMenuItem';
 import ProfileAvatar from '../../components/mypage/ProfileAvatar';
 import { useLogout } from '../../hooks/mypage/useLogout';
@@ -166,9 +167,7 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
                 className="h-12 w-12 items-center justify-center rounded-full bg-background-base"
                 onPress={() => navigate('ProfileSelect')}
               >
-                <Text className="text-center font-light text-2xl text-black/40">
-                  ⇄
-                </Text>
+                <SwapIcon height={24} opacity={0.4} width={24} />
               </Pressable>
             </View>
             <View>

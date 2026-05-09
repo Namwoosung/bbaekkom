@@ -69,6 +69,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const [pinErrorMessage, setPinErrorMessage] = useState('');
   const [isCharacterSpeaking, setIsCharacterSpeaking] = useState(false);
   const [greetingAnimationKey, setGreetingAnimationKey] = useState(0);
+  const [happyJumpAnimationKey, setHappyJumpAnimationKey] = useState(0);
   const [laughAnimationKey, setLaughAnimationKey] = useState(0);
   const lastSentUtteranceCountRef = useRef(0);
   const isAwaitingAiResponseRef = useRef(false);
@@ -388,6 +389,9 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         if (isLaughAnimation(completedEvent.system.animation)) {
           setLaughAnimationKey((key) => key + 1);
         }
+        if (isHappyJumpAnimation(completedEvent.system.animation)) {
+          setHappyJumpAnimationKey((key) => key + 1);
+        }
         setIsCharacterSpeaking(true);
         setIsAwaitingAiResponse(false);
         playConversationTts(completedEvent.system.tts)
@@ -597,6 +601,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
             emotion={currentEmotion}
             frameless
             greetingAnimationKey={greetingAnimationKey}
+            happyJumpAnimationKey={happyJumpAnimationKey}
             laughAnimationKey={laughAnimationKey}
           />
         </Animated.View>
@@ -841,6 +846,14 @@ function isLaughAnimation(animation?: string | null) {
   const normalizedAnimation = animation.trim().toUpperCase();
 
   return normalizedAnimation === 'LAUGHROLL';
+}
+
+function isHappyJumpAnimation(animation?: string | null) {
+  if (!animation) {
+    return false;
+  }
+
+  return animation.trim().toUpperCase() === 'HAPPYJUMP';
 }
 
 export default ConversationScreen;

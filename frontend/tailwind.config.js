@@ -7,10 +7,10 @@ module.exports = {
       fontFamily: {
         cafe: ['Cafe24Ssurround'],
         cafeAir: ['Cafe24SsurroundAir'],
-        light: ['NanumSquareRoundOTFL'],
-        regular: ['NanumSquareRoundOTFR'],
-        bold: ['NanumSquareRoundOTFB'],
-        extrabold: ['NanumSquareRoundOTFEB'],
+        nanumLight: ['NanumSquareRoundOTFL'],
+        nanum: ['NanumSquareRoundOTFR'],
+        nanumBold: ['NanumSquareRoundOTFB'],
+        nanumExtraBold: ['NanumSquareRoundOTFEB'],
       },
       colors: {
         // 🎨 Background 계열

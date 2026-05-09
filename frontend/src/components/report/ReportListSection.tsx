@@ -5,9 +5,12 @@ import type {
   WeeklyReportCardProps,
 } from '../../types/report';
 import CupCharacter from '../../assets/images/collection/CupCharacter';
+import ProfileAvatar from '../mypage/ProfileAvatar';
 
 function ReportListSection({
   report,
+  profileColorTone = 'yellow',
+  profileName = '우리 아이',
   onChatReportPress,
   onWeeklyReportPress,
 }: ReportListSectionProps) {
@@ -19,15 +22,14 @@ function ReportListSection({
       <Text className="font-extrabold text-3xl text-black">
         {formatDateLabel(report.date)}
       </Text>
-      <Text className="mt-1 font-bold text-base text-black/50">
-        선택한 날짜의 리포트
-      </Text>
 
       {hasReports ? (
         <View className="mt-5 gap-3">
           {weeklyReport && (
             <WeeklyReportCard
               report={weeklyReport}
+              profileColorTone={profileColorTone}
+              profileName={profileName}
               onPress={() => onWeeklyReportPress(weeklyReport.reportId)}
             />
           )}
@@ -57,6 +59,8 @@ function ReportListSection({
 
 function WeeklyReportCard({
   report,
+  profileColorTone,
+  profileName,
   onPress,
 }: WeeklyReportCardProps) {
   return (
@@ -67,38 +71,30 @@ function WeeklyReportCard({
     >
       {({ pressed }) => (
         <View
-          className={`rounded-2xl bg-background-base p-4 ${
+          className={`rounded-2xl bg-background-base px-4 py-3.5 ${
             pressed ? 'opacity-80' : 'opacity-100'
           }`}
         >
+          <View className="mb-3 border-b border-black/5 pb-2">
+            <Text className="font-extrabold text-base text-black/60">
+              {formatRange(report.periodStartDate, report.periodEndDate)}
+            </Text>
+          </View>
+
           <View className="flex-row items-center">
-            <View className="h-14 w-14 items-center justify-center rounded-full bg-primary">
-              <Text className="font-extrabold text-2xl text-black">W</Text>
+            <View className="h-14 w-14 items-center justify-center">
+              <ProfileAvatar colorTone={profileColorTone} size={56} />
             </View>
             <View className="ml-3 flex-1">
               <Text className="font-extrabold text-lg text-black">
-                주간 리포트
+                {profileName}의 일주일 성장노트
               </Text>
-              <Text className="mt-1 font-bold text-sm text-black/50">
-                {formatRange(report.periodStartDate, report.periodEndDate)}
-              </Text>
-            </View>
-            <Text className="font-extrabold text-2xl text-black/30">›</Text>
-          </View>
-
-          <View className="mt-3 flex-row gap-2">
-            <View className="flex-1 rounded-2xl bg-white px-3 py-3">
-              <Text className="font-bold text-xs text-black/50">대화 횟수</Text>
-              <Text className="mt-1 font-extrabold text-lg text-black">
-                {formatChatSessions(report.totalChatSessions)}
-              </Text>
-            </View>
-            <View className="flex-1 rounded-2xl bg-white px-3 py-3">
-              <Text className="font-bold text-xs text-black/50">대화 시간</Text>
-              <Text className="mt-1 font-extrabold text-lg text-black">
+              <Text className="mt-1 font-bold text-sm text-black/60">
+                대화 {formatChatSessions(report.totalChatSessions)} · 총{' '}
                 {formatSeconds(report.totalChatDurationSeconds)}
               </Text>
             </View>
+            <Text className="font-extrabold text-2xl text-black/30">›</Text>
           </View>
         </View>
       )}
@@ -106,10 +102,7 @@ function WeeklyReportCard({
   );
 }
 
-function ChatReportCard({
-  item,
-  onPress,
-}: ChatReportCardProps) {
+function ChatReportCard({ item, onPress }: ChatReportCardProps) {
   return (
     <Pressable
       accessibilityLabel={`${item.characterName} 대화 리포트 보기`}

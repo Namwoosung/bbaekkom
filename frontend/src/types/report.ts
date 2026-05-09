@@ -1,4 +1,5 @@
 import type { SimulationNodeDatum } from 'd3-force';
+import type { ProfileColorTone } from './mypage';
 import type { EmotionCode } from '../utils/report/formatEmotionName';
 
 export type ReportCalendarDay = {
@@ -206,12 +207,16 @@ export type ReportCalendarLegendDotProps = {
 
 export type ReportListSectionProps = {
   report: DailyReports;
+  profileColorTone?: ProfileColorTone;
+  profileName?: string;
   onChatReportPress: (chatSessionId: string) => void;
   onWeeklyReportPress: (reportId: number) => void;
 };
 
 export type WeeklyReportCardProps = {
   report: DailyWeeklyReportSummary;
+  profileColorTone: ProfileColorTone;
+  profileName: string;
   onPress: () => void;
 };
 

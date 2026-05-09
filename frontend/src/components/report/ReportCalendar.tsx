@@ -97,8 +97,8 @@ function ReportCalendar({
       </View>
 
       <View className="mt-3 flex-row items-center justify-center gap-4">
-        <LegendDot className="bg-info" label="대화" />
-        <LegendDot className="bg-button-pink" label="주간" />
+        <LegendDot className="bg-info" label="대화 리포트" />
+        <LegendDot className="bg-button-pink" label="주간 리포트" />
       </View>
     </View>
   );

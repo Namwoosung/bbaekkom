@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import {
+  Animated,
   Image,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -27,8 +28,11 @@ import CallEndInactiveIcon from '../../assets/icons/conversation/callEndInactive
 import LockIcon from '../../assets/icons/conversation/lockIcon.svg';
 import MessageIcon from '../../assets/icons/conversation/messageIcon.svg';
 import UnlockIcon from '../../assets/icons/conversation/unlockIcon.svg';
+import PinVerifyModal from '../../components/collection/PinVerifyModal';
 import AnimatedCharacterPreview from '../../components/conversation/AnimatedCharacterPreview';
 import ConversationStage from '../../components/conversation/ConversationStage';
+import useCharacterStageMotion from '../../components/conversation/useCharacterStageMotion';
+import { useVerifyPin } from '../../hooks/mypage/useVerifyPin';
 import { useVADRecorder } from '../../hooks/useVADRecorder';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useConversationStore } from '../../store/useConversationStore';
@@ -44,6 +48,8 @@ const MISSED_MESSAGES_PAGE_SIZE = 50;
 const MAX_MISSED_MESSAGE_SYNC_PAGES = 10;
 const MIC_ICON = require('../../assets/images/conversation/micIcon.png');
 const MIC_MUTE_ICON = require('../../assets/images/conversation/micMuteICon.png');
+const MIN_AI_SPEAKING_MS = 2600;
+const MAX_AI_SPEAKING_MS = 9000;
 
 type ConversationScreenProps = {
   navigate: (screen: ScreenName) => void;
@@ -55,7 +61,13 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const [isAwaitingAiResponse, setIsAwaitingAiResponse] = useState(false);
   const [isHistoryVisible, setIsHistoryVisible] = useState(false);
   const [isControlsLocked, setIsControlsLocked] = useState(true);
+  const [isPinVerifyModalVisible, setIsPinVerifyModalVisible] =
+    useState(false);
+  const [pin, setPin] = useState('');
+  const [pinErrorMessage, setPinErrorMessage] = useState('');
+  const [isCharacterSpeaking, setIsCharacterSpeaking] = useState(false);
   const [greetingAnimationKey, setGreetingAnimationKey] = useState(0);
+  const speakingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const accessToken = useAuthStore((state) => state.accessToken);
   const profileId = useConversationStore((state) => state.profileId);
   const chatSessionId = useConversationStore((state) => state.chatSessionId);
@@ -65,6 +77,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     (state) => state.connectionStatus,
   );
   const recorder = useVADRecorder();
+  const verifyPinMutation = useVerifyPin();
   const messages = useConversationStore((state) => state.messages);
   const errorMessage = useConversationStore((state) => state.errorMessage);
   const addConversationPair = useConversationStore(
@@ -121,6 +134,24 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const isEndButtonDisabled =
     isControlsLocked || areSessionControlsDisabled || isEndingConversation;
   const canOpenHistory = !isControlsLocked;
+  const characterFocusMode =
+    isCharacterSpeaking || isAwaitingAiResponse || isSendingVoice
+      ? 'speaking'
+      : recorder.isMonitoring
+        ? 'listening'
+        : 'free';
+  const { characterMotionStyle, handleStageLayout } = useCharacterStageMotion({
+    characterSize: 224,
+    focusMode: characterFocusMode,
+  });
+
+  useEffect(() => {
+    return () => {
+      if (speakingTimerRef.current) {
+        clearTimeout(speakingTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!profileId || !chatSessionId) {
@@ -200,13 +231,23 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         }
 
         const completedEvent = event as ChatConversationCompletedEvent;
+        console.log('AI animation:', completedEvent.system.animation);
         addConversationPair(completedEvent.user, completedEvent.system);
         setCurrentEmotion(completedEvent.system.emotion);
         if (isWaveAnimation(completedEvent.system.animation)) {
           setGreetingAnimationKey((key) => key + 1);
         }
+        setIsCharacterSpeaking(true);
+        if (speakingTimerRef.current) {
+          clearTimeout(speakingTimerRef.current);
+        }
+        speakingTimerRef.current = setTimeout(() => {
+          setIsCharacterSpeaking(false);
+          speakingTimerRef.current = null;
+        }, getEstimatedSpeakingDuration(completedEvent.system.ttsText));
         playConversationTts(completedEvent.system.tts).catch(() => {
           setErrorMessage('음성 재생에 실패했습니다.');
+          setIsCharacterSpeaking(false);
         });
         setIsAwaitingAiResponse(false);
       },
@@ -230,6 +271,11 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
 
     return () => {
       subscription.close();
+      if (speakingTimerRef.current) {
+        clearTimeout(speakingTimerRef.current);
+        speakingTimerRef.current = null;
+      }
+      setIsCharacterSpeaking(false);
       stopConversationTts().catch(() => undefined);
     };
   }, [
@@ -263,6 +309,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     let tempWavPath: string | null = null;
 
     try {
+      setIsSendingVoice(true);
       await recorder.stopMonitoring();
 
       const wavBytes = recorder.getRecordedWavBytes();
@@ -271,7 +318,6 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         return;
       }
 
-      setIsSendingVoice(true);
       tempWavPath = await writeTempWavFile(wavBytes);
 
       await sendConversationMessage({
@@ -293,6 +339,45 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         await deleteTempWavFile(tempWavPath);
       }
       setIsSendingVoice(false);
+    }
+  }
+
+  function closePinVerifyModal() {
+    verifyPinMutation.reset();
+    setPin('');
+    setPinErrorMessage('');
+    setIsPinVerifyModalVisible(false);
+  }
+
+  function handleLockPress() {
+    setIsControlsLocked(true);
+    setIsHistoryVisible(false);
+  }
+
+  function openUnlockPinModal() {
+    if (!isControlsLocked) {
+      return;
+    }
+
+    verifyPinMutation.reset();
+    setPin('');
+    setPinErrorMessage('');
+    setIsPinVerifyModalVisible(true);
+  }
+
+  async function verifyUnlockPin() {
+    if (pin.length !== 4) {
+      setPinErrorMessage('PIN 4자리를 입력해주세요.');
+      return;
+    }
+
+    try {
+      await verifyPinMutation.mutateAsync({ pin });
+      setIsControlsLocked(false);
+      closePinVerifyModal();
+    } catch {
+      setPin('');
+      setPinErrorMessage('PIN이 일치하지 않아요.');
     }
   }
 
@@ -320,6 +405,11 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         recorder.stopMonitoring().catch(() => undefined);
       }
 
+      if (speakingTimerRef.current) {
+        clearTimeout(speakingTimerRef.current);
+        speakingTimerRef.current = null;
+      }
+      setIsCharacterSpeaking(false);
       stopConversationTts().catch(() => undefined);
       navigate('Home');
     } catch (error) {
@@ -330,34 +420,35 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   }
 
   return (
-    <ConversationStage>
-      <View className="flex-row items-center justify-between">
+    <ConversationStage onLayout={handleStageLayout}>
+      <View className="z-20 flex-row items-center justify-between">
         <Pressable
-          accessibilityLabel={isControlsLocked ? '잠금 해제' : '잠금'}
+          accessibilityLabel={isControlsLocked ? '잠금 해제' : '화면 잠금'}
           accessibilityRole="button"
-          className="h-12 w-12 items-center justify-center"
-          onPress={() => setIsControlsLocked((locked) => !locked)}
+          className="h-16 w-16 items-center justify-center"
+          onPress={isControlsLocked ? openUnlockPinModal : handleLockPress}
         >
           {isControlsLocked ? (
-            <LockIcon height={24} width={24} />
+            <LockIcon height={32} width={32} />
           ) : (
-            <UnlockIcon height={24} width={24} />
+            <UnlockIcon height={32} width={32} />
           )}
         </Pressable>
 
-        <Pressable
-          accessibilityLabel="대화 기록"
-          accessibilityRole="button"
-          className={`h-12 w-12 items-center justify-center ${
-            canOpenHistory ? 'opacity-100' : 'opacity-35'
-          }`}
-          disabled={!canOpenHistory}
-          onPress={() => setIsHistoryVisible(true)}
-        >
-          <MessageIcon height={24} width={24} />
-        </Pressable>
+        {!isControlsLocked ? (
+          <Pressable
+            accessibilityLabel="대화 기록"
+            accessibilityRole="button"
+            className={`h-16 w-16 items-center justify-center ${
+              canOpenHistory ? 'opacity-100' : 'opacity-35'
+            }`}
+            disabled={!canOpenHistory}
+            onPress={() => setIsHistoryVisible(true)}
+          >
+            <MessageIcon height={24} width={24} />
+          </Pressable>
+        ) : null}
       </View>
-
       {visibleErrorMessage ? (
         <View className="mt-4 rounded-2xl bg-white px-5 py-4">
           <Text className="font-extrabold text-base text-error">
@@ -374,13 +465,15 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         </View>
       ) : null}
 
-      <View className="flex-1 items-center justify-center">
-        <AnimatedCharacterPreview
-          character={character}
-          emotion={currentEmotion}
-          frameless
-          greetingAnimationKey={greetingAnimationKey}
-        />
+      <View className="flex-1" pointerEvents="box-none">
+        <Animated.View pointerEvents="none" style={characterMotionStyle}>
+          <AnimatedCharacterPreview
+            character={character}
+            emotion={currentEmotion}
+            frameless
+            greetingAnimationKey={greetingAnimationKey}
+          />
+        </Animated.View>
       </View>
 
       {isAwaitingAiResponse ? (
@@ -389,9 +482,9 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         </Text>
       ) : null}
 
-      <View className="relative mb-6 h-28 items-center justify-center">
+      <View className="relative z-20 mb-6 h-28 items-center justify-center">
         <Pressable
-          accessibilityLabel={recorder.isMonitoring ? '녹음 종료' : '녹음 시작'}
+          accessibilityLabel={recorder.isMonitoring ? '음소거' : '녹음 시작'}
           accessibilityRole="button"
           className={`h-24 w-24 items-center justify-center ${
             isVoiceButtonDisabled ? 'opacity-35' : 'opacity-100'
@@ -410,36 +503,52 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           />
         </Pressable>
 
-        <Pressable
-          accessibilityLabel="통화 종료"
-          accessibilityRole="button"
-          className="absolute left-1/2 ml-24 h-16 w-16 items-center justify-center"
-          disabled={isEndButtonDisabled}
-          onPress={handleEndConversationPress}
-        >
-          {isEndButtonDisabled ? (
-            <CallEndInactiveIcon height={56} width={56} />
-          ) : (
-            <CallEndIcon height={56} width={56} />
-          )}
-        </Pressable>
+        {!isControlsLocked ? (
+          <Pressable
+            accessibilityLabel="대화 종료"
+            accessibilityRole="button"
+            className="absolute left-1/2 ml-24 h-16 w-16 items-center justify-center"
+            disabled={isEndButtonDisabled}
+            onPress={handleEndConversationPress}
+          >
+            {isEndButtonDisabled ? (
+              <CallEndInactiveIcon height={56} width={56} />
+            ) : (
+              <CallEndIcon height={56} width={56} />
+            )}
+          </Pressable>
+        ) : null}
       </View>
+      {!isControlsLocked ? (
+        <ConversationHistoryModal
+          errorMessage={
+            historyQuery.isError
+              ? historyQuery.error instanceof Error
+                ? historyQuery.error.message
+                : '대화 기록을 불러오지 못했어요.'
+              : null
+          }
+          hasNextPage={Boolean(historyQuery.hasNextPage)}
+          isFetchingNextPage={historyQuery.isFetchingNextPage}
+          isLoading={historyQuery.isLoading}
+          messages={historyMessages}
+          onClose={() => setIsHistoryVisible(false)}
+          onLoadMore={() => historyQuery.fetchNextPage()}
+          visible={isHistoryVisible}
+        />
+      ) : null}
 
-      <ConversationHistoryModal
-        errorMessage={
-          historyQuery.isError
-            ? historyQuery.error instanceof Error
-              ? historyQuery.error.message
-              : '대화 기록을 불러오지 못했습니다.'
-            : null
-        }
-        hasNextPage={Boolean(historyQuery.hasNextPage)}
-        isFetchingNextPage={historyQuery.isFetchingNextPage}
-        isLoading={historyQuery.isLoading}
-        messages={historyMessages}
-        onClose={() => setIsHistoryVisible(false)}
-        onLoadMore={() => historyQuery.fetchNextPage()}
-        visible={isHistoryVisible}
+      <PinVerifyModal
+        errorMessage={pinErrorMessage}
+        isVerifying={verifyPinMutation.isPending}
+        onChangePin={(value) => {
+          setPin(value.replace(/[^0-9]/g, '').slice(0, 4));
+          setPinErrorMessage('');
+        }}
+        onClose={closePinVerifyModal}
+        onSubmit={verifyUnlockPin}
+        pin={pin}
+        visible={isPinVerifyModalVisible}
       />
     </ConversationStage>
   );
@@ -462,6 +571,16 @@ function getEndConversationErrorMessage(error: unknown) {
   }
 
   return '대화 세션 종료에 실패했습니다.';
+}
+
+function getEstimatedSpeakingDuration(text?: string | null) {
+  const length = text?.trim().length ?? 0;
+  const estimatedMs = MIN_AI_SPEAKING_MS + length * 95;
+
+  return Math.min(
+    Math.max(estimatedMs, MIN_AI_SPEAKING_MS),
+    MAX_AI_SPEAKING_MS,
+  );
 }
 
 function ConversationHistoryModal({
@@ -526,11 +645,11 @@ function ConversationHistoryModal({
             ) : null}
 
             {isLoading ? (
-              <HistoryStateText text="대화 기록을 불러오고 있어요" />
+              <HistoryStateText text="대화 기록을 불러오는 중이에요." />
             ) : errorMessage ? (
               <HistoryStateText isError text={errorMessage} />
             ) : messages.length === 0 ? (
-              <HistoryStateText text="아직 대화 기록이 없어요" />
+              <HistoryStateText text="아직 대화 기록이 없어요." />
             ) : (
               messages.map((message) => (
                 <View

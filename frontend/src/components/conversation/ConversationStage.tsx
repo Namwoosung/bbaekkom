@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
-import { ImageBackground } from 'react-native';
+import { ImageBackground, type LayoutChangeEvent } from 'react-native';
 
 const DAY_START_HOUR = 6;
 const NIGHT_START_HOUR = 18;
@@ -12,14 +12,16 @@ const MORNING_BACKGROUND_CHANCE = 0.3;
 
 type ConversationStageProps = {
   children: ReactNode;
+  onLayout?: (event: LayoutChangeEvent) => void;
 };
 
-function ConversationStage({ children }: ConversationStageProps) {
+function ConversationStage({ children, onLayout }: ConversationStageProps) {
   const background = useMemo(() => getConversationStageBackground(), []);
 
   return (
     <ImageBackground
       className="flex-1 px-6 py-8"
+      onLayout={onLayout}
       resizeMode="cover"
       source={background}
     >

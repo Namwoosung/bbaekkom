@@ -1,0 +1,416 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, type LayoutChangeEvent } from 'react-native';
+
+export type CharacterMotionFocusMode = 'free' | 'listening' | 'speaking';
+
+export type CharacterStagePoint = {
+  x: number;
+  y: number;
+};
+
+type CharacterStageSize = {
+  height: number;
+  width: number;
+};
+
+type CharacterStageMotionOptions = {
+  characterSize?: number;
+  focusMode: CharacterMotionFocusMode;
+  fieldTopRatio?: number;
+  fieldBottomRatio?: number;
+};
+
+const DEFAULT_CHARACTER_SIZE = 224;
+const FREE_HOP_MIN_MS = 780;
+const FREE_HOP_MAX_MS = 1180;
+const APPROACH_HOP_MS = 520;
+const DEFAULT_FIELD_TOP_RATIO = 0.24;
+const ENGAGED_X_RATIO = 0.47;
+const ENGAGED_Y_RATIO = 0.47;
+const DEFAULT_FIELD_BOTTOM_RATIO = ENGAGED_Y_RATIO;
+const ENGAGED_SCALE = 0.72;
+const FREE_HOP_MAX_DISTANCE = 74;
+const FREE_HOP_MAX_VERTICAL_DISTANCE = 72;
+const LARGE_DEPTH_THRESHOLD = 0.5;
+const MOVE_SMALLER_PROBABILITY_WHEN_LARGE = 0.86;
+
+function useCharacterStageMotion({
+  characterSize = DEFAULT_CHARACTER_SIZE,
+  focusMode,
+  fieldTopRatio = DEFAULT_FIELD_TOP_RATIO,
+  fieldBottomRatio = DEFAULT_FIELD_BOTTOM_RATIO,
+}: CharacterStageMotionOptions) {
+  const [stageSize, setStageSize] = useState<CharacterStageSize>({
+    height: 0,
+    width: 0,
+  });
+  const translateX = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(0)).current;
+  const scale = useRef(new Animated.Value(0.88)).current;
+  const hopProgress = useRef(new Animated.Value(0)).current;
+  const sway = useRef(new Animated.Value(0)).current;
+  const currentPointRef = useRef<CharacterStagePoint>({ x: 0, y: 0 });
+  const moveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeAnimationRef = useRef<Animated.CompositeAnimation | null>(null);
+
+  const characterHalfSize = characterSize / 2;
+  const isEngaged = focusMode !== 'free';
+
+  const getFieldTop = useCallback(
+    (height: number) => height * fieldTopRatio,
+    [fieldTopRatio],
+  );
+  const getFieldBottom = useCallback(
+    (height: number) => height * fieldBottomRatio,
+    [fieldBottomRatio],
+  );
+  const getFieldDepth = useCallback(
+    (y: number, height: number) =>
+      clamp(
+        (y - getFieldTop(height)) /
+          Math.max(getFieldBottom(height) - getFieldTop(height), 1),
+        0,
+        1,
+      ),
+    [getFieldBottom, getFieldTop],
+  );
+  const getPerspectiveScale = useCallback(
+    (y: number, height: number, engaged = false) => {
+      const fieldDepth = getFieldDepth(y, height);
+
+      if (engaged) {
+        return ENGAGED_SCALE;
+      }
+
+      if (fieldDepth < 0.5) {
+        return interpolate(fieldDepth / 0.5, 0.16, 0.44);
+      }
+
+      return interpolate((fieldDepth - 0.5) / 0.5, 0.44, ENGAGED_SCALE);
+    },
+    [getFieldDepth],
+  );
+  const nearUserPoint = useMemo<CharacterStagePoint>(
+    () => ({
+      x: stageSize.width * ENGAGED_X_RATIO,
+      y: stageSize.height * ENGAGED_Y_RATIO,
+    }),
+    [stageSize.height, stageSize.width],
+  );
+
+  const handleStageLayout = useCallback((event: LayoutChangeEvent) => {
+    const { height, width } = event.nativeEvent.layout;
+    setStageSize({ height, width });
+  }, []);
+
+  useEffect(() => {
+    if (!stageSize.width || !stageSize.height) {
+      return;
+    }
+
+    const initialPoint = getRandomStagePoint(
+      stageSize.width,
+      stageSize.height,
+      getFieldTop,
+      getFieldBottom,
+    );
+    currentPointRef.current = initialPoint;
+    translateX.setValue(initialPoint.x);
+    translateY.setValue(initialPoint.y);
+    scale.setValue(getPerspectiveScale(initialPoint.y, stageSize.height));
+    hopProgress.setValue(0);
+  }, [
+    getFieldBottom,
+    getFieldDepth,
+    getFieldTop,
+    getPerspectiveScale,
+    hopProgress,
+    scale,
+    stageSize.height,
+    stageSize.width,
+    translateX,
+    translateY,
+  ]);
+
+  useEffect(() => {
+    const swayAnimation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(sway, {
+          duration: 1200,
+          easing: Easing.inOut(Easing.sin),
+          toValue: 1,
+          useNativeDriver: true,
+        }),
+        Animated.timing(sway, {
+          duration: 1200,
+          easing: Easing.inOut(Easing.sin),
+          toValue: 0,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+
+    swayAnimation.start();
+
+    return () => {
+      swayAnimation.stop();
+    };
+  }, [sway]);
+
+  useEffect(() => {
+    if (!stageSize.width || !stageSize.height) {
+      return;
+    }
+
+    clearMoveTimeout(moveTimeoutRef);
+    activeAnimationRef.current?.stop();
+
+    if (!isEngaged) {
+      moveFreely();
+      return () => {
+        clearMoveTimeout(moveTimeoutRef);
+        activeAnimationRef.current?.stop();
+      };
+    }
+
+    approachToPoint(nearUserPoint);
+
+    return () => {
+      clearMoveTimeout(moveTimeoutRef);
+      activeAnimationRef.current?.stop();
+    };
+
+    function moveFreely() {
+      const nextPoint = getNearbyStagePoint(
+        currentPointRef.current,
+        stageSize.width,
+        stageSize.height,
+        getFieldTop,
+        getFieldBottom,
+        getFieldDepth,
+      );
+      const duration =
+        FREE_HOP_MIN_MS + Math.random() * (FREE_HOP_MAX_MS - FREE_HOP_MIN_MS);
+
+      moveByHop(nextPoint, duration, () => {
+        moveTimeoutRef.current = setTimeout(
+          moveFreely,
+          520 + Math.random() * 1100,
+        );
+      });
+    }
+
+    function approachToPoint(targetPoint: CharacterStagePoint) {
+      const startPoint = currentPointRef.current;
+      const distance = getDistance(startPoint, targetPoint);
+      const hopCount = clamp(Math.ceil(distance / 82), 3, 7);
+      const approachPoints = Array.from({ length: hopCount }, (_, index) => {
+        const progress = (index + 1) / hopCount;
+
+        return {
+          x: interpolate(progress, startPoint.x, targetPoint.x),
+          y: interpolate(progress, startPoint.y, targetPoint.y),
+        };
+      });
+
+      moveAlongHopPath(approachPoints);
+    }
+
+    function moveAlongHopPath(points: CharacterStagePoint[], index = 0) {
+      const point = points[index];
+
+      if (!point) {
+        return;
+      }
+
+      moveByHop(point, APPROACH_HOP_MS, () => {
+        moveTimeoutRef.current = setTimeout(
+          () => moveAlongHopPath(points, index + 1),
+          70,
+        );
+      });
+    }
+
+    function moveByHop(
+      point: CharacterStagePoint,
+      duration: number,
+      onComplete?: () => void,
+    ) {
+      hopProgress.setValue(0);
+
+      activeAnimationRef.current = Animated.parallel([
+        Animated.timing(translateX, {
+          duration,
+          easing: Easing.inOut(Easing.cubic),
+          toValue: point.x,
+          useNativeDriver: true,
+        }),
+        Animated.timing(translateY, {
+          duration,
+          easing: Easing.inOut(Easing.cubic),
+          toValue: point.y,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scale, {
+          duration,
+          easing: Easing.inOut(Easing.cubic),
+          toValue: getPerspectiveScale(point.y, stageSize.height, isEngaged),
+          useNativeDriver: true,
+        }),
+        Animated.timing(hopProgress, {
+          duration,
+          easing: Easing.linear,
+          toValue: 1,
+          useNativeDriver: true,
+        }),
+      ]);
+
+      activeAnimationRef.current.start(({ finished }) => {
+        if (finished) {
+          currentPointRef.current = point;
+          onComplete?.();
+        }
+      });
+    }
+  }, [
+    getFieldBottom,
+    getFieldDepth,
+    getFieldTop,
+    getPerspectiveScale,
+    hopProgress,
+    isEngaged,
+    nearUserPoint,
+    scale,
+    stageSize.height,
+    stageSize.width,
+    translateX,
+    translateY,
+  ]);
+
+  const hopTranslateY = hopProgress.interpolate({
+    inputRange: [0, 0.18, 0.5, 0.82, 1],
+    outputRange: [0, 0, -42, 0, 0],
+  });
+  const hopAnchorY = hopProgress.interpolate({
+    inputRange: [0, 0.18, 0.5, 0.82, 1],
+    outputRange: [0, 18, -8, 16, 0],
+  });
+  const hopScaleX = hopProgress.interpolate({
+    inputRange: [0, 0.18, 0.5, 0.82, 1],
+    outputRange: [1, 1.28, 0.86, 1.24, 1],
+  });
+  const hopScaleY = hopProgress.interpolate({
+    inputRange: [0, 0.18, 0.5, 0.82, 1],
+    outputRange: [1, 0.72, 1.24, 0.76, 1],
+  });
+  const swayRotate = sway.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['-2deg', '2deg'],
+  });
+
+  const characterMotionStyle = {
+    height: characterSize,
+    left: 0,
+    position: 'absolute' as const,
+    top: 0,
+    transform: [
+      { translateX },
+      { translateY },
+      { translateX: -characterHalfSize },
+      { translateY: -characterHalfSize },
+      { translateY: hopTranslateY },
+      { translateY: hopAnchorY },
+      { rotate: swayRotate },
+      { scale },
+      { scaleX: hopScaleX },
+      { scaleY: hopScaleY },
+    ],
+    width: characterSize,
+  };
+
+  return {
+    characterMotionStyle,
+    handleStageLayout,
+    stageSize,
+  };
+}
+
+function getRandomStagePoint(
+  width: number,
+  height: number,
+  getFieldTop: (height: number) => number,
+  getFieldBottom: (height: number) => number,
+): CharacterStagePoint {
+  const top = getFieldTop(height);
+  const bottom = getFieldBottom(height);
+  const y = top + Math.random() * (bottom - top);
+  const depth = y / Math.max(height, 1);
+  const depthPadding = interpolate(depth, 38, 92);
+
+  return {
+    x: clamp(
+      depthPadding + Math.random() * Math.max(width - depthPadding * 2, 1),
+      depthPadding,
+      width - depthPadding,
+    ),
+    y,
+  };
+}
+
+function getNearbyStagePoint(
+  currentPoint: CharacterStagePoint,
+  width: number,
+  height: number,
+  getFieldTop: (height: number) => number,
+  getFieldBottom: (height: number) => number,
+  getFieldDepth: (y: number, height: number) => number,
+): CharacterStagePoint {
+  const top = getFieldTop(height);
+  const bottom = getFieldBottom(height);
+  const currentDepth = getFieldDepth(currentPoint.y, height);
+  const shouldMoveSmaller =
+    currentDepth >= LARGE_DEPTH_THRESHOLD &&
+    Math.random() < MOVE_SMALLER_PROBABILITY_WHEN_LARGE;
+  const verticalDelta = shouldMoveSmaller
+    ? -Math.random() * FREE_HOP_MAX_VERTICAL_DISTANCE
+    : (Math.random() * 2 - 1) * FREE_HOP_MAX_VERTICAL_DISTANCE;
+  const nextY = clamp(currentPoint.y + verticalDelta, top, bottom);
+  const depth = nextY / Math.max(height, 1);
+  const depthPadding = interpolate(depth, 38, 92);
+  const nextX = clamp(
+    currentPoint.x + (Math.random() * 2 - 1) * FREE_HOP_MAX_DISTANCE,
+    depthPadding,
+    width - depthPadding,
+  );
+
+  return {
+    x: nextX,
+    y: nextY,
+  };
+}
+
+function getDistance(left: CharacterStagePoint, right: CharacterStagePoint) {
+  const x = left.x - right.x;
+  const y = left.y - right.y;
+
+  return Math.sqrt(x * x + y * y);
+}
+
+function interpolate(progress: number, min: number, max: number) {
+  return min + progress * (max - min);
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
+}
+
+function clearMoveTimeout(
+  ref: React.MutableRefObject<ReturnType<typeof setTimeout> | null>,
+) {
+  if (ref.current) {
+    clearTimeout(ref.current);
+    ref.current = null;
+  }
+}
+
+export default useCharacterStageMotion;

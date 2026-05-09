@@ -205,7 +205,7 @@ function ProfileSettingsScreen({ navigate }: ProfileSettingsScreenProps) {
                     이름
                   </Text>
                   <TextInput
-                    className="rounded-2xl bg-background-base px-5 py-4 font-bold text-lg text-black/5"
+                    className="rounded-2xl bg-background-base px-5 py-4 font-bold text-lg text-black"
                     maxLength={20}
                     onChangeText={setName}
                     placeholder="아이 이름"
@@ -219,7 +219,7 @@ function ProfileSettingsScreen({ navigate }: ProfileSettingsScreenProps) {
                     생년월일
                   </Text>
                   <TextInput
-                    className="rounded-2xl bg-background-base px-5 py-4 font-bold text-lg text-black/5"
+                    className="rounded-2xl bg-background-base px-5 py-4 font-bold text-lg text-black"
                     keyboardType="number-pad"
                     maxLength={10}
                     onChangeText={handleBirthDateChange}
@@ -312,7 +312,7 @@ function SelectionCard({
     >
       <Text
         className={`font-bold text-base ${
-          active ? 'text-black/5' : 'text-black/50'
+          active ? 'text-black' : 'text-black/50'
         }`}
       >
         {label}

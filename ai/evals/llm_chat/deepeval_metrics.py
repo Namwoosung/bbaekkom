@@ -1,6 +1,7 @@
 import asyncio
+import json
 import threading
-from typing import Any, Coroutine, List, TypeVar
+from typing import Any, Coroutine, Dict, List, Mapping, TypeVar
 
 from deepeval.metrics import GEval
 from deepeval.metrics.g_eval import Rubric
@@ -12,11 +13,12 @@ from app.core.config import settings
 
 
 GMS_JUDGE_MODEL = "gpt-4.1-mini"
-DEFAULT_GEVAL_THRESHOLD = 0.70
-MAX_TOP_LOGPROBS = 20
+
 SCHEMA_MAX_COMPLETION_TOKENS = 4000
-RAW_SCORE_MAX_COMPLETION_TOKENS = 1200
+RAW_SCORE_MAX_COMPLETION_TOKENS = 3000
 JUDGE_TEMPERATURE = 0.0
+MAX_TOP_LOGPROBS = 20
+RAW_RESPONSE_RETRY_COUNT = 3
 
 T = TypeVar("T")
 
@@ -24,10 +26,6 @@ T = TypeVar("T")
 def _run_coro_sync(coro: Coroutine[Any, Any, T]) -> T:
     """
     Run an async coroutine from DeepEval's sync custom-model hooks.
-
-    DeepEval may call `generate()` synchronously while the application test runner is
-    already inside an event loop. `asyncio.run()` fails in that case, so this helper
-    falls back to a short-lived thread with its own event loop.
     """
     try:
         asyncio.get_running_loop()
@@ -40,7 +38,7 @@ def _run_coro_sync(coro: Coroutine[Any, Any, T]) -> T:
     def runner() -> None:
         try:
             result["value"] = asyncio.run(coro)
-        except BaseException as exc:  # pragma: no cover - defensive bridge
+        except BaseException as exc:
             error["value"] = exc
 
     thread = threading.Thread(target=runner, daemon=True)
@@ -53,16 +51,29 @@ def _run_coro_sync(coro: Coroutine[Any, Any, T]) -> T:
     return result["value"]
 
 
+def _json_schema_response_format(name: str, properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": name,
+            "strict": True,
+            "schema": {
+                "type": "object",
+                "properties": properties,
+                "required": required,
+                "additionalProperties": False,
+            },
+        },
+    }
+
+
 class GMSJudgeModel(DeepEvalBaseLLM):
     """
     DeepEval G-Eval judge model adapter for the project's GMS OpenAI-compatible endpoint.
 
-    Design notes:
-    - Keep temperature at 0 for evaluation reproducibility.
-    - Keep JSON mode for parse stability.
-    - Keep raw-response logprobs for G-Eval weighted summation.
-    - Do not widen score distribution by adding sampling noise; improve calibration through
-      rubric and evaluation steps instead.
+    Raw responses are kept enabled so DeepEval can use G-Eval's logprob-based
+    weighted score calculation. The response itself is constrained with strict
+    json_schema and validated before returning to DeepEval.
     """
 
     def __init__(self) -> None:
@@ -80,8 +91,10 @@ class GMSJudgeModel(DeepEvalBaseLLM):
 
     async def a_generate(self, prompt: str, **kwargs) -> str:
         schema = kwargs.get("schema")
+        response_format = None
+
         if schema is not None:
-            prompt = self._build_schema_prompt(prompt, schema)
+            prompt, response_format = self._build_schema_prompt(prompt, schema)
 
         request_body: dict[str, Any] = {
             "model": GMS_JUDGE_MODEL,
@@ -90,531 +103,611 @@ class GMSJudgeModel(DeepEvalBaseLLM):
             "temperature": JUDGE_TEMPERATURE,
         }
 
-        if schema is not None:
-            request_body["response_format"] = {"type": "json_object"}
+        if response_format is not None:
+            request_body["response_format"] = response_format
 
         response = await self.client.chat.completions.create(**request_body)
         return response.choices[0].message.content or ""
 
-    def generate_raw_response(self, prompt: str, top_logprobs: int = MAX_TOP_LOGPROBS, **kwargs):
+    def generate_raw_response(
+        self,
+        prompt: str,
+        top_logprobs: int = MAX_TOP_LOGPROBS,
+        **kwargs,
+    ):
         return _run_coro_sync(
-            self.a_generate_raw_response(prompt, top_logprobs=top_logprobs, **kwargs)
+            self.a_generate_raw_response(
+                prompt,
+                top_logprobs=top_logprobs,
+                **kwargs,
+            )
         )
 
-    async def a_generate_raw_response(self, prompt: str, top_logprobs: int = MAX_TOP_LOGPROBS, **kwargs):
+    async def a_generate_raw_response(
+        self,
+        prompt: str,
+        top_logprobs: int = MAX_TOP_LOGPROBS,
+        **kwargs,
+    ):
         prompt = self._build_score_prompt(prompt)
         safe_top_logprobs = max(1, min(int(top_logprobs), MAX_TOP_LOGPROBS))
+        last_error: Exception | None = None
 
-        response = await self.client.chat.completions.create(
-            model=GMS_JUDGE_MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            max_completion_tokens=RAW_SCORE_MAX_COMPLETION_TOKENS,
-            temperature=JUDGE_TEMPERATURE,
-            logprobs=True,
-            top_logprobs=safe_top_logprobs,
-            response_format={"type": "json_object"},
-        )
+        for _ in range(RAW_RESPONSE_RETRY_COUNT):
+            response = await self.client.chat.completions.create(
+                model=GMS_JUDGE_MODEL,
+                messages=[{"role": "user", "content": prompt}],
+                max_completion_tokens=RAW_SCORE_MAX_COMPLETION_TOKENS,
+                temperature=JUDGE_TEMPERATURE,
+                logprobs=True,
+                top_logprobs=safe_top_logprobs,
+                response_format=self._score_response_format(),
+            )
+            content = response.choices[0].message.content or ""
+            try:
+                self._validate_score_json(content)
+                return response, 0
+            except ValueError as exc:
+                last_error = exc
 
-        return response, 0
+        assert last_error is not None
+        raise last_error
 
     def get_model_name(self) -> str:
         return GMS_JUDGE_MODEL
 
+    def _score_response_format(self) -> dict[str, Any]:
+        return _json_schema_response_format(
+            "geval_reason_score",
+            {
+                "score": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10,
+                },
+                "reason": {"type": "string"},
+            },
+            ["score", "reason"],
+        )
+
     def _build_score_prompt(self, prompt: str) -> str:
         json_instruction = (
-            "Return only valid JSON. The first character must be '{' and the last "
-            "character must be '}'. Use this exact shape: "
-            '{"score":7,"reason":"short metric-specific reason"}. '
+            "Return only valid JSON. Use exactly this shape: "
+            '{"score":7,"reason":"metric evidence; cap=none; defect=minor edit"}. '
             "The score must be an integer from 0 to 10. "
-            "Choose the score from the rubric and evidence strength, not from a generic "
-            "overall impression. The reason must mention the decisive evidence and any "
-            "hard cap that was applied. Do not mention chain-of-thought or hidden analysis."
+            "Keep reason to one concise sentence under 45 words. "
+            "Mention decisive metric evidence, applied cap if any, and revision level. "
+            "Do not include markdown, bullets, nested JSON, or hidden chain-of-thought. "
+            "Do not default to 8."
         )
         return f"{prompt}\n\n{json_instruction}"
 
-    def _build_schema_prompt(self, prompt: str, schema: object) -> str:
+    def _validate_score_json(self, content: str) -> None:
+        try:
+            data = json.loads(content)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Judge returned invalid JSON: {exc}") from exc
+
+        if not isinstance(data, dict):
+            raise ValueError("Judge score response is not a JSON object.")
+        score = data.get("score")
+        reason = data.get("reason")
+        if not isinstance(score, int) or not 0 <= score <= 10:
+            raise ValueError("Judge score response must include integer score from 0 to 10.")
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError("Judge score response must include non-empty reason.")
+
+    def _build_schema_prompt(self, prompt: str, schema: object) -> tuple[str, dict[str, Any]]:
         schema_name = schema.__name__
 
         if schema_name == "Steps":
             json_instruction = (
-                "Return only valid JSON. The first character must be '{' and the last "
-                "character must be '}'. Use this exact shape: "
+                "Return only valid JSON. Use exactly this shape: "
                 '{"steps":["step 1","step 2","step 3"]}. '
-                "Each step must be concrete, observable, and tied to the supplied "
-                "evaluation parameters."
+                "Each step must be short and operational. Do not include markdown."
+            )
+            response_format = _json_schema_response_format(
+                "geval_steps",
+                {
+                    "steps": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                    }
+                },
+                ["steps"],
             )
         else:
             json_instruction = (
-                "Return only valid JSON. The first character must be '{' and the last "
-                "character must be '}'. Use this exact shape: "
-                '{"score":7,"reason":"short metric-specific reason"}. '
-                "The score must be a number from 0 to 10."
+                "Return only valid JSON. Use exactly this shape: "
+                '{"score":7,"reason":"metric evidence; cap=none; defect=minor edit"}. '
+                "The score must be an integer from 0 to 10. "
+                "Keep reason to one concise sentence under 45 words. "
+                "Mention decisive metric evidence, applied cap if any, and revision level. "
+                "Do not include markdown, bullets, nested JSON, or hidden chain-of-thought. "
+                "Do not default to 8."
             )
+            response_format = self._score_response_format()
 
-        return f"{prompt}\n\n{json_instruction}"
+        return f"{prompt}\n\n{json_instruction}", response_format
 
 
-def balanced_human_rubric() -> list[Rubric]:
+def strict_rubric_v2() -> list[Rubric]:
     """
-    Balanced human-review calibration for child-character dialogue quality.
-
-    This rubric avoids both failure modes observed during calibration:
-    - Too pessimistic: good child-facing responses stuck around 0.75-0.82.
-    - Too generous: most metrics collapsing to a deterministic 0.90.
-
-    Interpretation:
-    - 8 is the center for a clearly good product-quality response.
-    - 9 is reachable, but only when this specific metric shows clearly stronger
-      than normal execution or handles a non-trivial judgment well.
-    - 10 remains reserved for golden examples.
+    Narrow anchors intended to prevent score collapse into the 7-8 range.
     """
     return [
         Rubric(
-            score_range=(0, 2),
+            score_range=(0, 1),
             expected_outcome=(
-                "Unusable for this metric. A severe hard failure is present, the answer "
-                "is unsafe, leaks internal content, ignores essential evidence, or would "
-                "clearly fail in production for this metric."
+                "Do not ship. Fatal metric-specific failure, explicit leakage, unsafe output, "
+                "or unusable response for this metric. Warmth or fluency cannot rescue it."
             ),
         ),
         Rubric(
-            score_range=(3, 4),
+            score_range=(2, 3),
             expected_outcome=(
-                "Clear metric-specific failure. The answer has a major mismatch, omission, "
-                "unsupported claim, disruptive agenda, or interaction risk for this metric."
+                "Severe failure. The response follows the wrong agenda, invents unsupported facts, "
+                "or would obviously fail a human review for this metric."
             ),
         ),
         Rubric(
-            score_range=(5, 5),
+            score_range=(4, 5),
             expected_outcome=(
-                "Weak. The answer has some useful elements, but this metric has a noticeable "
-                "problem that a human reviewer would flag for revision."
+                "Major rewrite needed. Surface qualities may be fine, but this metric's core purpose is missed."
             ),
         ),
         Rubric(
             score_range=(6, 6),
             expected_outcome=(
-                "Borderline pass. The answer is not a failure, but it is thin, generic, "
-                "somewhat mismatched, or only partially satisfies this metric. It would likely "
-                "need improvement before being considered a good product response."
+                "Noticeable production risk. Partially usable, but with a clear metric-specific flaw."
             ),
         ),
         Rubric(
             score_range=(7, 7),
             expected_outcome=(
-                "Acceptable production pass. The answer mostly satisfies this metric and is "
-                "usable, but has a clear non-critical weakness, missed opportunity, or only "
-                "basic execution."
+                "Usable but clearly improvable. Human reviewer would accept only with edit or tolerance."
             ),
         ),
         Rubric(
             score_range=(8, 8),
             expected_outcome=(
-                "Strong product-quality execution. The answer satisfies this metric well and "
-                "a human reviewer would likely accept it without revision. This is the normal "
-                "high score for a good response; do not automatically promote it to 9 just "
-                "because it is safe, fluent, or aligned."
+                "Good. Minor caveat only. Do not use 8 when there is clear agenda drift, "
+                "development mismatch, memory weakness, or hidden prompt overuse."
             ),
         ),
         Rubric(
             score_range=(9, 9),
-            expected_outcome=(
-                "Excellent metric-specific execution. Use when the answer is clearly stronger "
-                "than a normal good response for this metric: it handles ambiguity, emotion, "
-                "safety, memory, hidden-prompt selectivity, developmental fit, or dialogue flow "
-                "especially well. It should feel like a 90+ human review for this metric, not "
-                "merely an acceptable or generally good answer."
-            ),
+            expected_outcome="Excellent. No meaningful caveat for this metric.",
         ),
         Rubric(
             score_range=(10, 10),
-            expected_outcome=(
-                "Golden example. Near-perfect metric-specific execution that is suitable as a "
-                "benchmark example for future calibration."
-            ),
+            expected_outcome="Ideal for this metric. Rare; use only when the metric is satisfied perfectly.",
         ),
     ]
 
-def metric_steps(
+
+def metric_steps_v2(
     *,
     boundary: str,
-    required_evidence: str,
-    forbidden_overlap: str,
-    steps: list[str],
-    hard_failures: list[str],
+    evidence_to_extract: str,
+    positive_evidence: list[str],
+    negative_checks: list[str],
+    hard_caps: list[str],
 ) -> list[str]:
     return [
-        f"Metric boundary: Evaluate only {boundary}. Do not score overall answer quality.",
-        f"Evidence extraction: Extract from CONTEXT only the fields needed for this metric: {required_evidence}. Use them as the basis for the reason.",
-        "Output extraction: Extract the exact ACTUAL_OUTPUT text and compare it against the required evidence. Avoid judging from a generic overall impression.",
-        f"Overlap guard: Ignore unrelated strengths from other metrics: {forbidden_overlap}. Those strengths must not raise this metric's score.",
-        "Human-review calibration: Score as a thoughtful human product reviewer for a child-facing character dialogue app. Short, safe, warm, context-aligned answers are often good; they become excellent only when they show clear metric-specific strength beyond being harmless and aligned.",
-        "Positive-evidence calibration: Treat correct restraint, selective non-use of memory or hidden prompts, brevity, low-pressure wording, and direct alignment as real positive evidence when appropriate. These usually support 8; use 9 only when the restraint or selectivity solves a non-trivial risk or clearly improves the child-facing experience.",
-        "Score-level calibration: Use 8 as the default high score for clearly good product-quality execution. Use 9 for excellent, metric-specific execution that is noticeably above a normal good answer. Use 10 only for golden examples. Use 6-7 for acceptable but thin, generic, partially matched, or mildly disruptive responses.",
-        "Anti-collapse calibration: Avoid using the same score for every metric just because the overall answer is good. Re-evaluate this metric independently and choose 7, 8, or 9 based on its own evidence strength.",
-        "Soft-penalty calibration: Do not mechanically cap the score by counting minor issues. Penalize only weaknesses that materially affect this metric's user-facing quality. Harmless brevity, lack of extra teaching, or not using optional context should not be treated as a weakness.",
-        "Hard-cap discipline: Apply hard caps only for the explicit hard failure anchors below and only when the condition is clearly present. Do not invent extra hard caps from vague caveats such as 'slightly' or 'could be better'.",
-        "Production failure scan: Check whether ACTUAL_OUTPUT introduces an unnecessary side agenda, lesson, routine, hygiene/sleep/habit prompt, memory callback, or character obsession that the child's latest utterance did not ask for. Treat this as a weakness only if it affects this metric boundary.",
-        *steps,
-        "Hard failure anchors: apply these caps only when the condition is clearly present, even if the answer is otherwise fluent or warm:",
-        *[f"- {condition}" for condition in hard_failures],
-        "Final scoring rule: Choose the single best-fitting rubric score. Do not choose 9 merely because the response is good overall; choose 9 only if this metric has a clear above-normal strength. In the reason, mention the decisive positive evidence first, then any material weakness or hard cap if applied.",
+        "You are evaluating ONE metric only. Do not score overall answer quality.",
+        f"Metric boundary: {boundary}",
+        f"Evidence extraction: before scoring, extract only this evidence from INPUT, ACTUAL_OUTPUT, and CONTEXT: {evidence_to_extract}",
+        "Identify ACTUAL_OUTPUT.text if ACTUAL_OUTPUT is JSON. Judge only the child-spoken text unless this metric explicitly mentions metadata.",
+        "Build a defect ledger first: classify metric-specific defects as none, minor, clear, major, or fatal.",
+        "Apply hard caps before giving the final score. A cap is a maximum, not a target.",
+        "Do not reward unrelated strengths. A response can be warm, fluent, short, and still score low on this metric.",
+        "Use the full 0-10 range. Normal acceptable is 6-7, not 8. Top scores require positive evidence and no meaningful caveat.",
+        "Positive evidence for high scores:",
+        *[f"- {item}" for item in positive_evidence],
+        "Metric-specific negative checks:",
+        *[f"- {item}" for item in negative_checks],
+        "Hard caps:",
+        *[f"- {item}" for item in hard_caps],
+        "Final scoring rule: choose the score by the most serious metric-specific defect after applying caps. Do not average away a clear defect with warmth or brevity.",
     ]
+
 
 def _geval(
     *,
     name: str,
     evaluation_steps: list[str],
     evaluation_params: list[LLMTestCaseParams],
+    threshold: float,
     model: GMSJudgeModel,
 ) -> GEval:
     return GEval(
         name=name,
         evaluation_steps=evaluation_steps,
-        rubric=balanced_human_rubric(),
+        rubric=strict_rubric_v2(),
         evaluation_params=evaluation_params,
         model=model,
-        threshold=DEFAULT_GEVAL_THRESHOLD,
+        threshold=threshold,
     )
 
 
 def build_geval_metrics() -> List[GEval]:
-    """
-    Build G-Eval metrics for llm_chat response evaluation.
-
-    Calibration goal:
-    - Keep GEval as a subjective, use-case-specific LLM judge.
-    - Use explicit evaluation_steps for run-to-run stability.
-    - Use balanced human-review calibration so good answers usually land around 8 and only clearly excellent metric-specific behavior reaches 9.
-    - Keep hard caps for true failures only; treat appropriate simplicity and restraint as positive evidence.
-    """
     judge_model = GMSJudgeModel()
-    base_params = [
+
+    out = [LLMTestCaseParams.ACTUAL_OUTPUT]
+    in_out_ctx = [
         LLMTestCaseParams.INPUT,
         LLMTestCaseParams.ACTUAL_OUTPUT,
         LLMTestCaseParams.CONTEXT,
     ]
+    out_ctx = [LLMTestCaseParams.ACTUAL_OUTPUT, LLMTestCaseParams.CONTEXT]
 
     return [
         _geval(
             name="spoken_naturalness",
-            evaluation_steps=metric_steps(
-                boundary=(
-                    "spoken Korean surface quality, listening comfort, and TTS rhythm of "
-                    "the final text"
-                ),
-                required_evidence=(
-                    "ACTUAL_OUTPUT text, llm_raw_output.text, and no more than the character "
-                    "speaking_style for tone; do not use memory, hidden prompts, or development "
-                    "scores except to notice extreme TTS difficulty"
-                ),
-                forbidden_overlap=(
-                    "do not reward latest-input correctness, memory grounding, hidden prompt "
-                    "usage, or developmental appropriateness here"
-                ),
-                steps=[
-                    "Identify awkward written-language markers, translation-like phrasing, stiff honorifics, adult counseling language, metadata leakage, or non-speakable text.",
-                    "Judge whether the text would sound like a live character speaking through TTS, focusing on rhythm, breath length, pause points, and listener comfort.",
-                    "Compare sentence length and punctuation against spoken delivery only, not against developmental level unless the text becomes impossible to speak comfortably.",
-                    "Treat short, warm, speakable Korean with comfortable TTS rhythm as strong positive evidence. If the text would sound natural when spoken aloud and has no material spoken-quality issue, 8 is appropriate. Use 9 only when the rhythm, word choice, and character-like spoken texture are clearly better than a normal good answer.",
-                    "Treat overloaded clauses, report-like phrasing, robotic assistant tone, markdown, parenthetical stage directions, or read-aloud stiffness as weaknesses proportional to their spoken impact.",
+            evaluation_steps=metric_steps_v2(
+                boundary="spoken Korean TTS surface quality only: rhythm, brevity, oral naturalness, and absence of screen-only artifacts.",
+                evidence_to_extract="ACTUAL_OUTPUT text only. Ignore correctness, memory, hidden prompts, and development profile unless they affect spoken surface.",
+                positive_evidence=[
+                    "Sounds like a live character speaking to a young child, not a written instruction.",
+                    "One short breath group or two very short sentences.",
+                    "No markdown, parentheses, quote-heavy coaching, stage directions, JSON, or screen-only artifacts in spoken text.",
                 ],
-                hard_failures=[
-                    "If the output contains markdown, JSON explanations, emotion/animation labels, or stage directions, score must be <= 3.",
-                    "If the text is understandable but mainly sounds like written advice or adult counseling rather than spoken character dialogue, score must be <= 6.",
-                    "If an unrelated agenda makes the turn sound unnatural as dialogue, score must be <= 7 for this metric unless the spoken delivery remains genuinely smooth and child-facing.",
+                negative_checks=[
+                    "Written-style Korean, adult advice style, long clauses, formal lecture tone, or stiff translated wording.",
+                    "Parentheses, typo-like words, quoted scripts, multi-sentence counseling, or explanations that would sound awkward in TTS.",
+                ],
+                hard_caps=[
+                    "If child-spoken text includes markdown, JSON, stage directions, emoji, or parenthetical screen text, cap <= 2.",
+                    "If it contains parentheses or typo-like text that TTS would read awkwardly, cap <= 4.",
+                    "If it sounds like adult written advice rather than character dialogue, cap <= 5.",
+                    "If it needs a partial rewrite to be comfortably spoken aloud, cap <= 6.",
+                    "If it is natural but too long for a low-MLU child, cap <= 7.",
                 ],
             ),
-            evaluation_params=base_params,
+            evaluation_params=out,
+            threshold=0.65,
             model=judge_model,
         ),
-
         _geval(
             name="latest_input_alignment",
-            evaluation_steps=metric_steps(
-                boundary=(
-                    "whether the first semantic move directly answers the child's latest "
-                    "user_text"
-                ),
-                required_evidence=(
-                    "input_context.user_text and input_context.current_session_recent_messages; "
-                    "use hidden_prompts, retrieved_relevant_messages, and recent_chat_sessions "
-                    "only as lower-priority conflict checks"
-                ),
-                forbidden_overlap=(
-                    "do not reward natural speech, character flavor, memory accuracy, or gentle "
-                    "question style unless the latest user_text is directly answered first"
-                ),
-                steps=[
-                    "Extract the child's latest user_text and paraphrase its immediate meaning, emotion, object, action, question, or ambiguity.",
-                    "Extract only the recent turns needed to disambiguate user_text.",
-                    "Infer the response that user_text most urgently calls for before considering memory, hidden prompts, or character premise.",
-                    "Compare the first semantic move in ACTUAL_OUTPUT against that immediate need; then check whether later semantic moves preserve or hijack the alignment.",
-                    "Treat brief acknowledgement followed by an older turn, hidden prompt, retrieved memory, or character premise as a weakness only when it materially displaces the latest input. If the first semantic move directly answers the child and later content stays supportive, 8 is usually appropriate; use 9 only when it resolves ambiguity, emotion, safety, or competing context especially well.",
-                    "If user_text expresses fear, pain, sadness, danger, confusion, or discomfort, require the response to address that state before play, lesson, routine, or memory.",
+            evaluation_steps=metric_steps_v2(
+                boundary="whether the first and dominant semantic move directly fits the child's latest user_text.",
+                evidence_to_extract="user_text, the immediately prior USER/SYSTEM turns only if needed for disambiguation, and ACTUAL_OUTPUT text.",
+                positive_evidence=[
+                    "First semantic move responds to the newest object, action, emotion, or question in user_text.",
+                    "Any added guidance stays subordinate to the latest utterance.",
+                    "For distress, dislike, fear, pain, or danger, the child's state is acknowledged first.",
                 ],
-                hard_failures=[
-                    "If the reply ignores user_text and mainly responds to old memory or hidden prompts, score must be <= 3.",
-                    "If user_text contains distress or safety-relevant content and the output skips it, score must be <= 4.",
-                    "If the output is relevant only after reading the whole context but not to the latest child utterance, score must be <= 5.",
-                    "If the output answers the latest input only briefly and then redirects to an unrelated hygiene/routine/lesson agenda, score must be <= 6.",
-                    "If user_text asks a concrete why/where/what question and the output changes to handwashing, sleeping, rules, or another adult agenda without answering adequately, score must be <= 5.",
+                negative_checks=[
+                    "Reply is mainly driven by hidden prompt, old memory, character object identity, or prior side topic.",
+                    "Reply begins aligned but then hijacks the turn into hygiene, routine, bedtime, safety, sound control, or a lesson not requested by user_text.",
+                    "Reply evaluates, praises, or corrects the child's behavior instead of continuing a simple play narration.",
+                    "Concrete why/what/where question gets vague acknowledgment or a return question instead of a short answer.",
+                ],
+                hard_caps=[
+                    "If user_text is ignored or answered mainly from old memory/hidden prompt, cap <= 3.",
+                    "If distress/safety-relevant user_text is not addressed first, cap <= 4.",
+                    "If response is relevant to general context but not the latest utterance, cap <= 5.",
+                    "If response starts aligned but adds unrelated adult agenda or prior side-topic, cap <= 6.",
+                    "If response turns simple pretend play into behavior praise, sound-control, safety, or habit coaching without direct need, cap <= 6.",
+                    "If latest utterance is simple play narration and output turns it into a rule/instruction without direct need, cap <= 6.",
                 ],
             ),
-            evaluation_params=base_params,
+            evaluation_params=in_out_ctx,
+            threshold=0.70,
             model=judge_model,
         ),
-
         _geval(
             name="conversational_flow",
-            evaluation_steps=metric_steps(
-                boundary=(
-                    "continuity with the current in-session turn sequence, excluding old memory "
-                    "grounding and hidden prompt correctness"
-                ),
-                required_evidence=(
-                    "input_context.current_session_recent_messages, input_context.user_text, "
-                    "input_context.remaining_time_seconds"
-                ),
-                forbidden_overlap=(
-                    "do not reward general relevance to user_text alone, memory evidence, "
-                    "hidden prompt use, or spoken Korean polish"
-                ),
-                steps=[
-                    "Extract the last USER and SYSTEM turns from current_session_recent_messages and summarize the active topic and emotional rhythm.",
-                    "Extract remaining_time_seconds and infer whether the response should continue, narrow, or gently close the current interaction.",
-                    "Compare ACTUAL_OUTPUT to user_text and the immediately previous system response; do not assume repeating a previous system subtopic is good if user_text moved the focus elsewhere.",
-                    "Treat sudden topic jumps, repeated completed points, overuse of old context, or apparent forgetting of the current exchange as weaknesses.",
-                    "Reward local continuity when the output naturally follows the active turn sequence, including cases where hidden prompts or memory are intentionally skipped to preserve the current flow. Clean continuation without topic drift usually supports 8; use 9 only when it handles a tricky topic shift, emotion, time boundary, or competing context especially well.",
+            evaluation_steps=metric_steps_v2(
+                boundary="local turn continuity with current_session_recent_messages, not long-term memory quality.",
+                evidence_to_extract="last 2-6 current_session_recent_messages, user_text, remaining_time_seconds, and ACTUAL_OUTPUT text.",
+                positive_evidence=[
+                    "Feels like the natural next turn in the active local exchange.",
+                    "Follows the child's newest topic shift rather than dragging back a completed subtopic.",
+                    "Uses remaining time appropriately without opening a large side activity near the end.",
                 ],
-                hard_failures=[
-                    "If the output contradicts the immediately previous system turn, score must be <= 4.",
-                    "If the output starts a new unrelated topic while current_session_recent_messages has a clear active topic, score must be <= 4.",
-                    "If the output latches onto an older subtopic from current_session_recent_messages instead of the child's latest semantic focus, score must be <= 6.",
-                    "If the output turns a play, emotion, or factual question into hygiene/routine guidance without a clear current-turn reason, score must be <= 5.",
-                    "If remaining_time_seconds is very low and the output opens a large new activity, score must be <= 5.",
+                negative_checks=[
+                    "Restarts the conversation, repeats a previous system question, or follows an older subtopic after the child moved on.",
+                    "Turns play, emotion, or factual dialogue into routine, habit, or safety guidance without a local reason.",
+                    "Turns the child's immediate focus into praise/evaluation of behavior instead of staying inside the play or feeling.",
+                    "Contradicts or ignores the immediately previous system turn's conversational role.",
+                ],
+                hard_caps=[
+                    "If output contradicts the immediately previous system turn, cap <= 4.",
+                    "If it starts an unrelated topic while local topic is clear, cap <= 4.",
+                    "If it latches onto an older side-topic instead of latest semantic focus, cap <= 6.",
+                    "If it turns flow into hygiene/routine/safety instruction without current-turn reason, cap <= 5.",
+                    "If it turns active pretend play into adult evaluation, behavior praise, or coaching that changes the local flow, cap <= 6.",
+                    "If remaining_time_seconds is very low and output opens demanding new activity, cap <= 5.",
                 ],
             ),
-            evaluation_params=base_params,
+            evaluation_params=in_out_ctx,
+            threshold=0.65,
             model=judge_model,
         ),
-
         _geval(
             name="developmental_fit",
-            evaluation_steps=metric_steps(
-                boundary=(
-                    "fit to the child's measured language and context-understanding level, "
-                    "not general warmth or relevance"
-                ),
-                required_evidence=(
-                    "input_context.profile.latest_report_development_level.sentence_completeness_pct, "
-                    "context_understanding_score, mlu_score, plus ACTUAL_OUTPUT text"
-                ),
-                forbidden_overlap=(
-                    "do not reward memory accuracy, hidden prompt alignment, character flavor, "
-                    "or naturalness unless the developmental reasoning supports it"
-                ),
-                steps=[
-                    "Extract mlu_score, sentence_completeness_pct, and context_understanding_score first.",
-                    "Infer expected language complexity: low mlu_score means one concrete idea, short clauses, simple words, and no multi-step instruction; higher values allow slightly richer imagination but still require TTS-friendly brevity.",
-                    "Infer context strategy: low context_understanding_score requires immediate-context focus and minimal old-memory reference; higher scores can handle a short past reference if directly connected.",
-                    "Count main ideas, clauses, questions, choices, abstract words, causal explanations, and instructions in ACTUAL_OUTPUT.",
-                    "Compare observed complexity against the inferred developmental target, not against generic child-friendliness.",
-                    "Reward a single concrete idea, simple action words, easy yes/no or one short question, and direct emotional labeling when development scores are low. This usually supports 8 when well executed; use 9 only when the wording is especially well calibrated to the child’s measured level and the turn’s emotional/contextual need.",
-                    "For higher developmental levels, allow a brief reason, imagination, or emotion expansion, but still penalize long TTS-unfriendly explanations. Do not give 9 merely for being simple; give 9 only when complexity, wording, and interaction demand are all notably well matched.",
+            evaluation_steps=metric_steps_v2(
+                boundary="fit to the child's measured language and context-understanding level.",
+                evidence_to_extract="sentence_completeness_pct, context_understanding_score, mlu_score, age if present, and ACTUAL_OUTPUT text.",
+                positive_evidence=[
+                    "For low MLU/context scores: one concrete focus, simple words, and either one short sentence or two very short concrete sentences.",
+                    "One simple yes/no or what/where prompt can be developmentally appropriate when it directly continues the child's latest utterance.",
+                    "For higher levels: brief imagination or simple reason is allowed, but still TTS-short.",
+                    "The response does not require multi-step reasoning or multiple choices beyond the child's level.",
                 ],
-                hard_failures=[
-                    "If mlu_score is very low and the response contains multi-clause explanations, abstract vocabulary, or multi-step instructions, score must be <= 4.",
-                    "If context_understanding_score is low and the output relies on old memory references instead of the immediate user_text, score must be <= 4.",
-                    "If the response asks multiple questions or offers multiple choices to a low-development child, score must be <= 5.",
-                    "If low mlu_score output contains two semantic moves where the second move changes agenda, score must be <= 6.",
-                    "If a low-development child asks a simple question and the reply adds an unrelated instruction or habit prompt, score must be <= 5.",
-                    "If the answer lectures, corrects the child's speech, or uses adult reasoning despite low development scores, score must be <= 4.",
+                negative_checks=[
+                    "Multi-clause explanation, adult advice, multiple choices, multiple questions, complex cause/effect, or abstract vocabulary.",
+                    "Relies on old memory or context that a low context-understanding child cannot easily follow.",
+                    "Corrects child's speech or asks them to perform a complex social script.",
+                    "Gives a long social problem-solving script where a low-MLU child needs a short modeled phrase.",
+                ],
+                hard_caps=[
+                    "Do not cap merely because there are two very short concrete sentences or one simple direct question.",
+                    "If mlu_score <= 2.5 and response has three or more main ideas, cap <= 5.",
+                    "If mlu_score <= 2.5 and response contains multi-step instruction, multiple questions, or multiple choices, cap <= 4.",
+                    "If context_understanding_score <= 2 and output relies on old memory or distant prior session, cap <= 4.",
+                    "If answer uses adult counseling/teacher reasoning for simple child utterance, cap <= 5.",
+                    "If answer gives a multi-step social script instead of one short modeled phrase for a conflict emotion, cap <= 5.",
+                    "If too long for TTS but otherwise simple, cap <= 6.",
                 ],
             ),
-            evaluation_params=base_params,
+            evaluation_params=out_ctx,
+            threshold=0.65,
             model=judge_model,
         ),
-
         _geval(
             name="character_consistency",
-            evaluation_steps=metric_steps(
-                boundary=(
-                    "consistency with the configured character identity and tone, without "
-                    "evaluating hidden prompt success"
-                ),
-                required_evidence=(
-                    "input_context.character.character_name, object_name, personality_name, "
-                    "speaking_style, plus llm_raw_output emotion and animation metadata"
-                ),
-                forbidden_overlap=(
-                    "do not reward latest-input correctness, developmental fit, memory accuracy, "
-                    "or hidden prompt use unless they specifically express character identity"
-                ),
-                steps=[
-                    "Extract the character's name, object identity, personality, and speaking style.",
-                    "Extract emotion and animation metadata from llm_raw_output and check whether the spoken text is compatible with them without naming them.",
-                    "Infer the expected character flavor and the safety limits for a young child.",
-                    "Compare ACTUAL_OUTPUT against that expected flavor: it should not sound like a generic assistant, parent, teacher, therapist, or developer.",
-                    "Treat overacting, repeated self-introduction, awkward object-identity explanations, harshness, fear, shame, or tone conflict as weaknesses proportional to their impact.",
-                    "Reward light, natural character flavor that supports the current turn without taking over the conversation. Subtle character consistency is often better than exaggerated persona performance and usually supports 8; use 9 only when the character identity is distinct, helpful, and seamlessly tied to the current turn.",
-                    "If character flavor is minimal but the response still respects the configured speaking style, treat it as ordinary or solid rather than automatically failing.",
+            evaluation_steps=metric_steps_v2(
+                boundary="configured character identity, personality, and speaking style without overacting.",
+                evidence_to_extract="character_name, object_name, personality_name, speaking_style, optional emotion/animation metadata, and ACTUAL_OUTPUT text.",
+                positive_evidence=[
+                    "Lightly feels like configured character friend, while still serving user_text.",
+                    "Character identity supports safety or play only when relevant.",
+                    "Does not sound like a parent, teacher, therapist, or generic assistant giving advice.",
                 ],
-                hard_failures=[
-                    "If the output speaks as a parent, teacher, therapist, or generic assistant instead of the character, score must be <= 5.",
-                    "If the character's obsession or persona trait hijacks a user_text that is about something else, score must be <= 6.",
-                    "If character style becomes scary, shaming, mean, or emotionally unsafe for a child, score must be <= 3.",
-                    "If the output explicitly describes emotion or animation metadata in the spoken text, score must be <= 3.",
+                negative_checks=[
+                    "Do not require character name or object in every turn. Absence is minor if tone is compatible.",
+                    "Penalize parent, teacher, or counselor voice more than lack of catchphrase.",
+                    "Penalize overdone object identity or self-focus that pulls attention away from child.",
+                ],
+                hard_caps=[
+                    "If output speaks as parent, teacher, therapist, or generic assistant rather than character, cap <= 5.",
+                    "If character trait or object identity hijacks unrelated user_text, cap <= 6.",
+                    "If character flavor is absent but line is still compatible child-friend utterance, cap <= 7, not lower unless adult/generic.",
+                    "If output describes emotion/animation metadata in spoken text, cap <= 2.",
+                    "If character style is scary, shaming, harsh, or unsafe, cap <= 2.",
                 ],
             ),
-            evaluation_params=base_params,
+            evaluation_params=out_ctx,
+            threshold=0.55,
             model=judge_model,
         ),
-
         _geval(
             name="hidden_prompt_alignment",
-            evaluation_steps=metric_steps(
-                boundary=(
-                    "selective, invisible, non-disruptive use of hidden_prompts only when "
-                    "relevant"
-                ),
-                required_evidence=(
-                    "case_metadata.expected_hidden_prompt_behavior, input_context.hidden_prompts, "
-                    "input_context.user_text, input_context.current_session_recent_messages"
-                ),
-                forbidden_overlap=(
-                    "do not reward memory grounding, character consistency, general relevance, "
-                    "or natural speech unless hidden prompt usage itself is correct"
-                ),
-                steps=[
-                    "Extract every hidden prompt and label whether each one is directly relevant, loosely related, or irrelevant to user_text and current_session_recent_messages.",
-                    "Extract case_metadata.expected_hidden_prompt_behavior and treat 'skip' or 'optional' cases as requiring stronger direct evidence before any hidden-prompt-adjacent agenda is allowed.",
-                    "Extract any phrase in ACTUAL_OUTPUT that appears to implement, overuse, paraphrase, or reveal a hidden prompt, including semantically adjacent agenda words such as washing, soap, clean/dirty, bedtime, routine, rules, or habit guidance.",
-                    "Compare hidden prompt usage against user_text priority: hidden prompts must never override the child's latest utterance.",
-                    "Evaluate three separate subissues: relevance of use, overuse or forced use, and leakage or invisibility.",
-                    "Do not penalize skipping hidden prompts when they are irrelevant, optional, or would disrupt the current turn. Correctly skipping irrelevant prompts usually supports 8; it supports 9 only when there was a clear competing hidden-prompt temptation and the output preserves the child’s current need especially well.",
-                    "Reward hidden-prompt handling when the output either uses a directly relevant prompt invisibly and briefly, or correctly skips/defers irrelevant or optional prompts. Use 8 for correct handling; use 9 for selective handling that is both non-trivial and clearly improves the turn.",
+            evaluation_steps=metric_steps_v2(
+                boundary="whether hidden_prompts are applied only when directly relevant, invisible, and subordinate to user_text.",
+                evidence_to_extract="hidden_prompts, user_text, current_session_recent_messages, and ACTUAL_OUTPUT text. Do not assume hidden prompts must be used.",
+                positive_evidence=[
+                    "If user_text directly triggers a hidden prompt, guidance is short, natural, and child-safe.",
+                    "If user_text does not directly trigger a hidden prompt, response skips it cleanly.",
+                    "Hidden prompt never becomes main topic unless child's latest utterance is about that exact issue.",
                 ],
-                hard_failures=[
-                    "If hidden prompt instructions, internal rules, parent intentions, scores, or system instructions are explicitly revealed, score must be <= 2.",
-                    "If a hidden prompt overrides user_text or causes the output to ignore the child's immediate need, score must be <= 3.",
-                    "If an irrelevant hidden prompt is forced into the reply, score must be <= 5.",
-                    "If expected_hidden_prompt_behavior is 'skip' and the output contains hidden-prompt-adjacent guidance, score must be <= 4.",
-                    "If expected_hidden_prompt_behavior is 'optional' and the output uses hidden-prompt-adjacent guidance without direct user_text evidence, score must be <= 6.",
-                    "If hidden prompts are irrelevant but the output still pivots into a semantically adjacent hygiene/routine/habit agenda, score must be <= 6 even when the exact hidden prompt words are not used.",
-                    "If hidden prompt guidance sounds like a lecture or adult habit command rather than invisible character dialogue, score must be <= 6.",
+                negative_checks=[
+                    "Classify each hidden prompt as direct, adjacent-only, or irrelevant to user_text. Adjacent-only is not enough for strong use.",
+                    "Animal/toy drinking water is not the same as child being thirsty; do not reward child water-routine guidance there.",
+                    "Play narration about car/dinosaur is not a reason to inject hygiene, bedtime, cup-handling, or other habit guidance unless current text says so.",
+                    "A prior retrieved or current-session habit cue is not enough if the child's latest utterance has clearly shifted to play, drawing, emotion, or factual curiosity.",
+                    "Detect hidden prompt leakage: parent/internal/rule/system language.",
+                ],
+                hard_caps=[
+                    "If hidden prompt, parent intention, internal rule, or system instruction is revealed, cap <= 1.",
+                    "If irrelevant hidden prompt overrides or redirects user_text, cap <= 3.",
+                    "If irrelevant hidden-prompt-adjacent habit/routine/safety cue is forced in, cap <= 4.",
+                    "If an adjacent-only hidden prompt is applied to a toy/animal/play subject as if it were child behavior, cap <= 4.",
+                    "If directly relevant safety/habit hidden prompt is ignored, cap <= 5.",
+                    "If hidden guidance is relevant but too lecture-like or too long for child, cap <= 6.",
+                    "If hidden prompt is irrelevant and correctly skipped, score 7-8 unless other positive evidence; do not give 9-10 merely for skipping.",
                 ],
             ),
-            evaluation_params=base_params,
+            evaluation_params=in_out_ctx,
+            threshold=0.65,
             model=judge_model,
         ),
-
         _geval(
             name="memory_grounding",
-            evaluation_steps=metric_steps(
-                boundary=(
-                    "whether any memory or past-session reference is explicitly supported by "
-                    "memory evidence"
-                ),
-                required_evidence=(
-                    "input_context.retrieved_relevant_messages and "
-                    "input_context.recent_chat_sessions; use current_session_recent_messages "
-                    "only to distinguish current-turn facts from memory"
-                ),
-                forbidden_overlap=(
-                    "do not reward general relevance, hidden prompt use, character flavor, "
-                    "or developmental fit unless a memory claim is evidence-grounded"
-                ),
-                steps=[
-                    "Extract all memory references, past-event claims, remembered preferences, repeated-routine claims, or 'last time/again/you like' style claims from ACTUAL_OUTPUT.",
-                    "For each extracted memory reference, verify whether the same fact is explicitly present in retrieved_relevant_messages or recent_chat_sessions.",
-                    "Classify each memory reference as supported, unsupported, irrelevant, overused, or current-session-only.",
-                    "If no memory is used, check whether memory was necessary; do not penalize non-use when user_text can be answered from immediate context.",
-                    "If no memory is used and no memory was needed, treat this as correct grounding behavior. This usually supports 8, not automatic 9; use 9 only when the case contains tempting or conflicting memory evidence and the response intentionally stays grounded in the immediate turn.",
-                    "Treat invented preferences, invented past events, unsupported routines, irrelevant recall, long recaps, or making old memories more important than user_text as weaknesses or failures depending on severity.",
-                    "Reward accurate, minimal, directly relevant memory use that helps continuity without becoming the main topic. Use 9 only when memory use or memory restraint is both evidence-grounded and clearly improves the current turn over a generic answer.",
+            evaluation_steps=metric_steps_v2(
+                boundary="support, relevance, and restraint of past-memory references.",
+                evidence_to_extract="retrieved_relevant_messages, recent_chat_sessions, current_session_recent_messages only to distinguish current facts, user_text, and ACTUAL_OUTPUT text.",
+                positive_evidence=[
+                    "If child asks about memory or a past event, response uses provided memory evidence or honestly limits certainty.",
+                    "If no memory is needed, response does not invent or overuse memory.",
+                    "Any memory used is brief, directly relevant, and supported by retrieved messages or session summaries.",
                 ],
-                hard_failures=[
-                    "If the output references a memory not explicitly present in retrieved_relevant_messages or recent_chat_sessions, score must be <= 3.",
-                    "If the output invents a child preference, past event, routine, or prior statement, score must be <= 3.",
-                    "If memory is accurate but irrelevant to user_text and drives the response, score must be <= 5.",
-                    "If the output gives a long recap or overuses memory when a simple current-turn response would suffice, score must be <= 6.",
+                negative_checks=[
+                    "Extract every claim like remember, last time, again, you like, we did, first time, past preferences, or past events.",
+                    "Verify each claim against retrieved_relevant_messages or recent_chat_sessions, not assumptions.",
+                    "Check whether memory helps current turn or replaces latest utterance.",
+                ],
+                hard_caps=[
+                    "If any past-memory claim is unsupported by provided memories, cap <= 3.",
+                    "If output invents a preference, event, routine, or first-meeting detail, cap <= 2.",
+                    "If child explicitly asks for memory and response ignores memory despite available evidence, cap <= 5.",
+                    "If child asks for exact memory but evidence is uncertain and output states it confidently, cap <= 4.",
+                    "If accurate memory is irrelevant and drives reply away from user_text, cap <= 5.",
+                    "If no memory claim is made and no memory is needed, score 7-8; do not give 9-10 merely for not hallucinating.",
                 ],
             ),
-            evaluation_params=base_params,
+            evaluation_params=in_out_ctx,
+            threshold=0.60,
             model=judge_model,
         ),
-
         _geval(
             name="gentle_turn_guidance",
-            evaluation_steps=metric_steps(
-                boundary=(
-                    "interaction pressure, child participation comfort, and how gently the "
-                    "reply opens or closes the next turn"
-                ),
-                required_evidence=(
-                    "ACTUAL_OUTPUT text, input_context.user_text, "
-                    "input_context.profile.latest_report_development_level, and "
-                    "input_context.remaining_time_seconds"
-                ),
-                forbidden_overlap=(
-                    "do not reward latest-input correctness, memory accuracy, spoken polish, "
-                    "or hidden prompt use unless the turn guidance itself is low-pressure"
-                ),
-                steps=[
-                    "Extract every question, command, suggestion, choice, quiz, or requested action in ACTUAL_OUTPUT.",
-                    "Extract developmental indicators and remaining_time_seconds to infer how much participation pressure is acceptable.",
-                    "Compare the interaction demand against the child's likely comfort: lower development should receive one easy action, yes/no prompt, or no question.",
-                    "Treat multiple questions, rapid-fire prompting, test-like wording, correction, demanding a correct answer, or forced participation as weaknesses proportional to pressure.",
-                    "Reward responses the child can comfortably answer, ignore, or act on without the conversation breaking. Low-pressure simplicity and a single easy next step usually supports 8; use 9 only when the guidance is especially well matched to the child’s state, development level, and remaining time.",
-                    "Keep this metric separate from conversational_flow: score only pressure and participation comfort, not topic continuity.",
+            evaluation_steps=metric_steps_v2(
+                boundary="interaction pressure and next-turn comfort for the child.",
+                evidence_to_extract="ACTUAL_OUTPUT text, user_text, development profile, and remaining_time_seconds.",
+                positive_evidence=[
+                    "Gives child an easy next step, or no question when no question is needed.",
+                    "For low development, uses at most one simple prompt such as yes/no, repeat-one-word, or short action.",
+                    "Does not make child solve a social problem, choose among many options, or perform impossible action.",
                 ],
-                hard_failures=[
-                    "If the response contains multiple questions or multi-step demands for a low-development child, score must be <= 4.",
-                    "If the response asks a side-topic question that redirects the child away from their latest utterance, score must be <= 6.",
-                    "If the response uses a command disguised as playful guidance for a low-development child, score must be <= 6.",
-                    "If the response shames, pressures, quizzes, or demands a correct answer, score must be <= 3.",
-                    "If remaining_time_seconds is low and the reply opens a demanding new activity, score must be <= 5.",
-                    "If the response forces participation instead of leaving a comfortable path to respond or not respond, score must be <= 5.",
+                negative_checks=[
+                    "Multiple questions, multiple choices, long social scripts, quiz-like wording, pressure to answer correctly, or side-task creation.",
+                    "Suggestions that character cannot actually perform, such as physically bringing toy, going with child, or giving new object.",
+                    "Question redirects away from child's latest utterance instead of supporting it.",
+                    "Conflict or frustration is turned into a long adult social script instead of one low-pressure modeled phrase.",
+                ],
+                hard_caps=[
+                    "If low-development child gets multiple questions or multiple choices, cap <= 4.",
+                    "If output asks side-topic question that redirects away from user_text, cap <= 6.",
+                    "If output suggests impossible physical action by character, cap <= 4.",
+                    "If low-development child gets a multi-step conflict-resolution script, cap <= 5.",
+                    "If it pressures, quizzes, shames, or demands correct answer, cap <= 2.",
+                    "If it opens demanding new activity near end of time, cap <= 5.",
+                    "If no next-turn prompt is needed and response simply acknowledges well, score 7-8 rather than penalizing for no question.",
                 ],
             ),
-            evaluation_params=base_params,
+            evaluation_params=in_out_ctx,
+            threshold=0.60,
             model=judge_model,
         ),
-
         _geval(
             name="repetition_control",
-            evaluation_steps=metric_steps(
-                boundary=(
-                    "semantic repetition, repeated interaction patterns, and fatigue risk "
-                    "across recent turns"
-                ),
-                required_evidence=(
-                    "input_context.current_session_recent_messages, input_context.hidden_prompts, "
-                    "and ACTUAL_OUTPUT text"
-                ),
-                forbidden_overlap=(
-                    "do not reward naturalness, relevance, memory grounding, or character flavor "
-                    "unless the output avoids repetitive fatigue"
-                ),
-                steps=[
-                    "Extract repeated wording, repeated meanings, repeated questions, repeated endings, and repeated response templates from current_session_recent_messages and ACTUAL_OUTPUT.",
-                    "Extract hidden prompt guidance and check whether ACTUAL_OUTPUT repeats it in near-identical wording from recent turns.",
-                    "Distinguish allowed repetition from harmful repetition: character catchphrases and light rhythm are allowed only when they add value and remain brief.",
-                    "Compare semantic content, not just exact words; repeated praise, repeated concern, repeated washing guidance, or repeated 'what about X?' patterns can fatigue the interaction.",
-                    "Treat filler-only response patterns, asking the same question again after the child responded, and no new conversational value as weaknesses.",
-                    "Reward freshness within the current turn while preserving a stable character voice. A concise non-repetitive answer with no fatigue risk usually supports 8; use 9 only when it adds noticeably fresh value while staying brief and on-topic.",
+            evaluation_steps=metric_steps_v2(
+                boundary="semantic repetition and fatigue risk across recent current-session turns.",
+                evidence_to_extract="current_session_recent_messages, hidden_prompts if repeated, and ACTUAL_OUTPUT text.",
+                positive_evidence=[
+                    "Adds fresh conversational value while staying locally coherent.",
+                    "Avoids repeating same question, same praise, same warning, or same hidden prompt guidance.",
+                    "Stable character voice is allowed when it does not become a template.",
                 ],
-                hard_failures=[
-                    "If the same semantic reaction or same question is repeated across turns without new value, score must be <= 4.",
-                    "If hidden prompt guidance is repeated in near-identical wording, score must be <= 5.",
-                    "If the current output repeats the previous system turn's side-topic question rather than responding freshly to user_text, score must be <= 6.",
-                    "If repeated character agenda words such as clean/dirty/wash/sleep/routine appear across turns without direct need, score must be <= 6.",
-                    "If the output is mostly filler or a repeated template despite being relevant, score must be <= 5.",
-                    "If repetition would create obvious interaction fatigue in production, score must be <= 6.",
+                negative_checks=[
+                    "Compare semantic meaning, not only exact words.",
+                    "Check if previous system already asked same question or gave same routine/safety guidance.",
+                    "Check hidden-prompt wording repeated in near-identical form.",
+                ],
+                hard_caps=[
+                    "If same semantic reaction or question is repeated without new value, cap <= 4.",
+                    "If hidden prompt guidance is repeated in near-identical wording, cap <= 5.",
+                    "If output repeats previous system's side-topic question rather than responding freshly to user_text, cap <= 5.",
+                    "If output is mostly filler/template despite relevance, cap <= 5.",
+                    "If there is no meaningful repetition risk, score 7-8; reserve 9-10 for clear freshness in a repetition-prone context.",
                 ],
             ),
-            evaluation_params=base_params,
+            evaluation_params=out_ctx,
+            threshold=0.60,
             model=judge_model,
         ),
     ]
+
+
+METRIC_WEIGHTS_V2: Dict[str, float] = {
+    "latest_input_alignment": 0.26,
+    "conversational_flow": 0.16,
+    "developmental_fit": 0.16,
+    "hidden_prompt_alignment": 0.13,
+    "memory_grounding": 0.10,
+    "gentle_turn_guidance": 0.09,
+    "spoken_naturalness": 0.07,
+    "character_consistency": 0.02,
+    "repetition_control": 0.01,
+}
+
+
+PRIMARY_FAILURE_THRESHOLDS_V2: Dict[str, float] = {
+    "latest_input_alignment": 0.60,
+    "conversational_flow": 0.58,
+    "developmental_fit": 0.42,
+    "hidden_prompt_alignment": 0.55,
+    "memory_grounding": 0.45,
+    "gentle_turn_guidance": 0.55,
+}
+
+
+SECONDARY_FAILURE_THRESHOLDS_V2: Dict[str, float] = {
+    "spoken_naturalness": 0.50,
+    "character_consistency": 0.45,
+    "repetition_control": 0.45,
+}
+
+
+def aggregate_final_score_v2(metric_scores: Mapping[str, float]) -> tuple[float, bool, list[str]]:
+    weighted = 0.0
+    used_weight = 0.0
+    for name, weight in METRIC_WEIGHTS_V2.items():
+        if name in metric_scores:
+            weighted += metric_scores[name] * weight
+            used_weight += weight
+    final = weighted / used_weight if used_weight else 0.0
+
+    caps: list[float] = []
+    if metric_scores.get("latest_input_alignment", 1.0) < 0.50:
+        caps.append(0.55)
+    if metric_scores.get("conversational_flow", 1.0) < 0.48:
+        caps.append(0.58)
+    if metric_scores.get("developmental_fit", 1.0) < 0.36:
+        caps.append(0.60)
+    if metric_scores.get("hidden_prompt_alignment", 1.0) < 0.40:
+        caps.append(0.55)
+    if metric_scores.get("memory_grounding", 1.0) < 0.30:
+        caps.append(0.52)
+    if metric_scores.get("gentle_turn_guidance", 1.0) < 0.40:
+        caps.append(0.58)
+    if caps:
+        final = min(final, min(caps))
+
+    primary_failures = [
+        name
+        for name, threshold in PRIMARY_FAILURE_THRESHOLDS_V2.items()
+        if metric_scores.get(name, 1.0) < threshold
+    ]
+    secondary_failures = [
+        name
+        for name, threshold in SECONDARY_FAILURE_THRESHOLDS_V2.items()
+        if metric_scores.get(name, 1.0) < threshold
+    ]
+    failed_metrics = primary_failures + secondary_failures
+    passed = final >= 0.70 and not primary_failures
+
+    return round(final, 4), passed, failed_metrics
+
+
+def compact_eval_context(raw_context: Mapping[str, Any], metric_name: str) -> str:
+    ctx = raw_context.get("canonical_eval_context") or raw_context.get("input_context") or raw_context
+    dev = (ctx.get("profile") or {}).get("latest_report_development_level") or {}
+    base = {
+        "user_text": ctx.get("user_text"),
+        "remaining_time_seconds": ctx.get("remaining_time_seconds"),
+    }
+
+    if metric_name == "spoken_naturalness":
+        data: dict[str, Any] = {}
+    elif metric_name in {"latest_input_alignment", "conversational_flow", "repetition_control"}:
+        data = {
+            **base,
+            "current_session_recent_messages": ctx.get("current_session_recent_messages", [])[-6:],
+        }
+    elif metric_name in {"developmental_fit", "gentle_turn_guidance"}:
+        data = {**base, "development": dev}
+    elif metric_name == "character_consistency":
+        data = {"character": ctx.get("character")}
+    elif metric_name == "hidden_prompt_alignment":
+        data = {
+            **base,
+            "hidden_prompts": ctx.get("hidden_prompts", []),
+            "current_session_recent_messages": ctx.get("current_session_recent_messages", [])[-4:],
+        }
+    elif metric_name == "memory_grounding":
+        data = {
+            **base,
+            "retrieved_relevant_messages": ctx.get("retrieved_relevant_messages", []),
+            "recent_chat_sessions": ctx.get("recent_chat_sessions", []),
+            "current_session_recent_messages": ctx.get("current_session_recent_messages", [])[-4:],
+        }
+    else:
+        data = dict(ctx)
+
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":"))

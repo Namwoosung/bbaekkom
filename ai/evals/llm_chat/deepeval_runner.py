@@ -13,7 +13,11 @@ if str(AI_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_ROOT))
 
 from app.core.config import settings
-from evals.llm_chat.deepeval_metrics import build_geval_metrics
+from evals.llm_chat.deepeval_metrics import (
+    aggregate_final_score_v2,
+    build_geval_metrics,
+    compact_eval_context,
+)
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -26,6 +30,7 @@ RESULT_VARIANTS = {
     "basic_prompt": "basic_prompt.json",
 }
 REPORTS_DIR.mkdir(exist_ok=True)
+METRIC_MEASURE_RETRY_COUNT = 2
 
 
 def find_latest_llm_response_dir() -> Path:
@@ -84,7 +89,13 @@ def build_llm_output_result_text(row: dict[str, Any]) -> str:
     return json.dumps(row["llm_output"]["result"], ensure_ascii=False)
 
 
-def build_context(row: dict[str, Any]) -> list[str]:
+def build_context(row: dict[str, Any], metric_name: str | None = None) -> list[str]:
+    if metric_name is not None:
+        return [
+            f"compact_eval_context: {compact_eval_context(row, metric_name)}",
+            f"llm_output_result: {build_llm_output_result_text(row)}",
+        ]
+
     return [
         (
             "canonical_eval_context: "
@@ -98,46 +109,65 @@ def build_context(row: dict[str, Any]) -> list[str]:
     ]
 
 
-def build_test_case(row: dict[str, Any]) -> LLMTestCase:
+def build_test_case(row: dict[str, Any], metric_name: str | None = None) -> LLMTestCase:
+    compact_context = (
+        compact_eval_context(row, metric_name)
+        if metric_name is not None
+        else json.dumps(row["canonical_eval_context"], ensure_ascii=False)
+    )
     return LLMTestCase(
         input=json.dumps(
             {
-                "canonical_eval_context": row["canonical_eval_context"],
-                "variant_generation_llm_input_for_reference_only": row["llm_input"],
+                "canonical_eval_context": compact_context,
             },
             ensure_ascii=False,
         ),
         actual_output=row["llm_output"]["result"]["text"],
-        context=build_context(row),
+        context=build_context(row, metric_name),
     )
 
 
+def measure_metric_with_retry(metric: Any, test_case: LLMTestCase) -> None:
+    last_error: Exception | None = None
+
+    for attempt in range(1, METRIC_MEASURE_RETRY_COUNT + 1):
+        try:
+            metric.measure(test_case)
+            return
+        except Exception as exc:
+            last_error = exc
+            print(
+                f"[WARN] metric retry {attempt}/{METRIC_MEASURE_RETRY_COUNT} "
+                f"failed - metric={metric.name} error={exc}"
+            )
+
+    assert last_error is not None
+    raise last_error
+
+
 def score_case(row: dict[str, Any], metrics: list[Any]) -> dict[str, Any]:
-    test_case = build_test_case(row)
     metric_results = {}
 
     for metric in metrics:
-        metric.measure(test_case)
+        test_case = build_test_case(row, metric.name)
+        measure_metric_with_retry(metric, test_case)
         metric_results[metric.name] = {
             "score": round(float(metric.score), 4),
             "reason": metric.reason,
             "success": bool(metric.success),
         }
 
-    final_score = round(
-        sum(item["score"] for item in metric_results.values()) / len(metric_results),
-        4,
+    final_score, passed, failed_metrics = aggregate_final_score_v2(
+        {
+            metric_name: metric_result["score"]
+            for metric_name, metric_result in metric_results.items()
+        }
     )
-    failed_metrics = [
-        metric_name
-        for metric_name, metric_result in metric_results.items()
-        if not metric_result["success"]
-    ]
 
     return {
         "case_id": row["case_id"],
         "variant": row.get("variant"),
-        "passed": not failed_metrics,
+        "passed": passed,
         "final_score": final_score,
         "failed_metrics": failed_metrics,
         "metrics": metric_results,

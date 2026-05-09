@@ -3,6 +3,7 @@ export type ScreenName =
   | 'Collection'
   | 'Report'
   | 'Profile'
+  | 'ProfileSettings'
   | 'Login'
   | 'ProfileSelect'
   | 'ProfileOnboarding'

@@ -23,7 +23,7 @@ const TAB_ITEMS: TabItem[] = [
 
 function BottomBar({ activeScreen, onTabPress }: BottomBarProps) {
   return (
-    <View className="bg-background-base px-4 pb-4">
+    <View className="border-t border-black/5 bg-transparent px-4 pb-4">
       <View className="rounded-full bg-white p-4">
         <View className="flex-row items-center justify-between">
           {TAB_ITEMS.map((item) => {

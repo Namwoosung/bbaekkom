@@ -27,6 +27,8 @@ class Animation(str, Enum):
     WAVE = "WAVE"
     NOD = "NOD"
     SHAKE = "SHAKE"
+    LAUGHROLL = "LAUGHROLL"
+    HAPPYJUMP = "HAPPYJUMP"
     NONE = "NONE"
 
 

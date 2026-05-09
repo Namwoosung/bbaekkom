@@ -15,7 +15,7 @@ module.exports = {
       colors: {
         // 🎨 Background 계열
         background: {
-          base: '#FFFCEF', // 기본 배경
+          base: '#FFF8DB', // 기본 배경
           warm: '#CBF2FF', // 살짝 색 들어간 배경
           bubble: '#FFF9ED', // 말풍선 배경
           yellow: '#FDF3C0', // 포인트 배경 1

@@ -7,14 +7,37 @@ import GreetingHandAnimation from './GreetingHandAnimation';
 type AnimatedCharacterPreviewProps = {
   character: CharacterDetail | null;
   emotion?: string | null;
+  frameless?: boolean;
   greetingAnimationKey?: number;
 };
 
 function AnimatedCharacterPreview({
   character,
   emotion,
+  frameless = false,
   greetingAnimationKey = 0,
 }: AnimatedCharacterPreviewProps) {
+  if (frameless) {
+    return (
+      <View className="items-center justify-center">
+        <View className="h-80 w-80 items-center justify-center overflow-hidden">
+          <CompositedCharacterArtwork
+            baseImageUrl={
+              character?.baseImageUrl ??
+              character?.baseImage?.imageUrl ??
+              character?.characterImageUrl
+            }
+            emotion={emotion ?? character?.defaultEmotion}
+            faceAssets={character?.faceAssets}
+            facePosition={character?.facePosition}
+            size={288}
+          />
+          <GreetingHandAnimation triggerKey={greetingAnimationKey} />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View className="rounded-2xl bg-white px-4 pb-4 pt-5">
       <View className="items-center">

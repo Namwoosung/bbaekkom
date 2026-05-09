@@ -188,7 +188,11 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
         queryKey: ['characters', selectedProfileId],
       });
       queryClient.invalidateQueries({
-        queryKey: ['character', selectedProfileId, createdCharacter?.characterId],
+        queryKey: [
+          'character',
+          selectedProfileId,
+          createdCharacter?.characterId,
+        ],
       });
       clearSelectedImage();
       navigate('Home');
@@ -258,7 +262,7 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
             <Image
               accessibilityRole="image"
               className="h-full w-full rounded-2xl border-4 border-primary"
-              resizeMode="cover"
+              resizeMode="contain"
               source={{ uri: displayImageUri }}
             />
           ) : (

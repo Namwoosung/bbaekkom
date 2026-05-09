@@ -14,6 +14,10 @@ import { encodePcmToWav } from '../utils/encodePcmToWav';
 
 type TimeoutHandle = ReturnType<typeof setTimeout>;
 
+type StopMonitoringOptions = {
+  commitPendingSpeech?: boolean;
+};
+
 type VADRecorderState = {
   isMonitoring: boolean;
   isRecording: boolean;
@@ -29,14 +33,14 @@ type VADRecorderState = {
   getLastUtteranceWavBytes: () => Uint8Array;
   getRecordedWavBytes: () => Uint8Array;
   startMonitoring: () => Promise<void>;
-  stopMonitoring: () => Promise<void>;
+  stopMonitoring: (options?: StopMonitoringOptions) => Promise<void>;
 };
 
 const SAMPLE_RATE = 16000;
 const FRAME_LENGTH = 512;
 const VOICE_THRESHOLD_DB = -45;
 const PRE_ROLL_DURATION_MS = 500;
-const SILENCE_DURATION_MS = 1500;
+const SILENCE_DURATION_MS = 2600;
 const DEBUG_UPDATE_INTERVAL_MS = 250;
 const RECORDING_WATCHDOG_INTERVAL_MS = 500;
 const PRE_ROLL_MAX_SAMPLES = Math.floor(
@@ -378,10 +382,14 @@ export function useVADRecorder(): VADRecorderState {
     }
   }, [handleFrame, removeListeners, resetSpeechState, startRecordingWatchdog]);
 
-  const stopMonitoring = useCallback(async () => {
+  const stopMonitoring = useCallback(async (options?: StopMonitoringOptions) => {
+    const shouldCommitPendingSpeech = options?.commitPendingSpeech ?? true;
+
     isMonitoringRef.current = false;
     clearRecordingWatchdog();
-    finalizeSpeechRef.current();
+    if (shouldCommitPendingSpeech) {
+      finalizeSpeechRef.current();
+    }
     resetSpeechState();
     removeListeners();
 

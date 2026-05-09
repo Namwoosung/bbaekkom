@@ -253,10 +253,6 @@ export type ChatDetailScreenProps = {
   onBack: () => void;
 };
 
-export type ChatMessageListItemProps = {
-  item: ChatMessage;
-};
-
 export type ChatReportDetailScreenProps = {
   chatSessionId: string | null;
   onBack: () => void;

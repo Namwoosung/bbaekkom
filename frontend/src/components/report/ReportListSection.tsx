@@ -16,12 +16,38 @@ function ReportListSection({
 }: ReportListSectionProps) {
   const weeklyReport = report.weeklyReport;
   const hasReports = report.dailyReports.length > 0 || Boolean(weeklyReport);
+  const reportCount = report.dailyReports.length + (weeklyReport ? 1 : 0);
+  const dateParts = getDateParts(report.date);
 
   return (
     <View className="mt-5 rounded-3xl bg-white px-5 py-5 shadow-sm">
-      <Text className="font-extrabold text-3xl text-black">
-        {formatDateLabel(report.date)}
-      </Text>
+      <View className="flex-row items-center justify-between">
+        <View className="flex-row items-center">
+          <View className="h-16 w-16 items-center justify-center rounded-2xl bg-background-base">
+            <Text className="font-extrabold text-xs text-black/50">
+              {dateParts.month}월
+            </Text>
+            <Text className="font-extrabold text-3xl text-black">
+              {dateParts.day}
+            </Text>
+          </View>
+          <View className="ml-4">
+            <Text className="font-extrabold text-xl text-black">
+              이날의 기록
+            </Text>
+            <Text className="mt-1 font-bold text-sm text-black/45">
+              아이와 나눈 시간을 모았어요
+            </Text>
+          </View>
+        </View>
+        {hasReports ? (
+          <View className="rounded-full bg-background-base px-3.5 py-2">
+            <Text className="font-extrabold text-sm text-black/50">
+              {reportCount}개
+            </Text>
+          </View>
+        ) : null}
+      </View>
 
       {hasReports ? (
         <View className="mt-5 gap-3">
@@ -141,10 +167,13 @@ function ChatReportCard({ item, onPress }: ChatReportCardProps) {
   );
 }
 
-function formatDateLabel(date: string) {
+function getDateParts(date: string) {
   const [, month, day] = date.split('-');
 
-  return `${Number(month)}월 ${Number(day)}일`;
+  return {
+    month: Number(month),
+    day: Number(day),
+  };
 }
 
 function formatRange(start: string, end: string) {

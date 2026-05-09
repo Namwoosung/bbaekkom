@@ -4,6 +4,7 @@ import type { ChatConversationTts } from '../types/conversation';
 
 let currentAudioPath: string | null = null;
 let playbackSubscription: { remove: () => void } | null = null;
+let currentPlaybackResolve: (() => void) | null = null;
 
 function getTtsFileExtension(contentType: string) {
   switch (contentType) {
@@ -46,10 +47,13 @@ async function deleteTempAudioFile(audioPath: string | null) {
 
 export async function stopConversationTts() {
   const audioPathToDelete = currentAudioPath;
+  const resolvePlayback = currentPlaybackResolve;
 
   currentAudioPath = null;
+  currentPlaybackResolve = null;
   playbackSubscription?.remove();
   playbackSubscription = null;
+  resolvePlayback?.();
 
   try {
     SoundPlayer.stop();
@@ -72,23 +76,31 @@ export async function playConversationTts(tts: ChatConversationTts | null) {
 
   await RNFS.writeFile(audioPath, tts.base64, 'base64');
 
-  playbackSubscription = SoundPlayer.addEventListener(
-    'FinishedPlaying',
-    () => {
-      playbackSubscription?.remove();
-      playbackSubscription = null;
+  const playbackPromise = new Promise<void>((resolve) => {
+    currentPlaybackResolve = resolve;
+    playbackSubscription = SoundPlayer.addEventListener(
+      'FinishedPlaying',
+      () => {
+        const resolvePlayback = currentPlaybackResolve;
 
-      if (currentAudioPath === audioPath) {
-        currentAudioPath = null;
-      }
+        currentPlaybackResolve = null;
+        playbackSubscription?.remove();
+        playbackSubscription = null;
 
-      deleteTempAudioFile(audioPath).catch(() => undefined);
-    },
-  );
+        if (currentAudioPath === audioPath) {
+          currentAudioPath = null;
+        }
+
+        deleteTempAudioFile(audioPath).catch(() => undefined);
+        resolvePlayback?.();
+      },
+    );
+  });
 
   try {
     SoundPlayer.playUrl(`file://${audioPath}`);
   } catch (error) {
+    currentPlaybackResolve = null;
     playbackSubscription?.remove();
     playbackSubscription = null;
 
@@ -99,4 +111,6 @@ export async function playConversationTts(tts: ChatConversationTts | null) {
     await deleteTempAudioFile(audioPath);
     throw error;
   }
+
+  await playbackPromise;
 }

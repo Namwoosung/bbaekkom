@@ -93,6 +93,10 @@ export type ProfileScreenProps = {
   navigate: (screen: ScreenName) => void;
 };
 
+export type ProfileSettingsScreenProps = {
+  navigate: (screen: ScreenName) => void;
+};
+
 export type SettingsScreenProps = {
   navigate: (screen: ScreenName) => void;
 };

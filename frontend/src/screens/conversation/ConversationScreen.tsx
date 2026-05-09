@@ -48,8 +48,8 @@ const MISSED_MESSAGES_PAGE_SIZE = 50;
 const MAX_MISSED_MESSAGE_SYNC_PAGES = 10;
 const MIC_ICON = require('../../assets/images/conversation/micIcon.png');
 const MIC_MUTE_ICON = require('../../assets/images/conversation/micMuteICon.png');
-const MIN_AI_SPEAKING_MS = 2600;
-const MAX_AI_SPEAKING_MS = 9000;
+const MIN_VOICE_MESSAGE_BYTES = 44;
+const MIN_VOICE_MESSAGE_DURATION_MS = 800;
 
 type ConversationScreenProps = {
   navigate: (screen: ScreenName) => void;
@@ -63,11 +63,17 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const [isControlsLocked, setIsControlsLocked] = useState(true);
   const [isPinVerifyModalVisible, setIsPinVerifyModalVisible] =
     useState(false);
+  const [isVoiceMonitoringEnabled, setIsVoiceMonitoringEnabled] =
+    useState(true);
   const [pin, setPin] = useState('');
   const [pinErrorMessage, setPinErrorMessage] = useState('');
   const [isCharacterSpeaking, setIsCharacterSpeaking] = useState(false);
   const [greetingAnimationKey, setGreetingAnimationKey] = useState(0);
-  const speakingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSentUtteranceCountRef = useRef(0);
+  const isAwaitingAiResponseRef = useRef(false);
+  const isEndingConversationRef = useRef(false);
+  const isSendingVoiceRef = useRef(false);
+  const isVoiceMonitoringEnabledRef = useRef(true);
   const accessToken = useAuthStore((state) => state.accessToken);
   const profileId = useConversationStore((state) => state.profileId);
   const chatSessionId = useConversationStore((state) => state.chatSessionId);
@@ -77,6 +83,16 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     (state) => state.connectionStatus,
   );
   const recorder = useVADRecorder();
+  const {
+    error: recorderError,
+    getLastUtteranceWavBytes,
+    isMonitoring,
+    isSpeechActive,
+    lastUtteranceDurationMs,
+    startMonitoring,
+    stopMonitoring,
+    utteranceCount,
+  } = recorder;
   const verifyPinMutation = useVerifyPin();
   const messages = useConversationStore((state) => state.messages);
   const errorMessage = useConversationStore((state) => state.errorMessage);
@@ -127,7 +143,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         .flatMap((page) => page.messages)
     : [];
   const historyMessages = mergeMessages(apiHistoryMessages, messages);
-  const visibleErrorMessage = errorMessage ?? recorder.error;
+  const visibleErrorMessage = errorMessage ?? recorderError;
   const areSessionControlsDisabled = !profileId || !chatSessionId;
   const isVoiceButtonDisabled =
     areSessionControlsDisabled || isSendingVoice || isEndingConversation;
@@ -137,7 +153,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const characterFocusMode =
     isCharacterSpeaking || isAwaitingAiResponse || isSendingVoice
       ? 'speaking'
-      : recorder.isMonitoring
+      : isSpeechActive
         ? 'listening'
         : 'free';
   const { characterMotionStyle, handleStageLayout } = useCharacterStageMotion({
@@ -146,12 +162,143 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   });
 
   useEffect(() => {
-    return () => {
-      if (speakingTimerRef.current) {
-        clearTimeout(speakingTimerRef.current);
+    isAwaitingAiResponseRef.current = isAwaitingAiResponse;
+  }, [isAwaitingAiResponse]);
+
+  useEffect(() => {
+    isEndingConversationRef.current = isEndingConversation;
+  }, [isEndingConversation]);
+
+  useEffect(() => {
+    isVoiceMonitoringEnabledRef.current = isVoiceMonitoringEnabled;
+  }, [isVoiceMonitoringEnabled]);
+
+  useEffect(() => {
+    if (
+      !profileId ||
+      !chatSessionId ||
+      !isVoiceMonitoringEnabled ||
+      isAwaitingAiResponse ||
+      isCharacterSpeaking ||
+      isEndingConversation ||
+      isSendingVoice ||
+      isMonitoring
+    ) {
+      return;
+    }
+
+    setErrorMessage(null);
+    startMonitoring().catch(() => undefined);
+  }, [
+    chatSessionId,
+    isAwaitingAiResponse,
+    isCharacterSpeaking,
+    isMonitoring,
+    isEndingConversation,
+    isSendingVoice,
+    isVoiceMonitoringEnabled,
+    profileId,
+    setErrorMessage,
+    startMonitoring,
+  ]);
+
+  useEffect(() => {
+    if (!isAwaitingAiResponse && !isCharacterSpeaking) {
+      return;
+    }
+
+    if (isMonitoring) {
+      stopMonitoring({ commitPendingSpeech: false }).catch(() => undefined);
+    }
+  }, [isAwaitingAiResponse, isCharacterSpeaking, isMonitoring, stopMonitoring]);
+
+  useEffect(() => {
+    if (
+      utteranceCount > lastSentUtteranceCountRef.current &&
+      (isAwaitingAiResponse || isCharacterSpeaking)
+    ) {
+      lastSentUtteranceCountRef.current = utteranceCount;
+    }
+  }, [isAwaitingAiResponse, isCharacterSpeaking, utteranceCount]);
+
+  useEffect(() => {
+    if (
+      !profileId ||
+      !chatSessionId ||
+      utteranceCount === 0 ||
+      utteranceCount === lastSentUtteranceCountRef.current ||
+      isSendingVoiceRef.current ||
+      isAwaitingAiResponse ||
+      isCharacterSpeaking ||
+      isEndingConversation
+    ) {
+      return;
+    }
+
+    const nextUtteranceCount = utteranceCount;
+    const activeProfileId = profileId;
+    const activeChatSessionId = chatSessionId;
+    lastSentUtteranceCountRef.current = nextUtteranceCount;
+
+    let tempWavPath: string | null = null;
+
+    async function sendDetectedVoiceMessage() {
+      try {
+        isSendingVoiceRef.current = true;
+        setIsSendingVoice(true);
+
+        const wavBytes = getLastUtteranceWavBytes();
+        if (
+          wavBytes.byteLength <= MIN_VOICE_MESSAGE_BYTES ||
+          lastUtteranceDurationMs < MIN_VOICE_MESSAGE_DURATION_MS
+        ) {
+          return;
+        }
+
+        if (isMonitoring) {
+          await stopMonitoring({ commitPendingSpeech: false });
+        }
+
+        tempWavPath = await writeTempWavFile(wavBytes);
+
+        await sendConversationMessage({
+          profileId: activeProfileId,
+          chatSessionId: activeChatSessionId,
+          audioUri: tempWavPath,
+          isInterrupted: isAwaitingAiResponseRef.current,
+          accessToken,
+        });
+        setIsAwaitingAiResponse(true);
+      } catch (error) {
+        setErrorMessage(
+          error instanceof Error
+            ? error.message
+            : '음성 메시지 전송에 실패했습니다.',
+        );
+      } finally {
+        if (tempWavPath) {
+          await deleteTempWavFile(tempWavPath);
+        }
+        isSendingVoiceRef.current = false;
+        setIsSendingVoice(false);
       }
-    };
-  }, []);
+    }
+
+    sendDetectedVoiceMessage().catch(() => undefined);
+  }, [
+    accessToken,
+    chatSessionId,
+    isAwaitingAiResponse,
+    isCharacterSpeaking,
+    isEndingConversation,
+    isMonitoring,
+    getLastUtteranceWavBytes,
+    lastUtteranceDurationMs,
+    profileId,
+    setErrorMessage,
+    stopMonitoring,
+    utteranceCount,
+  ]);
 
   useEffect(() => {
     if (!profileId || !chatSessionId) {
@@ -238,18 +385,21 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           setGreetingAnimationKey((key) => key + 1);
         }
         setIsCharacterSpeaking(true);
-        if (speakingTimerRef.current) {
-          clearTimeout(speakingTimerRef.current);
-        }
-        speakingTimerRef.current = setTimeout(() => {
-          setIsCharacterSpeaking(false);
-          speakingTimerRef.current = null;
-        }, getEstimatedSpeakingDuration(completedEvent.system.ttsText));
-        playConversationTts(completedEvent.system.tts).catch(() => {
-          setErrorMessage('음성 재생에 실패했습니다.');
-          setIsCharacterSpeaking(false);
-        });
         setIsAwaitingAiResponse(false);
+        playConversationTts(completedEvent.system.tts)
+          .catch(() => {
+            setErrorMessage('음성 재생에 실패했습니다.');
+          })
+          .finally(() => {
+            setIsCharacterSpeaking(false);
+            if (
+              isVoiceMonitoringEnabledRef.current &&
+              !isEndingConversationRef.current &&
+              !isSendingVoiceRef.current
+            ) {
+              startMonitoring().catch(() => undefined);
+            }
+          });
       },
       onEnd: () => {
         setConnectionStatus('disconnected');
@@ -271,10 +421,6 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
 
     return () => {
       subscription.close();
-      if (speakingTimerRef.current) {
-        clearTimeout(speakingTimerRef.current);
-        speakingTimerRef.current = null;
-      }
       setIsCharacterSpeaking(false);
       stopConversationTts().catch(() => undefined);
     };
@@ -288,6 +434,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     setConversationCharacter,
     setCurrentEmotion,
     setErrorMessage,
+    startMonitoring,
   ]);
 
   async function handleVoiceButtonPress() {
@@ -300,45 +447,23 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       return;
     }
 
-    if (!recorder.isMonitoring) {
-      setErrorMessage(null);
-      await recorder.startMonitoring();
-      return;
-    }
-
-    let tempWavPath: string | null = null;
-
     try {
-      setIsSendingVoice(true);
-      await recorder.stopMonitoring();
+      setErrorMessage(null);
 
-      const wavBytes = recorder.getRecordedWavBytes();
-      if (wavBytes.byteLength <= 44) {
-        setErrorMessage('녹음된 음성이 없습니다.');
+      if (isMonitoring) {
+        setIsVoiceMonitoringEnabled(false);
+        await stopMonitoring({ commitPendingSpeech: false });
         return;
       }
 
-      tempWavPath = await writeTempWavFile(wavBytes);
-
-      await sendConversationMessage({
-        profileId,
-        chatSessionId,
-        audioUri: tempWavPath,
-        isInterrupted: isAwaitingAiResponse,
-        accessToken,
-      });
-      setIsAwaitingAiResponse(true);
+      setIsVoiceMonitoringEnabled(true);
+      await startMonitoring();
     } catch (error) {
       setErrorMessage(
         error instanceof Error
           ? error.message
-          : '음성 메시지 전송에 실패했습니다.',
+          : '마이크 상태를 변경하지 못했습니다.',
       );
-    } finally {
-      if (tempWavPath) {
-        await deleteTempWavFile(tempWavPath);
-      }
-      setIsSendingVoice(false);
     }
   }
 
@@ -401,14 +526,10 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         accessToken,
       });
 
-      if (recorder.isMonitoring) {
-        recorder.stopMonitoring().catch(() => undefined);
+      if (isMonitoring) {
+        stopMonitoring({ commitPendingSpeech: false }).catch(() => undefined);
       }
 
-      if (speakingTimerRef.current) {
-        clearTimeout(speakingTimerRef.current);
-        speakingTimerRef.current = null;
-      }
       setIsCharacterSpeaking(false);
       stopConversationTts().catch(() => undefined);
       navigate('Home');
@@ -484,7 +605,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
 
       <View className="relative z-20 mb-6 h-28 items-center justify-center">
         <Pressable
-          accessibilityLabel={recorder.isMonitoring ? '음소거' : '녹음 시작'}
+          accessibilityLabel={isMonitoring ? '음소거' : '녹음 시작'}
           accessibilityRole="button"
           className={`h-24 w-24 items-center justify-center ${
             isVoiceButtonDisabled ? 'opacity-35' : 'opacity-100'
@@ -496,7 +617,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
             className="h-28 w-28"
             resizeMode="contain"
             source={
-              recorder.isMonitoring && !isVoiceButtonDisabled
+              isMonitoring && !isVoiceButtonDisabled
                 ? MIC_ICON
                 : MIC_MUTE_ICON
             }
@@ -573,15 +694,6 @@ function getEndConversationErrorMessage(error: unknown) {
   return '대화 세션 종료에 실패했습니다.';
 }
 
-function getEstimatedSpeakingDuration(text?: string | null) {
-  const length = text?.trim().length ?? 0;
-  const estimatedMs = MIN_AI_SPEAKING_MS + length * 95;
-
-  return Math.min(
-    Math.max(estimatedMs, MIN_AI_SPEAKING_MS),
-    MAX_AI_SPEAKING_MS,
-  );
-}
 
 function ConversationHistoryModal({
   errorMessage,

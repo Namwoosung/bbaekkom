@@ -196,7 +196,7 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
         </SettingsSection>
 
         <SettingsSection title="서비스 정보">
-          <View className="min-h-16 flex-row items-center justify-between px-8 py-5">
+          <View className="min-h-16 flex-row items-center justify-between bg-white px-8 py-5">
             <Text className="font-bold text-lg text-black">앱 버전</Text>
             <Text className="text-lg text-black/40">v 1.0.0</Text>
           </View>
@@ -224,8 +224,8 @@ function SettingsScreen({ navigate }: SettingsScreenProps) {
 
 function SettingsSection({ title, children }: SettingsSectionProps) {
   return (
-    <View className="mb-6 bg-white py-4">
-      <Text className="mb-3 px-8 font-bold text-lg text-black/30">{title}</Text>
+    <View className="mb-3 bg-white py-4">
+      <Text className="px-8 py-2 font-bold text-lg text-black/30">{title}</Text>
       <View>{children}</View>
     </View>
   );

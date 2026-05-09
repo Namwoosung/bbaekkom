@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, StatusBar, Text, useColorScheme, View } from 'react-native';
+import { Alert, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
   launchImageLibrary,
@@ -21,6 +21,7 @@ import ObjectInAppCameraScreen from './src/screens/object-photo/ObjectInAppCamer
 import ObjectPhotoConfirmScreen from './src/screens/object-photo/ObjectPhotoConfirmScreen';
 import ProfileOnboardingScreen from './src/screens/profile/ProfileOnboardingScreen';
 import ProfileScreen from './src/screens/profile/ProfileScreen';
+import ProfileSettingsScreen from './src/screens/profile/ProfileSettingsScreen';
 import ProfileSelectScreen from './src/screens/profile/ProfileSelectScreen';
 import ReportScreen from './src/screens/report/ReportScreen';
 import ChatDetailScreen from './src/screens/report/ChatDetailScreen';
@@ -39,8 +40,6 @@ import type { ScreenName } from './src/types/navigation';
 import { validateImageAsset } from './src/utils/imageValidation';
 
 function App() {
-  const isDarkMode = useColorScheme() === 'dark';
-
   useEffect(() => {
     initializeGoogleSignIn();
     initializeKakao();
@@ -51,7 +50,7 @@ function App() {
       <QueryProvider>
         <StatusBar
           backgroundColor="#FFFFFF"
-          barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+          barStyle="dark-content"
           hidden={false}
           translucent={false}
         />
@@ -197,7 +196,8 @@ function AppContent() {
     activeScreen !== 'ObjectPhotoConfirm' &&
     activeScreen !== 'WeeklyReportDetail' &&
     activeScreen !== 'ChatReportDetail' &&
-    activeScreen !== 'ChatDetail';
+    activeScreen !== 'ChatDetail' &&
+    activeScreen !== 'ProfileSettings';
 
   const handleSelectedImage = async (image: Asset) => {
     try {
@@ -418,6 +418,8 @@ function CurrentScreen({
       );
     case 'Profile':
       return <ProfileScreen navigate={navigate} />;
+    case 'ProfileSettings':
+      return <ProfileSettingsScreen navigate={navigate} />;
     case 'Settings':
       return <SettingsScreen navigate={navigate} />;
     case 'Conversation':

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { Alert, Pressable, Text, View } from 'react-native';
 import Animated, {
@@ -8,24 +8,15 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import type { ApiResponse } from '../../api/api';
+import SwapIcon from '../../assets/icons/profile/swapIcon.svg';
 import MyPageMenuItem from '../../components/mypage/MyPageMenuItem';
 import ProfileAvatar from '../../components/mypage/ProfileAvatar';
-import ProfileEditModal from '../../components/mypage/ProfileEditModal';
 import { useLogout } from '../../hooks/mypage/useLogout';
 import { useProfileDetail } from '../../hooks/mypage/useProfileDetail';
-import { useUpdateProfile } from '../../hooks/mypage/useUpdateProfile';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
-import type {
-  ProfileColorTone,
-  ProfileScreenProps,
-  UpdateProfileRequest,
-} from '../../types/mypage';
+import type { ProfileColorTone, ProfileScreenProps } from '../../types/mypage';
 
 function ProfileScreen({ navigate }: ProfileScreenProps) {
-  const [isEditModalVisible, setIsEditModalVisible] = useState(false);
-  const [editProfileErrorMessage, setEditProfileErrorMessage] = useState<
-    string | null
-  >(null);
   const opacity = useSharedValue(0);
   const translateY = useSharedValue(20);
 
@@ -37,7 +28,6 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
   } = useSelectedProfile();
   const profileDetailQuery = useProfileDetail(selectedProfileId);
   const logoutMutation = useLogout();
-  const updateProfileMutation = useUpdateProfile();
   const profile = profileDetailQuery.data ?? selectedProfile;
   const profileColorTone = useMemo(() => {
     const profileIndex = profiles.findIndex(
@@ -93,39 +83,6 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
     });
   };
 
-  const handleUpdateProfile = async (payload: UpdateProfileRequest) => {
-    if (!profile) {
-      return;
-    }
-
-    setEditProfileErrorMessage(null);
-
-    try {
-      await updateProfileMutation.mutateAsync({
-        profileId: profile.profileId,
-        payload,
-      });
-      setIsEditModalVisible(false);
-    } catch (error) {
-      setEditProfileErrorMessage(
-        getApiErrorMessage(
-          error,
-          '프로필 수정에 실패했어요. 잠시 후 다시 시도해주세요.',
-        ),
-      );
-    }
-  };
-
-  const handleOpenEditModal = () => {
-    setEditProfileErrorMessage(null);
-    setIsEditModalVisible(true);
-  };
-
-  const handleCloseEditModal = () => {
-    setEditProfileErrorMessage(null);
-    setIsEditModalVisible(false);
-  };
-
   if (isLoading || (profileDetailQuery.isLoading && !profile)) {
     return (
       <View className="flex-1 items-center justify-center bg-background-base px-6">
@@ -173,18 +130,22 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
       <Animated.View className="flex-1" style={animatedStyle}>
         {/* Profile Representative Card */}
         <View>
-          <View className="bg-white p-8">
-            <View className="flex-row items-center justify-between">
+          <View className="bg-white">
+            <View className="flex-row items-center justify-between p-8">
               <Pressable
-                accessibilityLabel="프로필 수정 열기"
+                accessibilityLabel="프로필 변경 열기"
                 accessibilityRole="button"
-                className="flex-row items-center"
-                onPress={handleOpenEditModal}
+                className="mr-4 flex-1 flex-row items-center"
+                onPress={() => navigate('ProfileSelect')}
               >
                 <ProfileAvatar colorTone={profileColorTone} />
-                <View className="ml-5">
+                <View className="ml-5 flex-1">
                   <View className="flex-row items-center">
-                    <Text className="font-extrabold text-3xl text-black">
+                    <Text
+                      className="flex-shrink font-extrabold text-2xl text-black"
+                      ellipsizeMode="tail"
+                      numberOfLines={1}
+                    >
                       {profile.name}
                     </Text>
                     <Text
@@ -195,7 +156,7 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
                       {getGenderIcon(profile.gender)}
                     </Text>
                   </View>
-                  <Text className="mt-1 font-bold text-lg text-black/60">
+                  <Text className="mt-1 font-bold text-base text-black/60">
                     {ageInMonths ?? 0}개월 ({formattedBirthDate}.)
                   </Text>
                 </View>
@@ -206,15 +167,22 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
                 className="h-12 w-12 items-center justify-center rounded-full bg-background-base"
                 onPress={() => navigate('ProfileSelect')}
               >
-                <Text className="font-light text-2xl text-black/40">⇄</Text>
+                <SwapIcon height={24} opacity={0.4} width={24} />
               </Pressable>
+            </View>
+            <View>
+              <MyPageMenuItem
+                label="프로필 설정"
+                onPress={() => navigate('ProfileSettings')}
+                showChevron
+              />
             </View>
           </View>
         </View>
 
         {/* Menu Section */}
         <View className="flex-1">
-          <View className="my-6">
+          <View className="my-3">
             <MyPageMenuItem
               label="리포트 보기"
               onPress={() => navigate('Report')}
@@ -226,7 +194,7 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
               showChevron
             />
           </View>
-          <View>
+          <View className="bg-white">
             <MyPageMenuItem
               label={logoutMutation.isPending ? '로그아웃 중...' : '로그아웃'}
               onPress={logoutMutation.isPending ? undefined : handleLogout}
@@ -235,14 +203,6 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
           </View>
         </View>
       </Animated.View>
-      <ProfileEditModal
-        visible={isEditModalVisible}
-        profile={profile}
-        isSaving={updateProfileMutation.isPending}
-        errorMessage={editProfileErrorMessage}
-        onClose={handleCloseEditModal}
-        onSubmit={handleUpdateProfile}
-      />
     </View>
   );
 }

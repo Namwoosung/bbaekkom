@@ -141,7 +141,7 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
                 <View className="ml-5 flex-1">
                   <View className="flex-row items-center">
                     <Text
-                      className="flex-shrink font-extrabold text-3xl text-black"
+                      className="flex-shrink font-extrabold text-2xl text-black"
                       ellipsizeMode="tail"
                       numberOfLines={1}
                     >
@@ -155,7 +155,7 @@ function ProfileScreen({ navigate }: ProfileScreenProps) {
                       {getGenderIcon(profile.gender)}
                     </Text>
                   </View>
-                  <Text className="mt-1 font-bold text-lg text-black/60">
+                  <Text className="mt-1 font-bold text-base text-black/60">
                     {ageInMonths ?? 0}개월 ({formattedBirthDate}.)
                   </Text>
                 </View>

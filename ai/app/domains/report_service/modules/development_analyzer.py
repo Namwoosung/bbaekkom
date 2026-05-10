@@ -248,8 +248,4 @@ async def analyze_development_status(
         sentence_completeness_pct=round(llm_dev_result.sentence_completeness_pct, 1),
         context_understanding_score=round(llm_dev_result.context_understanding_score, 1),
         development_summary=llm_dev_result.development_summary,
-    ) mlu_score=mlu,
-        sentence_completeness_pct=sentence_completeness_pct,
-        context_understanding_score=context_understanding_score,
-        development_summary=llm_result.development_summary,
     )

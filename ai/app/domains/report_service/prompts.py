@@ -93,6 +93,34 @@ DEVELOPMENT_ANALYSIS_PROMPT = (
     "}}\n"
 )
 
+# ── utterance_filter (development_analyzer) ──────────────────────────
+UTTERANCE_FILTER_PROMPT = (
+    "아래는 자발화 분석을 위해 1차 정제된 아이 발화 목록이야. "
+    "자발화 분석 기준에 따라 MLU-m 계산에 포함할 유효 발화만 선정해줘.\n\n"
+
+    "## 아이 발화 목록 (총 {total}개)\n"
+    "{utterances_text}\n\n"
+
+    "## 분석 제외 대상\n"
+    "- 습관적 간투어 (전체 발화의 10% 이상 등장하는 '음', '어' 등)\n"
+    "- 무의미한 소리\n"
+    "- 자동구: 숫자 세기, 노래 등 외워진 표현\n"
+    "- 불명료한 발화\n\n"
+
+    "## 대등절 처리\n"
+    "연결어미('-고', '-는데', '-며', '-서')로 이어진 절이 3개 이상이면 "
+    "2개 절까지만 하나의 발화로, 나머지는 별도 발화로 분리해서 반환해줘.\n\n"
+
+    "## 유지 대상\n"
+    "- 직접 인용문이 포함된 발화는 분리하지 않음\n"
+    "- 서술어 이후 논항이 따라오는 경우 하나의 발화로 처리\n\n"
+
+    "반드시 아래 JSON 형식만 출력하라. 다른 텍스트는 포함하지 마.\n"
+    "{{\n"
+    "  \"valid_utterances\": [\"발화1\", \"발화2\"]\n"
+    "}}\n"
+)
+
 # ── emotion_analyzer ─────────────────────────────────────────────────
 from app.domains.report_service.constants import EMOTION_LABELS as _EMOTION_LABELS
 

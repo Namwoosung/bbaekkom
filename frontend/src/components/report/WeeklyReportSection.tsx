@@ -11,6 +11,7 @@ import type {
   WeeklyReportSectionProps,
 } from '../../types/report';
 import { formatEmotionName } from '../../utils/report/formatEmotionName';
+import { formatReportDurationSeconds } from '../../utils/report/formatReportDuration';
 import WordCloud from './WordCloud';
 
 const EMOTION_COLORS = ['#FFD21E', '#66D4FF', '#FF859F', '#A9E241'];
@@ -53,7 +54,7 @@ function WeeklyReportSection({ report }: WeeklyReportSectionProps) {
           <View className="w-1/2 items-center border-b border-black/5 pb-5 pt-2">
             <Text className="font-bold text-sm text-black/40">대화 시간</Text>
             <Text className="mt-1 font-extrabold text-xl text-black">
-              {formatDuration(report.totalChatDurationSeconds)}
+              {formatReportDurationSeconds(report.totalChatDurationSeconds)}
             </Text>
           </View>
           <View className="w-1/2 items-center border-r border-black/5 pb-2 pt-5">
@@ -81,7 +82,11 @@ function WeeklyReportSection({ report }: WeeklyReportSectionProps) {
         </Text>
         <View className="mt-4 min-h-48">
           <WordCloud
-            words={Array.isArray(report.keywords.topWords) ? report.keywords.topWords : []}
+            words={
+              Array.isArray(report.keywords.topWords)
+                ? report.keywords.topWords
+                : []
+            }
           />
         </View>
         <Text className="mt-2 text-center font-bold text-sm text-black/50">
@@ -145,7 +150,7 @@ function WeeklyReportSection({ report }: WeeklyReportSectionProps) {
         <DevelopmentBars report={report} />
         <View className="mt-6 rounded-2xl bg-background-base px-4 py-4">
           <Text className="font-regular text-base leading-6 text-black/70">
-          {getSummaryText(report.developmentStatus.developmentSummary)}
+            {getSummaryText(report.developmentStatus.developmentSummary)}
           </Text>
         </View>
       </View>
@@ -427,14 +432,6 @@ function getGuideLabel(category: string) {
   return '가이드';
 }
 
-function formatDuration(seconds: number) {
-  const totalSeconds = Number.isFinite(Number(seconds)) ? Number(seconds) : 0;
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  if (hours > 0) return `${hours}시간 ${minutes}분`;
-  return `${Math.max(1, minutes)}분`;
-}
-
 function getSummaryText(value: unknown) {
   if (typeof value === 'string') {
     return value;
@@ -442,7 +439,9 @@ function getSummaryText(value: unknown) {
 
   if (isSummaryObject(value)) {
     return (
-      value.observation ?? value.guides?.map(getGuideDescription).join('\n') ?? ''
+      value.observation ??
+      value.guides?.map(getGuideDescription).join('\n') ??
+      ''
     );
   }
 
@@ -455,7 +454,9 @@ function isSummaryObject(
   return Boolean(value && typeof value === 'object');
 }
 
-function normalizeGuideContent(content: ParentingGuide['content'] | null | undefined) {
+function normalizeGuideContent(
+  content: ParentingGuide['content'] | null | undefined,
+) {
   if (typeof content === 'string') {
     return {
       observation: content,
@@ -471,20 +472,22 @@ function normalizeGuideContent(content: ParentingGuide['content'] | null | undef
   }
 
   return {
-    observation: typeof content.observation === 'string' ? content.observation : '',
+    observation:
+      typeof content.observation === 'string' ? content.observation : '',
     guides: Array.isArray(content.guides)
       ? content.guides.map(normalizeGuideStep)
       : [],
   };
 }
 
-function normalizeGuideStep(step: ParentingGuideStep | Record<string, unknown>): ParentingGuideStep {
+function normalizeGuideStep(
+  step: ParentingGuideStep | Record<string, unknown>,
+): ParentingGuideStep {
   return {
     step: Number.isFinite(Number(step.step)) ? Number(step.step) : 0,
     title: typeof step.title === 'string' ? step.title : '',
     timing: typeof step.timing === 'string' ? step.timing : '',
-    description:
-      typeof step.description === 'string' ? step.description : '',
+    description: typeof step.description === 'string' ? step.description : '',
   };
 }
 

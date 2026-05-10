@@ -67,14 +67,17 @@ export type ModernPinInputProps = {
 export type ProfileColorTone = 'blue' | 'yellow' | 'pink' | 'green';
 
 export type ProfileAvatarProps = {
+  color?: ProfileColorTone;
   colorTone?: ProfileColorTone;
   faceSize?: 'default' | 'small';
+  size?: number;
   sizeClassName?: string;
 };
 
 export type ProfileFaceIconProps = {
   colorTone: ProfileColorTone;
   faceSize: 'default' | 'small';
+  size?: number;
 };
 
 export type SettingToggleProps = {

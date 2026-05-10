@@ -12,6 +12,7 @@ import Animated, {
 type HappyJumpAnimationProps = {
   children: ReactNode;
   triggerKey: number;
+  variant?: 'conversation' | 'sprite';
 };
 
 const PREPARE_MS = 120;
@@ -30,7 +31,11 @@ const PARTICLE_LAYER_SIZE = 360;
 const PARTICLE_ORIGIN_Y = PARTICLE_LAYER_SIZE / 2 - 56;
 const PARTICLE_LAYER_CENTER_OFFSET_X = 34;
 
-function HappyJumpAnimation({ children, triggerKey }: HappyJumpAnimationProps) {
+function HappyJumpAnimation({
+  children,
+  triggerKey,
+  variant = 'conversation',
+}: HappyJumpAnimationProps) {
   const [isJumping, setIsJumping] = useState(false);
   const translateY = useSharedValue(0);
   const rotate = useSharedValue(0);
@@ -50,19 +55,20 @@ function HappyJumpAnimation({ children, triggerKey }: HappyJumpAnimationProps) {
     scaleX.value = 1;
     scaleY.value = 1;
     particleProgress.value = 0;
+    const jumpScale = variant === 'sprite' ? 0.28 : 1;
 
     translateY.value = withSequence(
-      withTiming(8, { duration: PREPARE_MS, easing: Easing.out(Easing.quad) }),
-      withTiming(-150, { duration: JUMP_UP_MS, easing: Easing.out(Easing.cubic) }),
-      withTiming(4, { duration: LAND_MS, easing: Easing.in(Easing.quad) }),
+      withTiming(8 * jumpScale, { duration: PREPARE_MS, easing: Easing.out(Easing.quad) }),
+      withTiming(-150 * jumpScale, { duration: JUMP_UP_MS, easing: Easing.out(Easing.cubic) }),
+      withTiming(4 * jumpScale, { duration: LAND_MS, easing: Easing.in(Easing.quad) }),
       withTiming(0, { duration: RECOVER_MS, easing: Easing.out(Easing.back(1.7)) }),
-      withTiming(6, { duration: PREPARE_MS, easing: Easing.out(Easing.quad) }),
-      withTiming(-118, { duration: JUMP_UP_MS, easing: Easing.out(Easing.cubic) }),
-      withTiming(3, { duration: LAND_MS, easing: Easing.in(Easing.quad) }),
+      withTiming(6 * jumpScale, { duration: PREPARE_MS, easing: Easing.out(Easing.quad) }),
+      withTiming(-118 * jumpScale, { duration: JUMP_UP_MS, easing: Easing.out(Easing.cubic) }),
+      withTiming(3 * jumpScale, { duration: LAND_MS, easing: Easing.in(Easing.quad) }),
       withTiming(0, { duration: RECOVER_MS, easing: Easing.out(Easing.back(1.5)) }),
-      withTiming(5, { duration: PREPARE_MS, easing: Easing.out(Easing.quad) }),
-      withTiming(-90, { duration: JUMP_UP_MS, easing: Easing.out(Easing.cubic) }),
-      withTiming(2, { duration: LAND_MS, easing: Easing.in(Easing.quad) }),
+      withTiming(5 * jumpScale, { duration: PREPARE_MS, easing: Easing.out(Easing.quad) }),
+      withTiming(-90 * jumpScale, { duration: JUMP_UP_MS, easing: Easing.out(Easing.cubic) }),
+      withTiming(2 * jumpScale, { duration: LAND_MS, easing: Easing.in(Easing.quad) }),
       withTiming(0, { duration: RECOVER_MS, easing: Easing.out(Easing.back(1.4)) }),
     );
     rotate.value = withSequence(
@@ -135,7 +141,15 @@ function HappyJumpAnimation({ children, triggerKey }: HappyJumpAnimationProps) {
     return () => {
       clearTimeout(hideTimer);
     };
-  }, [particleProgress, rotate, scaleX, scaleY, translateY, triggerKey]);
+  }, [
+    particleProgress,
+    rotate,
+    scaleX,
+    scaleY,
+    translateY,
+    triggerKey,
+    variant,
+  ]);
 
   const jumpStyle = useAnimatedStyle(() => ({
     transform: [
@@ -149,7 +163,9 @@ function HappyJumpAnimation({ children, triggerKey }: HappyJumpAnimationProps) {
   return (
     <View style={styles.animationRoot}>
       <Animated.View style={[styles.animationContainer, isJumping ? jumpStyle : null]}>
-        {isJumping ? <HappyJumpParticles progress={particleProgress} /> : null}
+        {isJumping && variant !== 'sprite' ? (
+          <HappyJumpParticles progress={particleProgress} />
+        ) : null}
         <View>{children}</View>
       </Animated.View>
     </View>

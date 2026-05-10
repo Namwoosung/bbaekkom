@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { createHiddenPrompt } from '../../api/character/createHiddenPrompt';
@@ -11,15 +11,12 @@ import { getHiddenPrompts } from '../../api/character/getHiddenPrompts';
 import { updateCharacterName } from '../../api/character/updateCharacterName';
 import { updateHiddenPrompt } from '../../api/character/updateHiddenPrompt';
 import { startConversation } from '../../api/conversation/startConversation';
-import CharacterCard from '../../components/collection/CharacterCard';
 import CharacterDeleteConfirmModal from '../../components/collection/CharacterDeleteConfirmModal';
 import CharacterDetailModal from '../../components/collection/CharacterDetailModal';
-import CharacterLoadingState from '../../components/collection/CharacterLoadingState';
+import CharacterInventoryScreen from '../../components/collection/CharacterInventoryScreen';
 import CharacterNameSetupModal from '../../components/collection/CharacterNameSetupModal';
-import CharacterStateCard from '../../components/collection/CharacterStateCard';
-import CollectionHero from '../../components/collection/CollectionHero';
-import EmptyCharacterState from '../../components/collection/EmptyCharacterState';
 import PinVerifyModal from '../../components/collection/PinVerifyModal';
+import PlazaMainScreen from '../../components/collection/PlazaMainScreen';
 import TimerModal from '../../components/collection/TimerModal';
 import ConversationLoadingScreen from '../../components/conversation/ConversationLoadingScreen';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
@@ -33,16 +30,15 @@ import {
   getCharacterMinutes,
   getPastelCardClassName,
   hasCharacterName,
-  HERO_MESSAGE_TEMPLATES,
-  PASTEL_CARD_CLASS_NAMES,
 } from '../../utils/collection/characterDisplay';
 
 const DEFAULT_TIMER_MINUTES = 15;
 const HIDDEN_PROMPT_LIMIT = 10;
 const HIDDEN_PROMPT_MAX_LENGTH = 300;
 const CONVERSATION_LOADING_MIN_MS = 3000;
+type CollectionViewMode = 'plaza' | 'inventory';
 
-function CollectionScreen({
+function CharacterCollectionScreen({
   navigate,
 }: {
   navigate: (screen: ScreenName) => void;
@@ -51,9 +47,13 @@ function CollectionScreen({
   const setConversation = useConversationStore(
     (state) => state.setConversation,
   );
+  const [viewMode, setViewMode] = useState<CollectionViewMode>('plaza');
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(
     null,
   );
+  const [selectedCharacterSummary, setSelectedCharacterSummary] =
+    useState<CharacterSummary | null>(null);
+  const [isDetailModalVisible, setIsDetailModalVisible] = useState(false);
   const [isDetailSettingsVisible, setIsDetailSettingsVisible] = useState(false);
   const [isPinVerifyModalVisible, setIsPinVerifyModalVisible] = useState(false);
   const [isTimerModalVisible, setIsTimerModalVisible] = useState(false);
@@ -238,33 +238,12 @@ function CollectionScreen({
   }, [charactersQuery.data]);
 
   const friendCount = charactersQuery.data?.totalElements ?? characters.length;
-  const featured = useMemo(() => {
-    if (characters.length === 0) {
-      return {
-        character: undefined,
-        message: '새 친구가 기다리고 있어요',
-        cardClassName: PASTEL_CARD_CLASS_NAMES[0],
-      };
-    }
-
-    const randomIndex = Math.floor(Math.random() * characters.length);
-    const character = characters[randomIndex];
-    const messageIndex = Math.floor(
-      Math.random() * HERO_MESSAGE_TEMPLATES.length,
-    );
-
-    return {
-      character,
-      message: HERO_MESSAGE_TEMPLATES[messageIndex](
-        getCharacterDisplayName(character),
-      ),
-      cardClassName: getPastelCardClassName(randomIndex),
-    };
-  }, [characters]);
   const profileName = selectedProfileQuery.selectedProfile?.name ?? '아이';
-  const selectedCharacter =
-    selectedCharacterQuery.data ??
-    findSelectedCharacter(selectedCharacterId, characters);
+  const selectedCharacter = isDetailModalVisible
+    ? selectedCharacterQuery.data ??
+      selectedCharacterSummary ??
+      findSelectedCharacter(selectedCharacterId, characters)
+    : undefined;
 
   const startConversationMutation = useMutation({
     mutationFn: () => {
@@ -324,14 +303,18 @@ function CollectionScreen({
       return;
     }
 
+    setSelectedCharacterSummary(character ?? null);
     setSelectedCharacterId(characterId);
+    setIsDetailModalVisible(true);
     setIsDetailSettingsVisible(false);
     setPromptActionErrorMessage('');
     setTimerMinutes(minutes ?? DEFAULT_TIMER_MINUTES);
   };
 
   const closeCharacterDetail = () => {
+    setIsDetailModalVisible(false);
     setSelectedCharacterId(null);
+    setSelectedCharacterSummary(null);
     setIsDetailSettingsVisible(false);
     closePinVerifyModal();
     setIsTimerModalVisible(false);
@@ -358,7 +341,10 @@ function CollectionScreen({
   };
 
   useEffect(() => {
+    setViewMode('plaza');
+    setIsDetailModalVisible(false);
     setSelectedCharacterId(null);
+    setSelectedCharacterSummary(null);
     setIsDetailSettingsVisible(false);
     setIsNameSetupModalVisible(false);
     setPendingNameSetupCharacter(null);
@@ -471,89 +457,30 @@ function CollectionScreen({
   }
 
   return (
-    <View className="flex-1 bg-background-base px-6 pt-12">
-      <Text className="text-center font-extrabold text-3xl text-black">
-        캐릭터 도감
-      </Text>
-
-      <ScrollView
-        className="mt-6 flex-1"
-        contentContainerClassName="pb-8"
-        showsVerticalScrollIndicator={false}
-      >
-        <CollectionHero
-          character={featured.character}
-          cardClassName={featured.cardClassName}
-          isLoading={charactersQuery.isLoading}
-          message={featured.message}
-          onPress={() => {
-            if (featured.character) {
-              openCharacterDetail(featured.character.characterId);
-            }
-          }}
+    <View className="flex-1 bg-background-base">
+      {viewMode === 'plaza' ? (
+        <PlazaMainScreen
+          friendCount={friendCount}
+          isError={selectedProfileQuery.isError || charactersQuery.isError}
+          isLoading={selectedProfileQuery.isLoading || charactersQuery.isLoading}
+          onInventoryPress={() => setViewMode('inventory')}
         />
-
-        <View className="mb-4 mt-6 flex-row items-end justify-between px-1">
-          <View>
-            <Text className="font-extrabold text-xl text-black">
-              {profileName}의 사물 친구들
-            </Text>
-            <Text className="mt-1 font-bold text-sm text-black/45">
-              같이 놀 친구를 골라보세요.
-            </Text>
-          </View>
-          <View className="rounded-full bg-white px-4 py-2 shadow-sm">
-            <Text className="font-extrabold text-sm text-black">
-              {friendCount}명
-            </Text>
-          </View>
-        </View>
-
-        {selectedProfileQuery.isLoading ? (
-          <CharacterStateCard
-            description="선택된 아이 프로필을 확인하고 있어요."
-            title="프로필 정보를 불러오는 중이에요"
-          />
-        ) : selectedProfileQuery.isError ? (
-          <CharacterStateCard
-            description="잠시 후 다시 시도해주세요."
-            title="프로필을 불러오지 못했어요."
-            tone="error"
-          />
-        ) : !selectedProfileId ? (
-          <CharacterStateCard
-            description="아이 프로필을 먼저 선택한 뒤 사물 친구들을 확인해 주세요."
-            title="선택된 프로필이 없어요."
-            tone="error"
-          />
-        ) : charactersQuery.isError ? (
-          <CharacterStateCard
-            description="잠시 후 다시 시도해주세요."
-            title="캐릭터를 불러오지 못했어요."
-            tone="error"
-          />
-        ) : charactersQuery.isLoading ? (
-          <CharacterLoadingState />
-        ) : characters.length > 0 ? (
-          <View className="flex-row flex-wrap justify-between gap-y-5">
-            {characters.map((character, index) => (
-              <CharacterCard
-                key={character.characterId}
-                cardClassName={getPastelCardClassName(index)}
-                character={character}
-                onPress={() =>
-                  openCharacterDetail(
-                    character.characterId,
-                    getCharacterMinutes(character),
-                  )
-                }
-              />
-            ))}
-          </View>
-        ) : (
-          <EmptyCharacterState />
-        )}
-      </ScrollView>
+      ) : (
+        <CharacterInventoryScreen
+          characters={characters}
+          friendCount={friendCount}
+          isCharactersError={charactersQuery.isError}
+          isCharactersLoading={charactersQuery.isLoading}
+          isProfileError={selectedProfileQuery.isError}
+          isProfileLoading={selectedProfileQuery.isLoading}
+          onBackToPlaza={() => setViewMode('plaza')}
+          onCharacterPress={(character, minutes) =>
+            openCharacterDetail(character.characterId, minutes)
+          }
+          profileName={profileName}
+          selectedProfileId={selectedProfileId}
+        />
+      )}
 
       <CharacterDetailModal
         cardClassName={getPastelCardClassName(
@@ -660,4 +587,4 @@ function waitForMinimumConversationLoading(startedAt: number) {
   });
 }
 
-export default CollectionScreen;
+export default CharacterCollectionScreen;

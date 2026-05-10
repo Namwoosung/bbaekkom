@@ -1,5 +1,7 @@
 import { Pressable, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import { usePlazaCharacterIdleAnimation } from '../../hooks/collection/usePlazaCharacterIdleAnimation';
 import type { CharacterSummary } from '../../types/character';
 import {
   getCharacterDisplayImageUrl,
@@ -8,6 +10,14 @@ import {
 import CharacterArtwork from './CharacterArtwork';
 
 export type PlazaCharacterLayout = {
+  bounds: {
+    maxX: number;
+    maxY: number;
+    minX: number;
+    minY: number;
+  };
+  centerX: number;
+  centerY: number;
   left: number;
   scale: number;
   top: number;
@@ -17,29 +27,47 @@ export type PlazaCharacterLayout = {
 function PlazaCharacterSprite({
   character,
   layout,
+  nearbyLayouts,
   onPress,
 }: {
   character: CharacterSummary;
   layout: PlazaCharacterLayout;
+  nearbyLayouts: PlazaCharacterLayout[];
   onPress: () => void;
 }) {
+  const animatedStyle = usePlazaCharacterIdleAnimation({
+    baseScale: layout.scale,
+    baseZIndex: layout.zIndex,
+    bounds: layout.bounds,
+    collisionPoints: nearbyLayouts.map((nearbyLayout) => ({
+      x: nearbyLayout.centerX - layout.centerX,
+      y: nearbyLayout.centerY - layout.centerY,
+    })),
+    delay: layout.zIndex * 18,
+    hopHeight: 9 + (layout.zIndex % 3) * 3,
+    perspectiveStrength: 0.0065,
+  });
+
   return (
-    <Pressable
-      accessibilityLabel={`${getCharacterDisplayName(character)} 상세 보기`}
-      accessibilityRole="button"
+    <Animated.View
       className="absolute items-center justify-center"
-      onPress={onPress}
-      style={getContainerStyle(layout)}
+      style={[getContainerStyle(layout), animatedStyle]}
     >
-      {({ pressed }) => (
-        <View className={pressed ? 'scale-95 opacity-80' : ''}>
-          <CharacterArtwork
-            imageUrl={getCharacterDisplayImageUrl(character)}
-            sizeClassName="h-24 w-24"
-          />
-        </View>
-      )}
-    </Pressable>
+      <Pressable
+        accessibilityLabel={`${getCharacterDisplayName(character)} 상세 보기`}
+        accessibilityRole="button"
+        onPress={onPress}
+      >
+        {({ pressed }) => (
+          <View className={pressed ? 'scale-95 opacity-80' : ''}>
+            <CharacterArtwork
+              imageUrl={getCharacterDisplayImageUrl(character)}
+              sizeClassName="h-24 w-24"
+            />
+          </View>
+        )}
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -47,8 +75,6 @@ function getContainerStyle(layout: PlazaCharacterLayout) {
   return {
     left: layout.left,
     top: layout.top,
-    transform: [{ scale: layout.scale }],
-    zIndex: layout.zIndex,
   };
 }
 

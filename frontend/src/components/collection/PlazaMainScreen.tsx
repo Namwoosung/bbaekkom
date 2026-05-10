@@ -73,6 +73,7 @@ function PlazaMainScreen({
               key={character.characterId}
               character={character}
               layout={layouts[index]}
+              nearbyLayouts={layouts.filter((_, layoutIndex) => layoutIndex !== index)}
               onPress={() =>
                 onCharacterPress(character, getCharacterMinutes(character))
               }
@@ -85,7 +86,7 @@ function PlazaMainScreen({
 }
 
 function createPlazaCharacterLayouts(width: number, height: number) {
-  const plazaTop = height * 0.49;
+  const plazaTop = height * 0.46;
   const plazaBottom = height * 0.67;
   const plazaHeight = plazaBottom - plazaTop;
   const spriteSize = 96;
@@ -104,9 +105,27 @@ function createPlazaCharacterLayouts(width: number, height: number) {
   return points.map((point) => {
     const depth = point.y;
     const top = plazaTop + plazaHeight * point.y - spriteSize * 0.5;
+    const left = Math.min(
+      maxLeft,
+      Math.max(0, width * point.x - spriteSize * 0.5),
+    );
+    const centerX = left + spriteSize * 0.5;
+    const centerY = top + spriteSize * 0.5;
+    const minCenterX = spriteSize * 0.5;
+    const maxCenterX = width - spriteSize * 0.5;
+    const minCenterY = plazaTop;
+    const maxCenterY = plazaBottom;
 
     return {
-      left: Math.min(maxLeft, Math.max(0, width * point.x - spriteSize * 0.5)),
+      bounds: {
+        maxX: maxCenterX - centerX,
+        maxY: maxCenterY - centerY,
+        minX: minCenterX - centerX,
+        minY: minCenterY - centerY,
+      },
+      centerX,
+      centerY,
+      left,
       scale: 0.42 + depth * 0.58,
       top,
       zIndex: Math.round(depth * 100),

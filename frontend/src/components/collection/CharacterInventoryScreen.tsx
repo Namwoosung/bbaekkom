@@ -1,7 +1,7 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { CharacterSummary } from '../../types/character';
-import { getCharacterMinutes, getPastelCardClassName } from '../../utils/collection/characterDisplay';
+import { getCharacterMinutes } from '../../utils/collection/characterDisplay';
 import CharacterCard from './CharacterCard';
 import CharacterLoadingState from './CharacterLoadingState';
 import CharacterStateCard from './CharacterStateCard';
@@ -38,7 +38,7 @@ function CharacterInventoryScreen({
           className="rounded-full bg-white px-4 py-2 shadow-sm"
           onPress={onBackToPlaza}
         >
-          <Text className="font-extrabold text-sm text-black/70">
+          <Text className="font-extrabold text-sm" style={styles.backButtonText}>
             광장으로
           </Text>
         </Pressable>
@@ -49,21 +49,17 @@ function CharacterInventoryScreen({
         </View>
       </View>
 
-      <Text className="mt-6 text-center font-extrabold text-3xl text-black">
-        캐릭터 도감
-      </Text>
-
       <ScrollView
         className="mt-6 flex-1"
         contentContainerClassName="pb-8"
         showsVerticalScrollIndicator={false}
       >
-        <View className="mb-4 mt-1 flex-row items-end justify-between px-1">
-          <View>
-            <Text className="font-extrabold text-xl text-black">
+        <View className="mb-4 mt-1 items-center px-1">
+          <View className="items-center">
+            <Text className="text-center font-extrabold text-2xl text-black">
               {profileName}의 사물 친구들
             </Text>
-            <Text className="mt-1 font-bold text-sm text-black/45">
+            <Text className="mt-2 text-center font-bold text-base text-black/45">
               같이 놀 친구를 골라보세요.
             </Text>
           </View>
@@ -96,10 +92,9 @@ function CharacterInventoryScreen({
           <CharacterLoadingState />
         ) : characters.length > 0 ? (
           <View className="flex-row flex-wrap justify-between gap-y-5">
-            {characters.map((character, index) => (
+            {characters.map((character) => (
               <CharacterCard
                 key={character.characterId}
-                cardClassName={getPastelCardClassName(index)}
                 character={character}
                 onPress={() =>
                   onCharacterPress(character, getCharacterMinutes(character))
@@ -116,3 +111,9 @@ function CharacterInventoryScreen({
 }
 
 export default CharacterInventoryScreen;
+
+const styles = StyleSheet.create({
+  backButtonText: {
+    color: '#6EAA74',
+  },
+});

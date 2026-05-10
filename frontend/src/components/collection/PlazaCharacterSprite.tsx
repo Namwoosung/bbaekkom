@@ -8,8 +8,10 @@ import {
   getCharacterDisplayName,
 } from '../../utils/collection/characterDisplay';
 import CharacterArtwork from './CharacterArtwork';
+import SpeechBubble from './SpeechBubble';
 
 export type PlazaCharacterLayout = {
+  bubbleAlign: 'center' | 'left' | 'right';
   bounds: {
     maxX: number;
     maxY: number;
@@ -29,11 +31,13 @@ function PlazaCharacterSprite({
   layout,
   nearbyLayouts,
   onPress,
+  speechBubbleMessage,
 }: {
   character: CharacterSummary;
   layout: PlazaCharacterLayout;
   nearbyLayouts: PlazaCharacterLayout[];
   onPress: () => void;
+  speechBubbleMessage: string | null;
 }) {
   const animatedStyle = usePlazaCharacterIdleAnimation({
     baseScale: layout.scale,
@@ -53,6 +57,11 @@ function PlazaCharacterSprite({
       className="absolute items-center justify-center"
       style={[getContainerStyle(layout), animatedStyle]}
     >
+      <SpeechBubble
+        align={layout.bubbleAlign}
+        message={speechBubbleMessage ?? ''}
+        visible={speechBubbleMessage !== null}
+      />
       <Pressable
         accessibilityLabel={`${getCharacterDisplayName(character)} 상세 보기`}
         accessibilityRole="button"

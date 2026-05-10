@@ -1,5 +1,6 @@
 import { ImageBackground, Pressable, Text, View, useWindowDimensions } from 'react-native';
 
+import { usePlazaSpeechBubbleCycle } from '../../hooks/collection/usePlazaSpeechBubbleCycle';
 import type { CharacterSummary } from '../../types/character';
 import { getCharacterMinutes } from '../../utils/collection/characterDisplay';
 import CharacterStateCard from './CharacterStateCard';
@@ -27,6 +28,9 @@ function PlazaMainScreen({
   const { height, width } = useWindowDimensions();
   const plazaCharacters = characters.slice(0, 8);
   const layouts = createPlazaCharacterLayouts(width, height);
+  const activeBubble = usePlazaSpeechBubbleCycle(
+    plazaCharacters.map((character) => character.characterId),
+  );
 
   return (
     <ImageBackground
@@ -74,6 +78,11 @@ function PlazaMainScreen({
               character={character}
               layout={layouts[index]}
               nearbyLayouts={layouts.filter((_, layoutIndex) => layoutIndex !== index)}
+              speechBubbleMessage={
+                activeBubble?.characterId === character.characterId
+                  ? activeBubble.message
+                  : null
+              }
               onPress={() =>
                 onCharacterPress(character, getCharacterMinutes(character))
               }
@@ -117,6 +126,7 @@ function createPlazaCharacterLayouts(width: number, height: number) {
     const maxCenterY = plazaBottom;
 
     return {
+      bubbleAlign: getBubbleAlign(centerX, width),
       bounds: {
         maxX: maxCenterX - centerX,
         maxY: maxCenterY - centerY,
@@ -131,6 +141,18 @@ function createPlazaCharacterLayouts(width: number, height: number) {
       zIndex: Math.round(depth * 100),
     };
   }) satisfies PlazaCharacterLayout[];
+}
+
+function getBubbleAlign(centerX: number, width: number) {
+  if (centerX < width * 0.24) {
+    return 'left' as const;
+  }
+
+  if (centerX > width * 0.76) {
+    return 'right' as const;
+  }
+
+  return 'center' as const;
 }
 
 export default PlazaMainScreen;

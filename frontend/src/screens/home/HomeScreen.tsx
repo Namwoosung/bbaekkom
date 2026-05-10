@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ScrollView, View } from 'react-native';
 
 import { getRecentCharacter } from '../../api/character/getRecentCharacter';
 import { startConversation } from '../../api/conversation/startConversation';
 import EmptyFriendCard from '../../components/home/EmptyFriendCard';
+import ConversationLoadingScreen from '../../components/conversation/ConversationLoadingScreen';
 import NewFriendCard from '../../components/home/NewFriendCard';
 import ProfileChip from '../../components/home/ProfileChip';
 import RecentCharacterStateCard from '../../components/home/RecentCharacterStateCard';
@@ -15,6 +16,7 @@ import type { ProfileColorTone } from '../../types/mypage';
 import type { ScreenName } from '../../types/navigation';
 
 const DEFAULT_CONVERSATION_MINUTES = 10;
+const CONVERSATION_LOADING_MIN_MS = 3000;
 
 type HomeScreenProps = {
   navigate: (screen: ScreenName) => void;
@@ -24,6 +26,7 @@ function HomeScreen({ navigate }: HomeScreenProps) {
   const setConversation = useConversationStore(
     (state) => state.setConversation,
   );
+  const conversationLoadingStartedAtRef = useRef(0);
   const {
     data: profiles = [],
     selectedProfile,
@@ -55,6 +58,7 @@ function HomeScreen({ navigate }: HomeScreenProps) {
         );
       }
 
+      conversationLoadingStartedAtRef.current = Date.now();
       return startConversation(selectedProfileId, {
         characterId: recentCharacter.characterId,
         requestedTimerMinutes,
@@ -63,16 +67,23 @@ function HomeScreen({ navigate }: HomeScreenProps) {
     onError: (error) => {
       console.log('대화 시작 실패:', error);
     },
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       console.log('대화 시작 성공:', data.chatSessionId);
       setConversation(
         selectedProfileId as number,
         data.chatSessionId,
         data.character ?? recentCharacter,
       );
+      await waitForMinimumConversationLoading(
+        conversationLoadingStartedAtRef.current,
+      );
       navigate('Conversation');
     },
   });
+
+  if (startConversationMutation.isPending) {
+    return <ConversationLoadingScreen character={recentCharacter} />;
+  }
 
   return (
     <View className="flex-1 bg-background-base">
@@ -129,6 +140,15 @@ function HomeScreen({ navigate }: HomeScreenProps) {
 function getProfileTone(index: number): ProfileColorTone {
   const tones: ProfileColorTone[] = ['blue', 'yellow', 'pink', 'green'];
   return tones[index % tones.length];
+}
+
+function waitForMinimumConversationLoading(startedAt: number) {
+  const elapsedMs = Date.now() - startedAt;
+  const remainingMs = Math.max(0, CONVERSATION_LOADING_MIN_MS - elapsedMs);
+
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, remainingMs);
+  });
 }
 
 export default HomeScreen;

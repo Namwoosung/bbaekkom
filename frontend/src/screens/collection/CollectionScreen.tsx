@@ -21,6 +21,7 @@ import CollectionHero from '../../components/collection/CollectionHero';
 import EmptyCharacterState from '../../components/collection/EmptyCharacterState';
 import PinVerifyModal from '../../components/collection/PinVerifyModal';
 import TimerModal from '../../components/collection/TimerModal';
+import ConversationLoadingScreen from '../../components/conversation/ConversationLoadingScreen';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useVerifyPin } from '../../hooks/mypage/useVerifyPin';
 import { useConversationStore } from '../../store/useConversationStore';
@@ -39,6 +40,7 @@ import {
 const DEFAULT_TIMER_MINUTES = 15;
 const HIDDEN_PROMPT_LIMIT = 10;
 const HIDDEN_PROMPT_MAX_LENGTH = 300;
+const CONVERSATION_LOADING_MIN_MS = 3000;
 
 function CollectionScreen({
   navigate,
@@ -71,6 +73,9 @@ function CollectionScreen({
   const [characterNameErrorMessage, setCharacterNameErrorMessage] =
     useState('');
   const [timerMinutes, setTimerMinutes] = useState(DEFAULT_TIMER_MINUTES);
+  const [conversationLoadingCharacter, setConversationLoadingCharacter] =
+    useState<CharacterSummary | null>(null);
+  const conversationLoadingStartedAtRef = useRef(0);
   const selectedProfileQuery = useSelectedProfile();
   const selectedProfileId = selectedProfileQuery.selectedProfileId;
   const verifyPinMutation = useVerifyPin();
@@ -267,12 +272,14 @@ function CollectionScreen({
         throw new Error('대화를 시작할 캐릭터 정보가 없습니다.');
       }
 
+      conversationLoadingStartedAtRef.current = Date.now();
+      setConversationLoadingCharacter(selectedCharacterQuery.data);
       return startConversation(selectedProfileId, {
         characterId: selectedCharacterQuery.data.characterId,
         requestedTimerMinutes: timerMinutes,
       });
     },
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       if (!selectedProfileId || !selectedCharacterQuery.data) {
         return;
       }
@@ -283,7 +290,14 @@ function CollectionScreen({
         data.character ?? selectedCharacterQuery.data,
       );
       closeCharacterDetail();
+      await waitForMinimumConversationLoading(
+        conversationLoadingStartedAtRef.current,
+      );
+      setConversationLoadingCharacter(null);
       navigate('Conversation');
+    },
+    onError: () => {
+      setConversationLoadingCharacter(null);
     },
   });
 
@@ -447,6 +461,14 @@ function CollectionScreen({
       characterId: selectedCharacterId,
     });
   };
+
+  if (startConversationMutation.isPending) {
+    return (
+      <ConversationLoadingScreen
+        character={conversationLoadingCharacter ?? selectedCharacter}
+      />
+    );
+  }
 
   return (
     <View className="flex-1 bg-background-base px-6 pt-12">
@@ -627,6 +649,15 @@ function CollectionScreen({
       />
     </View>
   );
+}
+
+function waitForMinimumConversationLoading(startedAt: number) {
+  const elapsedMs = Date.now() - startedAt;
+  const remainingMs = Math.max(0, CONVERSATION_LOADING_MIN_MS - elapsedMs);
+
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, remainingMs);
+  });
 }
 
 export default CollectionScreen;

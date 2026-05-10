@@ -104,13 +104,9 @@ function CharacterCreationLoadingScreen({
       cancelAnimation(petProgress);
       cancelAnimation(sparkleProgress);
     };
-  }, [
-    floatProgress,
-    glowProgress,
-    peekProgress,
-    petProgress,
-    sparkleProgress,
-  ]);
+    // Shared values are stable Reanimated refs. Start this animation set once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const objectStyle = useAnimatedStyle(() => ({
     transform: [

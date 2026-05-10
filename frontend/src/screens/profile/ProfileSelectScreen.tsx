@@ -22,10 +22,14 @@ import type { ProfileSummary } from '../../types/profile';
 
 type ProfileSelectScreenProps = {
   navigate: (screen: ScreenName) => void;
+  onBack: () => void;
+  showBackButton: boolean;
 };
 
 export default function ProfileSelectScreen({
   navigate,
+  onBack,
+  showBackButton,
 }: ProfileSelectScreenProps) {
   const queryClient = useQueryClient();
   const setSelectedProfileId = useSelectedProfileStore(
@@ -105,15 +109,19 @@ export default function ProfileSelectScreen({
     <View className="relative flex-1 bg-background-base px-6 py-10">
       <View>
         <View className="flex-row items-center justify-between">
-          <Pressable
-            accessibilityLabel="뒤로 가기"
-            accessibilityRole="button"
-            className="h-12 w-12 items-start justify-center"
-            hitSlop={12}
-            onPress={() => navigate('Profile')}
-          >
-            <LeftArrowIcon height={28} width={28} />
-          </Pressable>
+          {showBackButton ? (
+            <Pressable
+              accessibilityLabel="뒤로 가기"
+              accessibilityRole="button"
+              className="h-12 w-12 items-start justify-center"
+              hitSlop={12}
+              onPress={onBack}
+            >
+              <LeftArrowIcon height={28} width={28} />
+            </Pressable>
+          ) : (
+            <View className="h-12 w-12" />
+          )}
 
           <Text className="flex-1 px-2 text-center font-cafe text-xl text-black">
             빼꼼을 시작할 아이는 누구인가요?

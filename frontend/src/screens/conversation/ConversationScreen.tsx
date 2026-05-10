@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import {
@@ -30,6 +30,10 @@ import MessageIcon from '../../assets/icons/conversation/messageIcon.svg';
 import UnlockIcon from '../../assets/icons/conversation/unlockIcon.svg';
 import PinVerifyModal from '../../components/collection/PinVerifyModal';
 import AnimatedCharacterPreview from '../../components/conversation/AnimatedCharacterPreview';
+import BubblePlayground, {
+  BubbleGraphic,
+  type BubbleTarget,
+} from '../../components/conversation/BubblePlayground';
 import ConversationStage from '../../components/conversation/ConversationStage';
 import useCharacterStageMotion from '../../components/conversation/useCharacterStageMotion';
 import { useVerifyPin } from '../../hooks/mypage/useVerifyPin';
@@ -71,6 +75,9 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const [greetingAnimationKey, setGreetingAnimationKey] = useState(0);
   const [happyJumpAnimationKey, setHappyJumpAnimationKey] = useState(0);
   const [laughAnimationKey, setLaughAnimationKey] = useState(0);
+  const [bubbleTarget, setBubbleTarget] = useState<BubbleTarget | null>(null);
+  const [poppedBubbleId, setPoppedBubbleId] = useState<number | null>(null);
+  const [isBubbleModeEnabled, setIsBubbleModeEnabled] = useState(false);
   const lastSentUtteranceCountRef = useRef(0);
   const isAwaitingAiResponseRef = useRef(false);
   const isEndingConversationRef = useRef(false);
@@ -158,9 +165,23 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       : isSpeechActive
         ? 'listening'
         : 'free';
+  const activeBubbleTarget =
+    characterFocusMode === 'free' ? bubbleTarget?.point : null;
+  const handleBubbleTargetReached = useCallback(() => {
+    setPoppedBubbleId((previousPoppedBubbleId) => {
+      if (!bubbleTarget || previousPoppedBubbleId === bubbleTarget.id) {
+        return previousPoppedBubbleId;
+      }
+
+      return bubbleTarget.id;
+    });
+  }, [bubbleTarget]);
   const { characterMotionStyle, handleStageLayout } = useCharacterStageMotion({
     characterSize: 224,
     focusMode: characterFocusMode,
+    interactionTarget: activeBubbleTarget,
+    interactionReachDistance: 144,
+    onInteractionTargetReached: handleBubbleTargetReached,
   });
 
   useEffect(() => {
@@ -594,7 +615,12 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         </View>
       ) : null}
 
-      <View className="flex-1" pointerEvents="box-none">
+      <View className="relative flex-1" pointerEvents="box-none">
+        <BubblePlayground
+          enabled={isBubbleModeEnabled}
+          onTargetChange={setBubbleTarget}
+          poppedBubbleId={poppedBubbleId}
+        />
         <Animated.View pointerEvents="none" style={characterMotionStyle}>
           <AnimatedCharacterPreview
             character={character}
@@ -614,6 +640,21 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       ) : null}
 
       <View className="relative z-20 mb-6 h-28 items-center justify-center">
+        <Pressable
+          accessibilityLabel={
+            isBubbleModeEnabled ? '비눗방울 끄기' : '비눗방울 켜기'
+          }
+          accessibilityRole="button"
+          className={`absolute bottom-0 left-0 h-16 w-16 items-center justify-center rounded-full shadow-sm ${
+            isBubbleModeEnabled ? 'bg-sky-100/95' : 'bg-white/90'
+          }`}
+          onPress={() => setIsBubbleModeEnabled((isEnabled) => !isEnabled)}
+        >
+          <View className="h-11 w-11 items-center justify-center">
+            <BubbleGraphic size={44} />
+          </View>
+        </Pressable>
+
         <Pressable
           accessibilityLabel={isMonitoring ? '음소거' : '녹음 시작'}
           accessibilityRole="button"

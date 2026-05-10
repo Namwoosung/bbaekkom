@@ -18,6 +18,9 @@ type CharacterStageMotionOptions = {
   focusMode: CharacterMotionFocusMode;
   fieldTopRatio?: number;
   fieldBottomRatio?: number;
+  interactionTarget?: CharacterStagePoint | null;
+  interactionReachDistance?: number;
+  onInteractionTargetReached?: () => void;
 };
 
 const DEFAULT_CHARACTER_SIZE = 224;
@@ -25,7 +28,7 @@ const FREE_HOP_MIN_MS = 780;
 const FREE_HOP_MAX_MS = 1180;
 const APPROACH_HOP_MS = 520;
 const DEFAULT_FIELD_TOP_RATIO = 0.24;
-const ENGAGED_X_RATIO = 0.47;
+const ENGAGED_X_RATIO = 0.34;
 const ENGAGED_Y_RATIO = 0.47;
 const DEFAULT_FIELD_BOTTOM_RATIO = ENGAGED_Y_RATIO;
 const ENGAGED_SCALE = 0.72;
@@ -39,6 +42,9 @@ function useCharacterStageMotion({
   focusMode,
   fieldTopRatio = DEFAULT_FIELD_TOP_RATIO,
   fieldBottomRatio = DEFAULT_FIELD_BOTTOM_RATIO,
+  interactionTarget = null,
+  interactionReachDistance = 0,
+  onInteractionTargetReached,
 }: CharacterStageMotionOptions) {
   const [stageSize, setStageSize] = useState<CharacterStageSize>({
     height: 0,
@@ -54,6 +60,7 @@ function useCharacterStageMotion({
   const activeAnimationRef = useRef<Animated.CompositeAnimation | null>(null);
 
   const characterHalfSize = characterSize / 2;
+  const characterVisualRadius = characterSize * 0.64;
   const isEngaged = focusMode !== 'free';
 
   const getFieldTop = useCallback(
@@ -165,6 +172,42 @@ function useCharacterStageMotion({
     clearMoveTimeout(moveTimeoutRef);
     activeAnimationRef.current?.stop();
 
+    if (interactionTarget) {
+      let currentX = currentPointRef.current.x;
+      let currentY = currentPointRef.current.y;
+      let hasReachedInteractionTarget = false;
+      const scaledReachDistance = getScaledReachDistance(interactionTarget);
+      const handleInteractionMove = () => {
+        if (hasReachedInteractionTarget) {
+          return;
+        }
+
+        if (
+          getDistance({ x: currentX, y: currentY }, interactionTarget) <=
+          scaledReachDistance
+        ) {
+          hasReachedInteractionTarget = true;
+          onInteractionTargetReached?.();
+        }
+      };
+      const translateXListenerId = translateX.addListener(({ value }) => {
+        currentX = value;
+        handleInteractionMove();
+      });
+      const translateYListenerId = translateY.addListener(({ value }) => {
+        currentY = value;
+        handleInteractionMove();
+      });
+
+      approachToPoint(interactionTarget, onInteractionTargetReached);
+      return () => {
+        translateX.removeListener(translateXListenerId);
+        translateY.removeListener(translateYListenerId);
+        clearMoveTimeout(moveTimeoutRef);
+        activeAnimationRef.current?.stop();
+      };
+    }
+
     if (!isEngaged) {
       moveFreely();
       return () => {
@@ -200,12 +243,19 @@ function useCharacterStageMotion({
       });
     }
 
-    function approachToPoint(targetPoint: CharacterStagePoint) {
+    function approachToPoint(
+      targetPoint: CharacterStagePoint,
+      onReached?: () => void,
+    ) {
       const startPoint = currentPointRef.current;
       const distance = getDistance(startPoint, targetPoint);
+      const scaledReachDistance = getScaledReachDistance(targetPoint);
+      const targetDistance = Math.max(distance - scaledReachDistance, 0);
+      const targetProgress =
+        distance <= 0 ? 1 : clamp(targetDistance / distance, 0, 1);
       const hopCount = clamp(Math.ceil(distance / 82), 3, 7);
       const approachPoints = Array.from({ length: hopCount }, (_, index) => {
-        const progress = (index + 1) / hopCount;
+        const progress = ((index + 1) / hopCount) * targetProgress;
 
         return {
           x: interpolate(progress, startPoint.x, targetPoint.x),
@@ -213,21 +263,42 @@ function useCharacterStageMotion({
         };
       });
 
-      moveAlongHopPath(approachPoints);
+      moveAlongHopPath(approachPoints, 0, onReached);
     }
 
-    function moveAlongHopPath(points: CharacterStagePoint[], index = 0) {
+    function getScaledReachDistance(targetPoint: CharacterStagePoint) {
+      const baseReachDistance =
+        interactionReachDistance > 0
+          ? interactionReachDistance
+          : characterVisualRadius;
+
+      return (
+        baseReachDistance *
+        getPerspectiveScale(targetPoint.y, stageSize.height, false)
+      );
+    }
+
+    function moveAlongHopPath(
+      points: CharacterStagePoint[],
+      index = 0,
+      onReached?: () => void,
+    ) {
       const point = points[index];
 
       if (!point) {
+        onReached?.();
         return;
       }
 
       moveByHop(point, APPROACH_HOP_MS, () => {
-        moveTimeoutRef.current = setTimeout(
-          () => moveAlongHopPath(points, index + 1),
-          70,
-        );
+        if (index >= points.length - 1) {
+          onReached?.();
+          return;
+        }
+
+        moveTimeoutRef.current = setTimeout(() => {
+          moveAlongHopPath(points, index + 1, onReached);
+        }, 70);
       });
     }
 
@@ -278,8 +349,11 @@ function useCharacterStageMotion({
     getFieldTop,
     getPerspectiveScale,
     hopProgress,
+    interactionTarget,
+    interactionReachDistance,
     isEngaged,
     nearUserPoint,
+    onInteractionTargetReached,
     scale,
     stageSize.height,
     stageSize.width,

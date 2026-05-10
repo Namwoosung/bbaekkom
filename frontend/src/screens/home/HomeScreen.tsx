@@ -46,10 +46,6 @@ function HomeScreen({ navigate }: HomeScreenProps) {
 
     return getProfileTone(profileIndex >= 0 ? profileIndex : 0);
   }, [profiles, selectedProfile?.profileId]);
-  const ageInMonths = useMemo(
-    () => getAgeInMonths(selectedProfile?.birthDate),
-    [selectedProfile?.birthDate],
-  );
 
   const recentCharacterQuery = useQuery({
     queryKey: ['recentCharacter', selectedProfileId],
@@ -173,25 +169,6 @@ function HomeScreen({ navigate }: HomeScreenProps) {
 function getProfileTone(index: number): ProfileColorTone {
   const tones: ProfileColorTone[] = ['blue', 'yellow', 'pink', 'green'];
   return tones[index % tones.length];
-}
-
-function getAgeInMonths(birthDate: string | null | undefined) {
-  if (!birthDate) {
-    return null;
-  }
-
-  const birthday = new Date(birthDate);
-
-  if (Number.isNaN(birthday.getTime())) {
-    return null;
-  }
-
-  const today = new Date();
-  const years = today.getFullYear() - birthday.getFullYear();
-  const months = today.getMonth() - birthday.getMonth();
-  const dayOffset = today.getDate() < birthday.getDate() ? -1 : 0;
-
-  return Math.max(0, years * 12 + months + dayOffset);
 }
 
 export default HomeScreen;

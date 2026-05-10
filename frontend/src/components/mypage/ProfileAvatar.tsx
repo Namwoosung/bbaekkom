@@ -9,23 +9,39 @@ import type {
 } from '../../types/mypage';
 
 function ProfileAvatar({
+  color,
   colorTone = 'yellow',
   faceSize = 'default',
+  size,
   sizeClassName = 'h-28 w-28',
 }: ProfileAvatarProps) {
+  const resolvedColorTone = color ?? colorTone;
+  const avatarSizeStyle = size
+    ? {
+        height: size,
+        width: size,
+      }
+    : undefined;
+
   return (
     <View className="relative">
       {/* Subtle outer shadow layer */}
       <View
-        className={`${sizeClassName} absolute -bottom-1 left-0 rounded-full bg-black/5`}
+        className={`${size ? '' : sizeClassName} absolute -bottom-1 left-0 rounded-full bg-black/5`}
+        style={avatarSizeStyle}
       />
 
       <View
         accessibilityLabel="아이 프로필 캐릭터"
         accessibilityRole="image"
-        className={`${sizeClassName} items-center justify-center overflow-hidden rounded-full border-4 border-white ${PROFILE_BG_CLASS[colorTone]} shadow-sm`}
+        className={`${size ? '' : sizeClassName} items-center justify-center overflow-hidden rounded-full border-4 border-white ${PROFILE_BG_CLASS[resolvedColorTone]} shadow-sm`}
+        style={avatarSizeStyle}
       >
-        <FaceIcon colorTone={colorTone} faceSize={faceSize} />
+        <FaceIcon
+          colorTone={resolvedColorTone}
+          faceSize={faceSize}
+          size={size}
+        />
       </View>
     </View>
   );
@@ -38,8 +54,14 @@ const PROFILE_BG_CLASS: Record<ProfileColorTone, string> = {
   green: 'bg-profile-green',
 };
 
-function FaceIcon({ colorTone, faceSize }: ProfileFaceIconProps) {
-  const size = FACE_ICON_SIZE[faceSize];
+function FaceIcon({
+  colorTone,
+  faceSize,
+  size: avatarSize,
+}: ProfileFaceIconProps) {
+  const size = avatarSize
+    ? getScaledFaceSize(colorTone, avatarSize)
+    : FACE_ICON_SIZE[faceSize];
 
   switch (colorTone) {
     case 'blue':
@@ -67,5 +89,33 @@ const FACE_ICON_SIZE = {
     face3: { height: 34, width: 46 },
   },
 };
+
+function getScaledFaceSize(colorTone: ProfileColorTone, avatarSize: number) {
+  const width = Math.round(avatarSize * 0.86);
+
+  switch (colorTone) {
+    case 'blue':
+    case 'green':
+      return {
+        face1: { height: Math.round(width * (48 / 84)), width },
+        face2: { height: 0, width: 0 },
+        face3: { height: 0, width: 0 },
+      };
+    case 'yellow':
+      return {
+        face1: { height: 0, width: 0 },
+        face2: { height: Math.round(width * (72 / 89)), width },
+        face3: { height: 0, width: 0 },
+      };
+    case 'pink':
+      return {
+        face1: { height: 0, width: 0 },
+        face2: { height: 0, width: 0 },
+        face3: { height: Math.round(width * (69 / 86)), width },
+      };
+    default:
+      return FACE_ICON_SIZE.default;
+  }
+}
 
 export default ProfileAvatar;

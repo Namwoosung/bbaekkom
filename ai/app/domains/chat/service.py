@@ -15,9 +15,11 @@ from app.domains.chat.cache import (
     find_chat_session_context,
     save_chat_session_context,
 )
+from app.domains.chat.embedding import CHAT_EMBEDDING_MODEL, create_chat_message_embeddings
 from app.domains.chat.generation import generate_chat_reply
 from app.domains.chat.repository import (
     find_all_session_messages,
+    insert_chat_message_embeddings,
     insert_processed_chat_messages,
     update_finalized_chat_session,
     upsert_chat_session,
@@ -100,13 +102,23 @@ async def process_chat_message(
         )
         tts_latency_ms = _elapsed_ms(tts_start_time)
 
-        await insert_processed_chat_messages(
+        saved_messages = await insert_processed_chat_messages(
             db=db,
             chat_session_id=chat_session_id,
             user_text=user_text,
             system_text=generation.text,
             response_latency_ms=generation.metrics.latency_ms,
             is_interrupted=is_interrupted,
+        )
+        message_embeddings = await create_chat_message_embeddings(
+            [message.content for message in saved_messages]
+        )
+        await insert_chat_message_embeddings(
+            db=db,
+            messages=saved_messages,
+            character_id=context.character.character_id,
+            embeddings=message_embeddings,
+            embedding_model=CHAT_EMBEDDING_MODEL,
         )
         await db.commit()
 

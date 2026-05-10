@@ -180,18 +180,18 @@ function GreetingHandAnimation({ triggerKey }: GreetingHandAnimationProps) {
   return (
     <View
       pointerEvents="none"
-      className="absolute -right-5 top-12 h-36 w-36 items-center justify-center"
+      className="absolute -right-8 top-6 h-48 w-48 items-center justify-center"
     >
       <Animated.Image
-        className="absolute h-36 w-36"
+        className="absolute h-48 w-48"
         resizeMode="contain"
         source={SMOKE_ASSET}
         style={smokeStyle}
       />
-      <Animated.View className="h-32 w-32 items-center justify-end" style={handStyle}>
-        <Animated.View className="h-24 w-24" style={handWaveStyle}>
+      <Animated.View className="h-44 w-44 items-center justify-end" style={handStyle}>
+        <Animated.View className="h-32 w-32" style={handWaveStyle}>
           <Animated.Image
-            className="h-24 w-24"
+            className="h-32 w-32"
             resizeMode="contain"
             source={HAND_ASSET}
           />

@@ -1,20 +1,33 @@
-import { ImageBackground, Pressable, Text, View } from 'react-native';
+import { ImageBackground, Pressable, Text, View, useWindowDimensions } from 'react-native';
 
+import type { CharacterSummary } from '../../types/character';
+import { getCharacterMinutes } from '../../utils/collection/characterDisplay';
 import CharacterStateCard from './CharacterStateCard';
+import PlazaCharacterSprite, {
+  type PlazaCharacterLayout,
+} from './PlazaCharacterSprite';
 
 const plazaBackground = require('../../assets/images/collection/backgound.png');
 
 function PlazaMainScreen({
+  characters,
   friendCount,
   isError,
   isLoading,
+  onCharacterPress,
   onInventoryPress,
 }: {
+  characters: CharacterSummary[];
   friendCount: number;
   isError: boolean;
   isLoading: boolean;
+  onCharacterPress: (character: CharacterSummary, minutes?: number | null) => void;
   onInventoryPress: () => void;
 }) {
+  const { height, width } = useWindowDimensions();
+  const plazaCharacters = characters.slice(0, 8);
+  const layouts = createPlazaCharacterLayouts(width, height);
+
   return (
     <ImageBackground
       className="flex-1"
@@ -54,10 +67,51 @@ function PlazaMainScreen({
               tone="error"
             />
           </View>
+        ) : plazaCharacters.length > 0 ? (
+          plazaCharacters.map((character, index) => (
+            <PlazaCharacterSprite
+              key={character.characterId}
+              character={character}
+              layout={layouts[index]}
+              onPress={() =>
+                onCharacterPress(character, getCharacterMinutes(character))
+              }
+            />
+          ))
         ) : null}
       </View>
     </ImageBackground>
   );
+}
+
+function createPlazaCharacterLayouts(width: number, height: number) {
+  const plazaTop = height * 0.49;
+  const plazaBottom = height * 0.67;
+  const plazaHeight = plazaBottom - plazaTop;
+  const spriteSize = 96;
+  const maxLeft = Math.max(0, width - spriteSize);
+  const points = [
+    { x: 0.5, y: 0.02 },
+    { x: 0.22, y: 0.16 },
+    { x: 0.78, y: 0.24 },
+    { x: 0.38, y: 0.38 },
+    { x: 0.64, y: 0.5 },
+    { x: 0.12, y: 0.62 },
+    { x: 0.86, y: 0.76 },
+    { x: 0.5, y: 0.9 },
+  ];
+
+  return points.map((point) => {
+    const depth = point.y;
+    const top = plazaTop + plazaHeight * point.y - spriteSize * 0.5;
+
+    return {
+      left: Math.min(maxLeft, Math.max(0, width * point.x - spriteSize * 0.5)),
+      scale: 0.42 + depth * 0.58,
+      top,
+      zIndex: Math.round(depth * 100),
+    };
+  }) satisfies PlazaCharacterLayout[];
 }
 
 export default PlazaMainScreen;

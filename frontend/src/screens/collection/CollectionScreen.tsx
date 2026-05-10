@@ -460,9 +460,13 @@ function CharacterCollectionScreen({
     <View className="flex-1 bg-background-base">
       {viewMode === 'plaza' ? (
         <PlazaMainScreen
+          characters={characters}
           friendCount={friendCount}
           isError={selectedProfileQuery.isError || charactersQuery.isError}
           isLoading={selectedProfileQuery.isLoading || charactersQuery.isLoading}
+          onCharacterPress={(character, minutes) =>
+            openCharacterDetail(character.characterId, minutes)
+          }
           onInventoryPress={() => setViewMode('inventory')}
         />
       ) : (

@@ -485,8 +485,12 @@ function toImageAsset(photo: PhotoFile): Asset {
 
 const styles = StyleSheet.create({
   guideDimOverlay: {
-    ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
   },
 });
 

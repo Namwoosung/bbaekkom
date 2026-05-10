@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Image, Pressable, Text, TextInput, View } from 'react-native';
+import {
+  Alert,
+  Animated,
+  Image,
+  type LayoutChangeEvent,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 
@@ -10,10 +19,10 @@ import type { ApiResponse } from '../../api/api';
 import CompositedCharacterArtwork from '../../components/character/CompositedCharacterArtwork';
 import DetailHeader from '../../components/common/DetailHeader';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
-import { useImageUploadModalStore } from '../../store/useImageUploadModalStore';
 import { useObjectPhotoStore } from '../../store/useObjectPhotoStore';
-import type { CharacterPage } from '../../types/character';
+import type { CharacterPage, ObjectCandidate } from '../../types/character';
 import type { ScreenName } from '../../types/navigation';
+import CharacterCreationLoadingScreen from './CharacterCreationLoadingScreen';
 
 const MAX_CHARACTER_NAME_LENGTH = 20;
 
@@ -30,7 +39,6 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
   const [characterName, setCharacterName] = useState('');
   const requestedImageKeyRef = useRef<string | null>(null);
   const queryClient = useQueryClient();
-  const openImageUploadModal = useImageUploadModalStore((state) => state.open);
   const candidate = useObjectPhotoStore((state) => state.candidate);
   const createdCharacter = useObjectPhotoStore(
     (state) => state.createdCharacter,
@@ -219,7 +227,7 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
   const isCreatingCharacter = characterMutation.isPending;
   const isSavingName = nameMutation.isPending;
   const isBusy = isCheckingCandidate || isCreatingCharacter || isSavingName;
-  const displayImageUri = candidate?.previewImageUrl ?? selectedImage?.uri;
+  const displayImageUri = selectedImage?.uri ?? candidate?.previewImageUrl;
   const hasCandidate = Boolean(candidate);
   const hasCreatedCharacter = Boolean(createdCharacter);
   const trimmedName = characterName.trim();
@@ -242,36 +250,48 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
     navigate('Home');
   }
 
+  function handleRetakePress() {
+    clearSelectedImage();
+    navigate('ObjectInAppCamera');
+  }
+
+  if (isCreatingCharacter) {
+    return <CharacterCreationLoadingScreen imageUri={displayImageUri} />;
+  }
+
   return (
     <View className="flex-1 bg-background-base">
       <DetailHeader title="캐릭터 생성" onBack={handleBackHomePress} />
 
       <View className="flex-1 bg-background-base px-6 pb-9 pt-10">
-        <View className="flex-1 items-center justify-center overflow-hidden bg-background-base">
-          {createdCharacter ? (
-            <CompositedCharacterArtwork
-              baseImageUrl={
-                createdCharacter.baseImage?.imageUrl ??
-                createdCharacter.characterImageUrl
-              }
-              faceAssets={createdCharacter.faceAssets}
-              facePosition={createdCharacter.facePosition}
-              size={320}
+        <View className="flex-1">
+          <View className="relative flex-1">
+            <View
+              className="absolute inset-0 rounded-[28px]"
+              style={HARD_SHADOW_OFFSET}
             />
-          ) : displayImageUri ? (
-            <Image
-              accessibilityRole="image"
-              className="h-full w-full rounded-2xl border-4 border-primary"
-              resizeMode="contain"
-              source={{ uri: displayImageUri }}
-            />
-          ) : (
-            <View className="h-full w-full items-center justify-center">
-              <Text className="font-bold text-lg text-black/50">
-                선택된 사진이 없어요
-              </Text>
+            <View className="flex-1 overflow-hidden rounded-[28px] bg-white p-3">
+              {createdCharacter ? (
+                <View className="h-full w-full items-center justify-center rounded-3xl bg-background-base">
+                  <CompositedCharacterArtwork
+                    baseImageUrl={
+                      createdCharacter.baseImage?.imageUrl ??
+                      createdCharacter.characterImageUrl
+                    }
+                    faceAssets={createdCharacter.faceAssets}
+                    facePosition={createdCharacter.facePosition}
+                    size={320}
+                  />
+                </View>
+              ) : (
+                <ObjectCandidatePreview
+                  candidate={selectedImage?.uri ? candidate : null}
+                  imageUri={displayImageUri}
+                  isCheckingCandidate={isCheckingCandidate}
+                />
+              )}
             </View>
-          )}
+          </View>
         </View>
 
         <View className="relative mt-8">
@@ -289,6 +309,11 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
                 isSavingName,
               })}
             </Text>
+            {!createdCharacter && hasCandidate ? (
+              <Text className="mt-3 text-center font-bold text-sm leading-6 text-black/45">
+                표시된 영역이 맞으면 바로 새 친구를 만들 수 있어요.
+              </Text>
+            ) : null}
 
             {createdCharacter ? (
               <View className="mt-5 rounded-xl bg-primary/20 px-4 py-5">
@@ -309,7 +334,7 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
               </View>
             ) : null}
 
-            <View className="mt-8 w-full items-stretch gap-5">
+            <View className="mt-8 w-full items-stretch gap-4">
               {hasCreatedCharacter ? (
                 <ConfirmActionButton
                   disabled={!canSaveName}
@@ -319,16 +344,14 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
                 />
               ) : (
                 <>
-                  <ConfirmActionButton
-                    disabled={isBusy}
-                    label="다시 업로드"
-                    onPress={openImageUploadModal}
-                    variant="muted"
-                  />
                   {hasCandidate ? (
                     <ConfirmActionButton
                       disabled={isBusy}
-                      label={isCreatingCharacter ? '캐릭터 생성 중...' : '확정'}
+                      label={
+                        isCreatingCharacter
+                          ? '캐릭터 생성 중...'
+                          : '이 사물로 만들기'
+                      }
                       onPress={handleConfirmPress}
                       variant="primary"
                     />
@@ -340,6 +363,12 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
                       variant="primary"
                     />
                   )}
+                  <ConfirmActionButton
+                    disabled={isBusy}
+                    label="다시 촬영하기"
+                    onPress={handleRetakePress}
+                    variant="secondary"
+                  />
                 </>
               )}
             </View>
@@ -359,7 +388,7 @@ function ConfirmActionButton({
   disabled?: boolean;
   label: string;
   onPress: () => void;
-  variant: 'muted' | 'primary';
+  variant: 'primary' | 'secondary';
 }) {
   return (
     <Pressable
@@ -377,15 +406,242 @@ function ConfirmActionButton({
                 ? 'bg-button-yellowPressed'
                 : 'bg-primary'
               : pressed || disabled
-                ? 'bg-zinc-400'
-                : 'bg-zinc-300'
+                ? 'border-2 border-zinc-300 bg-zinc-100'
+                : 'border-2 border-zinc-300 bg-white'
           }`}
         >
-          <Text className="font-extrabold text-lg text-black">{label}</Text>
+          <Text
+            className={`font-extrabold text-lg ${
+              variant === 'primary' ? 'text-black' : 'text-black/65'
+            }`}
+          >
+            {label}
+          </Text>
         </View>
       )}
     </Pressable>
   );
+}
+
+function ObjectCandidatePreview({
+  candidate,
+  imageUri,
+  isCheckingCandidate,
+}: {
+  candidate: ObjectCandidate | null;
+  imageUri?: string | null;
+  isCheckingCandidate: boolean;
+}) {
+  const [previewLayout, setPreviewLayout] = useState({
+    height: 0,
+    width: 0,
+  });
+  const overlayBox = getObjectCandidateOverlayBox(candidate, previewLayout);
+
+  function handleLayout(event: LayoutChangeEvent) {
+    const { height, width } = event.nativeEvent.layout;
+    setPreviewLayout({ height, width });
+  }
+
+  if (!imageUri) {
+    return (
+      <View className="h-full w-full items-center justify-center rounded-3xl bg-white">
+        <Text className="font-bold text-lg text-black/50">
+          선택된 사진이 없어요
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View
+      className="relative h-full w-full overflow-hidden rounded-3xl bg-black"
+      onLayout={handleLayout}
+    >
+      <Image
+        accessibilityRole="image"
+        className="h-full w-full"
+        resizeMode="contain"
+        source={{ uri: imageUri }}
+      />
+
+      {overlayBox ? (
+        <>
+          <View
+            className="absolute bg-black/55"
+            style={{
+              height: overlayBox.top,
+              left: 0,
+              right: 0,
+              top: 0,
+            }}
+          />
+          <View
+            className="absolute bg-black/55"
+            style={{
+              bottom: 0,
+              left: 0,
+              right: 0,
+              top: overlayBox.top + overlayBox.height,
+            }}
+          />
+          <View
+            className="absolute bg-black/55"
+            style={{
+              height: overlayBox.height,
+              left: 0,
+              top: overlayBox.top,
+              width: overlayBox.left,
+            }}
+          />
+          <View
+            className="absolute bg-black/55"
+            style={{
+              height: overlayBox.height,
+              left: overlayBox.left + overlayBox.width,
+              right: 0,
+              top: overlayBox.top,
+            }}
+          />
+          <View
+            className="absolute rounded-2xl border-4 border-primary"
+            style={{
+              height: overlayBox.height,
+              left: overlayBox.left,
+              top: overlayBox.top,
+              width: overlayBox.width,
+            }}
+          >
+            <View className="absolute -left-1 -top-1 h-7 w-7 rounded-tl-2xl border-l-4 border-t-4 border-white" />
+            <View className="absolute -right-1 -top-1 h-7 w-7 rounded-tr-2xl border-r-4 border-t-4 border-white" />
+            <View className="absolute -bottom-1 -left-1 h-7 w-7 rounded-bl-2xl border-b-4 border-l-4 border-white" />
+            <View className="absolute -bottom-1 -right-1 h-7 w-7 rounded-br-2xl border-b-4 border-r-4 border-white" />
+          </View>
+          <View
+            className="absolute rounded-full bg-primary px-4 py-2"
+            style={{
+              left: Math.max(16, overlayBox.left),
+              top: Math.max(16, overlayBox.top - 48),
+            }}
+          >
+            <Text className="font-extrabold text-sm text-black">
+              여기를 찾았어요
+            </Text>
+          </View>
+        </>
+      ) : (
+        <View className="absolute inset-0 items-center justify-center bg-black/35 px-8">
+          <View className="rounded-3xl bg-white px-6 py-5">
+            <Text className="text-center font-extrabold text-base text-black">
+              {isCheckingCandidate
+                ? '사진 속 사물을 찾고 있어요'
+                : '표시할 사물 영역이 없어요'}
+            </Text>
+            {isCheckingCandidate ? (
+              <LoadingDots />
+            ) : null}
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function LoadingDots() {
+  const dotOpacitiesRef = useRef([
+    new Animated.Value(0.35),
+    new Animated.Value(0.35),
+    new Animated.Value(0.35),
+  ]);
+  const dotOpacities = dotOpacitiesRef.current;
+
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.stagger(
+        180,
+        dotOpacities.map((opacity) =>
+          Animated.sequence([
+            Animated.timing(opacity, {
+              duration: 280,
+              toValue: 1,
+              useNativeDriver: true,
+            }),
+            Animated.timing(opacity, {
+              duration: 280,
+              toValue: 0.35,
+              useNativeDriver: true,
+            }),
+          ]),
+        ),
+      ),
+    );
+
+    animation.start();
+
+    return () => animation.stop();
+  }, [dotOpacities]);
+
+  return (
+    <View className="mt-4 flex-row justify-center gap-2">
+      {dotOpacities.map((opacity, index) => (
+        <Animated.View
+          key={index}
+          className="h-2 w-2 rounded-full bg-primary"
+          style={{ opacity }}
+        />
+      ))}
+    </View>
+  );
+}
+
+function getObjectCandidateOverlayBox(
+  candidate: ObjectCandidate | null,
+  layout: { height: number; width: number },
+) {
+  if (!candidate || layout.width <= 0 || layout.height <= 0) {
+    return null;
+  }
+
+  const imageWidth = candidate.originalImageWidth || candidate.imageWidth;
+  const imageHeight = candidate.originalImageHeight || candidate.imageHeight;
+  const box = candidate.originalBoundingBox ?? candidate.boundingBox;
+
+  if (
+    imageWidth <= 0 ||
+    imageHeight <= 0 ||
+    box.width <= 0 ||
+    box.height <= 0
+  ) {
+    return null;
+  }
+
+  const imageAspectRatio = imageWidth / imageHeight;
+  const layoutAspectRatio = layout.width / layout.height;
+  const renderedImageWidth =
+    layoutAspectRatio > imageAspectRatio
+      ? layout.height * imageAspectRatio
+      : layout.width;
+  const renderedImageHeight =
+    layoutAspectRatio > imageAspectRatio
+      ? layout.height
+      : layout.width / imageAspectRatio;
+  const imageLeft = (layout.width - renderedImageWidth) / 2;
+  const imageTop = (layout.height - renderedImageHeight) / 2;
+  const left = imageLeft + (box.x / imageWidth) * renderedImageWidth;
+  const top = imageTop + (box.y / imageHeight) * renderedImageHeight;
+  const width = (box.width / imageWidth) * renderedImageWidth;
+  const height = (box.height / imageHeight) * renderedImageHeight;
+
+  return {
+    height: clamp(height, 0, Math.max(0, layout.height - top)),
+    left: clamp(left, 0, layout.width),
+    top: clamp(top, 0, layout.height),
+    width: clamp(width, 0, Math.max(0, layout.width - left)),
+  };
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
 }
 
 function getStatusText({
@@ -418,7 +674,7 @@ function getStatusText({
   }
 
   if (hasCandidate) {
-    return '이 이미지로 친구를 만들어볼까요?';
+    return '이 사물로 새 친구를 만들까요?';
   }
 
   return '확인할 수 있는 사물을 찾지 못했어요';

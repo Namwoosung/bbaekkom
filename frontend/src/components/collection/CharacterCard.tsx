@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { CharacterDetail, CharacterSummary } from '../../types/character';
 import {
@@ -9,23 +9,20 @@ import {
 import CharacterArtwork from './CharacterArtwork';
 
 function CharacterCard({
-  cardClassName,
   character,
   onPress,
 }: {
-  cardClassName: string;
   character: CharacterSummary | CharacterDetail;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      className="w-[48%] rounded-3xl border border-black/5 bg-white p-3 shadow-sm"
+      className="rounded-3xl border border-black/5 bg-white p-3 shadow-sm"
+      style={styles.card}
       onPress={onPress}
     >
-      <View
-        className={`aspect-square items-center justify-center overflow-hidden rounded-3xl ${cardClassName}`}
-      >
+      <View className="aspect-square items-center justify-center overflow-visible rounded-3xl">
         <CharacterArtwork
           imageUrl={getCharacterDisplayImageUrl(character)}
           sizeClassName="h-40 w-40"
@@ -47,3 +44,9 @@ function CharacterCard({
 }
 
 export default CharacterCard;
+
+const styles = StyleSheet.create({
+  card: {
+    width: '48.25%',
+  },
+});

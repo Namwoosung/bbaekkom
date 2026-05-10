@@ -15,8 +15,7 @@ import asyncio
 import json
 import logging
 import re
-from datetime import date, datetime
-from pathlib import Path
+from datetime import date
 
 from kiwipiepy import Kiwi
 from openai import AsyncOpenAI
@@ -133,31 +132,6 @@ def _rule_preprocess(utterances: list[str]) -> list[str]:
     return result
 
 
-_EVAL_DIR = Path(__file__).parents[4] / "evals" / "report_service" / "reports"
-
-
-def _write_eval_report(utterance_records: list[dict], mlu: float, rule_pct: float) -> None:
-    try:
-        _EVAL_DIR.mkdir(parents=True, exist_ok=True)
-        now = datetime.now()
-        filename = now.strftime("%Y%m%d_%H%M%S") + "_compute_rule_metrics.json"
-        report = {
-            "timestamp": now.isoformat(),
-            "summary": {
-                "total_utterances": len(utterance_records),
-                "mlu_score": mlu,
-                "rule_sentence_completeness_pct": round(rule_pct, 1),
-            },
-            "utterances": utterance_records,
-        }
-        (_EVAL_DIR / filename).write_text(
-            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
-        logger.info(f"형태소 분석 결과 저장: {_EVAL_DIR / filename}")
-    except Exception as e:
-        logger.warning(f"형태소 분석 결과 파일 저장 실패: {e}")
-
-
 def _compute_rule_metrics(utterances: list[str]) -> tuple[float, float]:
     """
     MLU-m과 Rule 기반 문장 완성도를 단일 Kiwi 루프에서 계산합니다.
@@ -166,10 +140,7 @@ def _compute_rule_metrics(utterances: list[str]) -> tuple[float, float]:
     Returns:
         (mlu_score, rule_sentence_completeness_pct) 튜플.
     """
-    utterance_records: list[dict] = []
-
     if not utterances:
-        _write_eval_report(utterance_records, mlu=0.0, rule_pct=0.0)
         return 0.0, 0.0
 
     total_morphemes = 0
@@ -178,22 +149,12 @@ def _compute_rule_metrics(utterances: list[str]) -> tuple[float, float]:
     for utt in utterances:
         tokens = _kiwi.tokenize(utt)
         content_tokens = [t for t in tokens if t.tag not in _PUNCTUATION_TAGS]
-        has_predicate = any(t.tag.startswith("V") for t in content_tokens)
         total_morphemes += len(content_tokens)
-        if has_predicate:
+        if any(t.tag.startswith("V") for t in content_tokens):
             predicate_count += 1
-        utterance_records.append({
-            "text": utt,
-            "morphemes": [{"surface": t.form, "tag": t.tag} for t in content_tokens],
-            "morpheme_count": len(content_tokens),
-            "has_predicate": has_predicate,
-        })
 
     mlu = round(min(total_morphemes / len(utterances), _MLU_CAP), 2)
     rule_pct = (predicate_count / len(utterances)) * 100
-
-    _write_eval_report(utterance_records, mlu=mlu, rule_pct=rule_pct)
-
     return mlu, rule_pct
 
 

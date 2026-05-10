@@ -61,9 +61,10 @@ async def _analyze_development(request: ReportRequest) -> DevelopmentStatus:
         for session in request.chat_history
         for msg in session.messages
     ]
-    result = await analyze_development_status(conversation)
+    result = await analyze_development_status(conversation, request.birth_date)
     return DevelopmentStatus(
         mlu_score=result.mlu_score,
+        mlu_peer_avg_score=result.mlu_peer_avg_score,
         sentence_completeness_pct=result.sentence_completeness_pct,
         context_understanding_score=result.context_understanding_score,
         development_summary=result.development_summary,

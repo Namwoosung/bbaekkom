@@ -1,8 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Image, Pressable, ScrollView, Text, View, Modal } from 'react-native';
-import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View, Modal } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import { getProfiles } from '../../api/profile/getProfiles';
 import { selectProfile } from '../../api/profile/selectProfile';
+import LeftArrowIcon from '../../assets/icons/arrow/leftArrowIcon.svg';
 import PlusButtonIcon from '../../assets/icons/profile/addProfile.svg';
 import Face1Icon from '../../assets/icons/profile/face1.svg';
 import Face2Icon from '../../assets/icons/profile/face2.svg';
@@ -27,6 +35,7 @@ export default function ProfileSelectScreen({
     null,
   );
   const deleteProfileMutation = useDeleteProfile();
+  const mascotTranslateY = useSharedValue(0);
 
   const { data: profiles = [], isLoading } = useQuery({
     queryKey: ['profiles'],
@@ -68,6 +77,21 @@ export default function ProfileSelectScreen({
 
   const isDeleting = deleteProfileMutation.isPending;
 
+  useEffect(() => {
+    mascotTranslateY.value = withRepeat(
+      withTiming(-14, {
+        duration: 900,
+        easing: Easing.inOut(Easing.quad),
+      }),
+      -1,
+      true,
+    );
+  }, [mascotTranslateY]);
+
+  const mascotAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: mascotTranslateY.value }],
+  }));
+
   const confirmDelete = () => {
     if (profileToDelete) {
       deleteProfileMutation.mutate(profileToDelete.profileId, {
@@ -78,26 +102,39 @@ export default function ProfileSelectScreen({
   };
 
   return (
-    <View className="relative flex-1 bg-background-base px-6 pb-6 pt-8">
-      <View className="absolute -left-16 -top-16 h-64 w-64 rounded-full bg-[#FFF0E0] opacity-60" />
-      <View className="absolute -right-20 top-1/4 h-48 w-48 rounded-full bg-[#E5F4FF] opacity-60" />
-      <View className="absolute -left-12 bottom-1/4 h-40 w-40 rounded-full bg-[#F3E8FF] opacity-60" />
+    <View className="relative flex-1 bg-background-base px-6 py-10">
+      <View>
+        <View className="flex-row items-center justify-between">
+          <Pressable
+            accessibilityLabel="뒤로 가기"
+            accessibilityRole="button"
+            className="h-12 w-12 items-start justify-center"
+            hitSlop={12}
+            onPress={() => navigate('Profile')}
+          >
+            <LeftArrowIcon height={28} width={28} />
+          </Pressable>
 
-      <View className="items-center">
-        <Text className="px-6 text-center font-bold text-xl text-black">
-          빼꼼을 시작할 아이는 누구인가요?
-        </Text>
+          <Text className="flex-1 px-2 text-center font-cafe text-xl text-black">
+            빼꼼을 시작할 아이는 누구인가요?
+          </Text>
 
-        <Image
-          source={require('../../assets/images/brand/appLogo.png')}
-          className="mt-3 h-56 w-56"
-          resizeMode="contain"
-        />
+          <View className="h-12 w-12" />
+        </View>
+
+        <View className="items-center">
+          <Animated.Image
+            source={require('../../assets/images/mascot/mascot-fire-wave.png')}
+            className="mt-3 h-48 w-48"
+            resizeMode="contain"
+            style={mascotAnimatedStyle}
+          />
+        </View>
       </View>
 
       <ScrollView
-        className="mt-10 flex-1"
-        contentContainerClassName="pb-6"
+        className="mt-8 flex-1"
+        contentContainerClassName="grow pb-6"
         showsVerticalScrollIndicator={false}
       >
         {isLoading ? (
@@ -125,7 +162,7 @@ export default function ProfileSelectScreen({
             {profiles.length < 4 ? (
               <Pressable
                 accessibilityRole="button"
-                className="h-40 w-[48%] items-center justify-center rounded-2xl bg-white"
+                className="h-60 w-[48%] items-center justify-center rounded-2xl bg-white"
                 onPress={() => navigate('ProfileOnboarding')}
               >
                 <PlusButtonIcon height={56} width={56} />
@@ -200,7 +237,7 @@ function ProfileCard({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled }}
-      className={`relative h-40 w-[48%] rounded-2xl p-4 ${CARD_BG_CLASS[colorTone]} ${
+      className={`relative h-60 w-[48%] rounded-2xl p-4 ${CARD_BG_CLASS[colorTone]} ${
         disabled ? 'opacity-60' : 'opacity-100'
       }`}
       disabled={disabled}

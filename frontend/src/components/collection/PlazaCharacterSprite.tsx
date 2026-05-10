@@ -2,13 +2,19 @@ import { Pressable, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { usePlazaCharacterIdleAnimation } from '../../hooks/collection/usePlazaCharacterIdleAnimation';
+import { usePlazaSpecialActionCycle } from '../../hooks/collection/usePlazaSpecialActionCycle';
 import type { CharacterSummary } from '../../types/character';
 import {
   getCharacterDisplayImageUrl,
   getCharacterDisplayName,
 } from '../../utils/collection/characterDisplay';
 import CharacterArtwork from './CharacterArtwork';
+import PlazaSurpriseAnimation from './PlazaSurpriseAnimation';
+import PlazaWiggleAnimation from './PlazaWiggleAnimation';
 import SpeechBubble from './SpeechBubble';
+import GreetingHandAnimation from '../conversation/GreetingHandAnimation';
+import HappyJumpAnimation from '../conversation/HappyJumpAnimation';
+import LaughRollAnimation from '../conversation/LaughRollAnimation';
 
 export type PlazaCharacterLayout = {
   bubbleAlign: 'center' | 'left' | 'right';
@@ -51,6 +57,7 @@ function PlazaCharacterSprite({
     hopHeight: 9 + (layout.zIndex % 3) * 3,
     perspectiveStrength: 0.0065,
   });
+  const specialAction = usePlazaSpecialActionCycle(character.characterId);
 
   return (
     <Animated.View
@@ -69,9 +76,49 @@ function PlazaCharacterSprite({
       >
         {({ pressed }) => (
           <View className={pressed ? 'scale-95 opacity-80' : ''}>
-            <CharacterArtwork
-              imageUrl={getCharacterDisplayImageUrl(character)}
-              sizeClassName="h-24 w-24"
+            <HappyJumpAnimation
+              triggerKey={
+                specialAction.action === 'happyJump'
+                  ? specialAction.triggerKey
+                  : 0
+              }
+              variant="sprite"
+            >
+              <LaughRollAnimation
+                triggerKey={
+                  specialAction.action === 'laughRoll'
+                    ? specialAction.triggerKey
+                    : 0
+                }
+                variant="sprite"
+              >
+                <PlazaWiggleAnimation
+                  triggerKey={
+                    specialAction.action === 'wiggle'
+                      ? specialAction.triggerKey
+                      : 0
+                  }
+                >
+                  <PlazaSurpriseAnimation
+                    triggerKey={
+                      specialAction.action === 'surprise'
+                        ? specialAction.triggerKey
+                        : 0
+                    }
+                  >
+                    <CharacterArtwork
+                      imageUrl={getCharacterDisplayImageUrl(character)}
+                      sizeClassName="h-24 w-24"
+                    />
+                  </PlazaSurpriseAnimation>
+                </PlazaWiggleAnimation>
+              </LaughRollAnimation>
+            </HappyJumpAnimation>
+            <GreetingHandAnimation
+              placement="sprite"
+              triggerKey={
+                specialAction.action === 'wave' ? specialAction.triggerKey : 0
+              }
             />
           </View>
         )}

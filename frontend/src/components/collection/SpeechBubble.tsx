@@ -32,33 +32,35 @@ function SpeechBubble({
 
   return (
     <Animated.View
-      className={`absolute -top-12 z-50 max-w-40 rounded-3xl border border-white/70 bg-white/95 px-3 py-2 shadow-sm ${getAlignClassName(
+      className={`absolute -top-12 z-50 flex-row ${getWrapperClassName(
         align,
       )}`}
       pointerEvents="none"
-      style={animatedStyle}
+      style={[animatedStyle, { width: 260 }]}
     >
-      <Text
-        className="text-center font-extrabold text-xs leading-4 text-[#3F5F2C]"
-        numberOfLines={2}
-      >
-        {message}
-      </Text>
-      <View className="absolute -bottom-1 left-1/2 h-3 w-3 -translate-x-1 rotate-45 bg-white/95" />
+      <View className="max-w-[250px] rounded-3xl border border-white/70 bg-white/95 px-3 py-2 shadow-sm">
+        <Text
+          className="text-center font-extrabold text-xs leading-4 text-[#3F5F2C]"
+          numberOfLines={2}
+        >
+          {message}
+        </Text>
+        <View className="absolute -bottom-1 left-1/2 h-3 w-3 -translate-x-1 rotate-45 bg-white/95" />
+      </View>
     </Animated.View>
   );
 }
 
-function getAlignClassName(align: 'center' | 'left' | 'right') {
+function getWrapperClassName(align: 'center' | 'left' | 'right') {
   if (align === 'left') {
-    return 'left-0';
+    return 'left-0 justify-start';
   }
 
   if (align === 'right') {
-    return 'right-0';
+    return 'right-0 justify-end';
   }
 
-  return 'self-center';
+  return 'self-center justify-center';
 }
 
 export default SpeechBubble;

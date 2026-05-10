@@ -94,6 +94,7 @@ class EmotionState(BaseModel):
 # 언어 발달 지표
 class DevelopmentStatus(BaseModel):
     mlu_score: float = Field(description="형태소 기준 평균 발화 길이 (MLU-m), Max 10.0. 10.0 이상은 10.0으로 저장되며 UI에서 '10.0+'로 표시")
+    mlu_peer_avg_score: Optional[float] = Field(default=None, description="또래 평균 MLU-m. 72개월 이상은 10.0(UI: '10+'), 24개월 미만은 null")
     sentence_completeness_pct: float = Field(description="완전한 문장 사용 비율 (%)")
     context_understanding_score: float = Field(description="문맥 이해 점수 (0.0 ~ 5.0)")
     development_summary: str = Field(description="이번 주 언어 발달 상태 요약")

@@ -22,6 +22,7 @@ import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useObjectPhotoStore } from '../../store/useObjectPhotoStore';
 import type { CharacterPage, ObjectCandidate } from '../../types/character';
 import type { ScreenName } from '../../types/navigation';
+import CharacterCreationLoadingScreen from './CharacterCreationLoadingScreen';
 
 const MAX_CHARACTER_NAME_LENGTH = 20;
 
@@ -252,6 +253,10 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
   function handleRetakePress() {
     clearSelectedImage();
     navigate('ObjectInAppCamera');
+  }
+
+  if (isCreatingCharacter) {
+    return <CharacterCreationLoadingScreen imageUri={displayImageUri} />;
   }
 
   return (

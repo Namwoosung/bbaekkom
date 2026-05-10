@@ -1,113 +1,125 @@
-import type { ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import RightArrowIcon from '../../assets/icons/arrow/rightArrowIcon.svg';
 import type { CharacterDetail } from '../../types/character';
-import { getCharacterDisplayName } from '../../utils/collection/characterDisplay';
 import CharacterArtwork from '../collection/CharacterArtwork';
 
-const HARD_SHADOW_OFFSET = {
-  backgroundColor: 'rgba(0, 0, 0, 0.25)',
-  transform: [{ translateY: 4 }],
-};
-
 type RecentObjectCardProps = {
+  cardWidth: number;
   recentCharacter: CharacterDetail;
   isStartingConversation: boolean;
   onStartConversationPress: () => void;
 };
 
 function RecentObjectCard({
+  cardWidth,
   recentCharacter,
   isStartingConversation,
   onStartConversationPress,
 }: RecentObjectCardProps) {
-  const objectLabel = recentCharacter.objectName
-    ? `${recentCharacter.objectName} 친구`
-    : '최근 대화한 친구';
-  const characterName = getCharacterDisplayName(recentCharacter);
+  const recentCharacterWithLegacyField = recentCharacter as CharacterDetail & {
+    thumnailImageUrl?: string | null;
+  };
+  const thumbnailImageUrl =
+    recentCharacter.thumbnailImageUrl ??
+    recentCharacterWithLegacyField.thumnailImageUrl ??
+    null;
+  const characterName = recentCharacter.characterName ?? '친구';
+  const actionLabel = isStartingConversation ? '준비 중...' : '대화하러 가기';
 
   return (
-    <View className="pt-8">
-      <View className="relative h-[264px] rounded-[32px] bg-primary">
-        <HardShadowBox
-          className="absolute -top-8 left-0 right-[52px] h-[50px]"
-          surfaceClassName="items-center justify-center rounded-[24px] bg-white"
-        >
-          <Text className="font-bold font-cafe text-[24px] leading-[34px] tracking-[1.2px] text-black">
-            최근 대화한 친구
-          </Text>
-        </HardShadowBox>
-
-        <HardShadowBox
-          className="absolute bottom-[26px] left-[19px] h-[192px] w-[192px]"
-          surfaceClassName="items-center justify-center overflow-hidden rounded-full bg-[#FFFDF5]"
-        >
-          <CharacterArtwork
-            imageUrl={recentCharacter.characterImageUrl}
-            sizeClassName="h-[162px] w-[162px]"
-          />
-        </HardShadowBox>
-
-        <HardShadowBox
-          className="absolute right-[26px] top-[48px] h-[120px] w-[150px]"
-          surfaceClassName="justify-center rounded-[24px] rounded-bl-none bg-background-bubble px-[18px]"
-        >
-          <Text
-            className="font-cafe font-extrabold text-xl leading-7 tracking-[1px] text-[#554200]"
-            numberOfLines={2}
-          >
-            안녕!{`\n`}나랑 놀자
-          </Text>
-          <Text
-            className="mt-1 font-bold text-xs leading-5 text-[#7A6A40]"
-            numberOfLines={1}
-          >
-            {isStartingConversation ? '대화 준비 중...' : objectLabel}
-          </Text>
-        </HardShadowBox>
-
-        <Pressable
-          accessibilityLabel={`${characterName}와 대화하러 가기`}
-          accessibilityRole="button"
-          className="absolute bottom-6 right-[26px] h-11 w-[150px] overflow-hidden rounded-[22px]"
-          disabled={isStartingConversation}
-          onPress={onStartConversationPress}
-        >
-          {({ pressed }) => (
-            <View
-              className={`h-full items-center justify-center rounded-[22px] bg-white ${
-                pressed || isStartingConversation ? 'opacity-70' : 'opacity-100'
-              }`}
-            >
-              <Text className="font-bold font-cafe text-base leading-6 text-[#554200]">
-                {isStartingConversation ? '준비 중...' : '대화하러 가기'}
-              </Text>
-            </View>
+    <View className="items-center" style={{ width: cardWidth }}>
+      <View className="mt-20 w-full" style={styles.heroFrame}>
+        <View style={styles.heroBackground} />
+        <View style={styles.ovalWrapper}>
+          <View style={styles.oval} />
+        </View>
+        <View style={styles.thumbnailWrapper}>
+          {thumbnailImageUrl ? (
+            <Image
+              className="h-[275px] w-[275px]"
+              resizeMode="contain"
+              source={{ uri: thumbnailImageUrl }}
+            />
+          ) : (
+            <CharacterArtwork
+              imageUrl={recentCharacter.characterImageUrl}
+              sizeClassName="h-[275px] w-[275px]"
+            />
           )}
-        </Pressable>
+        </View>
       </View>
+
+      <Text className="mt-11 text-center font-cafe text-[44px] leading-[58px] text-black">
+        최근{`\n`}대화한 친구
+      </Text>
+      <Text
+        className="mt-4 text-center font-regular text-lg leading-7 text-black"
+        numberOfLines={1}
+      >
+        {characterName}이랑 대화하러 가요!
+      </Text>
+      <Pressable
+        accessibilityLabel={`${characterName}와 대화하러 가기`}
+        accessibilityRole="button"
+        className="mt-7 h-[68px] w-full overflow-hidden rounded-full border border-black/5 bg-white"
+        disabled={isStartingConversation}
+        onPress={onStartConversationPress}
+      >
+        {({ pressed }) => (
+          <View
+            className={`h-full w-full flex-row items-center justify-center ${
+              pressed || isStartingConversation ? 'opacity-70' : 'opacity-100'
+            }`}
+          >
+            <Text className="font-cafe text-lg leading-7 text-black">
+              {actionLabel}
+            </Text>
+            <RightArrowIcon height={24} width={24} />
+          </View>
+        )}
+      </Pressable>
     </View>
   );
 }
 
-function HardShadowBox({
-  children,
-  className,
-  surfaceClassName,
-}: {
-  children: ReactNode;
-  className: string;
-  surfaceClassName: string;
-}) {
-  return (
-    <View className={className}>
-      <View
-        className={`absolute inset-0 ${surfaceClassName}`}
-        style={HARD_SHADOW_OFFSET}
-      />
-      <View className={`absolute inset-0 ${surfaceClassName}`}>{children}</View>
-    </View>
-  );
-}
+const styles = StyleSheet.create({
+  heroBackground: {
+    backgroundColor: '#FEDA33',
+    borderColor: 'rgba(0, 0, 0, 0.05)',
+    borderRadius: 32,
+    borderWidth: 1,
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
+  heroFrame: {
+    height: 246,
+    position: 'relative',
+  },
+  oval: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 64,
+    height: 114,
+    width: 250,
+  },
+  ovalWrapper: {
+    alignItems: 'center',
+    bottom: 15,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+  },
+  thumbnailWrapper: {
+    alignItems: 'center',
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: -13,
+    zIndex: 10,
+  },
+});
 
 export default RecentObjectCard;

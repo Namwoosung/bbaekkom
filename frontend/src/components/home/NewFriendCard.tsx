@@ -1,38 +1,51 @@
 import { Image, Pressable, Text, View } from 'react-native';
 
+import RightArrowIcon from '../../assets/icons/arrow/rightArrowIcon.svg';
+
 const CAMERA_IMAGE = require('../../assets/images/home/camera.png');
 
-function NewFriendCard({ onPress }: { onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      className="mt-6 overflow-hidden rounded-[32px] bg-white shadow-sm"
-      onPress={onPress}
-    >
-      {({ pressed }) => (
-        <View className={pressed ? 'opacity-80' : 'opacity-100'}>
-          <View className="bg-tertiary h-[232px] items-center justify-center overflow-hidden">
-            <View className="absolute bottom-6 left-12 size-16 rounded-full bg-primary" />
-            <Image
-              className="h-[210px] w-[270px]"
-              resizeMode="contain"
-              source={CAMERA_IMAGE}
-            />
-          </View>
+type NewFriendCardProps = {
+  cardWidth: number;
+  onPress: () => void;
+};
 
-          <View className="bg-white px-7 pb-7 pt-6">
-            <Text className="font-cafe text-[32px] leading-[44px] text-black">
-              새로운 친구 찾기
+function NewFriendCard({ cardWidth, onPress }: NewFriendCardProps) {
+  return (
+    <View className="items-center" style={{ width: cardWidth }}>
+      <View className="mt-20 h-[246px] w-full items-center justify-center overflow-visible rounded-[32px] bg-tertiary">
+        <View className="absolute bottom-12 left-6 size-16 rounded-full bg-primary" />
+        <Image
+          className="absolute -top-16 h-[292px] w-[330px]"
+          resizeMode="contain"
+          source={CAMERA_IMAGE}
+        />
+      </View>
+
+      <Text className="mt-10 text-center font-cafe text-[44px] leading-[58px] text-black">
+        새로운{`\n`}친구 찾기
+      </Text>
+      <Text className="mt-4 text-center font-cafeAir text-lg leading-7 text-black">
+        사물을 찍어서 친구를 만들어보아요!
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        className="mt-7 h-[68px] w-full overflow-hidden rounded-full border border-black/5 bg-white"
+        onPress={onPress}
+      >
+        {({ pressed }) => (
+          <View
+            className={`h-full w-full flex-row items-center justify-center ${
+              pressed ? 'opacity-70' : 'opacity-100'
+            }`}
+          >
+            <Text className="font-cafe text-lg leading-7 text-black">
+              친구 만들러 가기
             </Text>
-            <View className="mt-1 flex-row items-center justify-between">
-              <Text className="flex-1 font-regular text-[15px] leading-6 text-black">
-                사물을 찍어서 친구를 만들어보아요!
-              </Text>
-            </View>
+            <RightArrowIcon height={24} width={24} />
           </View>
-        </View>
-      )}
-    </Pressable>
+        )}
+      </Pressable>
+    </View>
   );
 }
 

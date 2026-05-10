@@ -72,11 +72,10 @@ function PlazaCharacterSprite({
       <Pressable
         accessibilityLabel={`${getCharacterDisplayName(character)} 상세 보기`}
         accessibilityRole="button"
-        onPress={onPress}
+        onPress={() => setTimeout(onPress, 0)}
       >
-        {({ pressed }) => (
-          <View className={pressed ? 'scale-95 opacity-80' : ''}>
-            <HappyJumpAnimation
+        <View>
+          <HappyJumpAnimation
               triggerKey={
                 specialAction.action === 'happyJump'
                   ? specialAction.triggerKey
@@ -121,7 +120,6 @@ function PlazaCharacterSprite({
               }
             />
           </View>
-        )}
       </Pressable>
     </Animated.View>
   );

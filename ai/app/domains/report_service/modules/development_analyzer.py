@@ -1,21 +1,22 @@
 """
 언어 발달 지표 분석 모듈.
 
-현재 
+현재 구현:
   - Rule-based 발화 전처리 (괄호 제거, 간투어 제외 등)
-  - LLM 발화 전처리 (자발화 분석 기준 적용, temperature=0)
-  - MLU-m (형태소 단위 평균 발화 길이) - Kiwi, 소수점 2자리
-  - MLU 또래 평균 (mlu_peer_avg_score) - 연령별 고정 테이블
-  - 문장 완성도 % - LLM
-  - 맥락 이해도 % - LLM
-  - 발달 요약 - LLM
+  - LLM 발화 선정 (자발화 분석 기준, temperature=0)
+  - MLU-m (형태소 단위 평균 발화 길이) + Rule 문장 완성도 — Kiwi 단일 루프
+  - MLU 또래 평균 (mlu_peer_avg_score) — 연령별 고정 테이블
+  - 문장 완성도 % — LLM (Rule 교차 검증)
+  - 맥락 이해도 (0~100점) — LLM
+  - 발달 요약 — LLM
 """
 
 import asyncio
 import json
 import logging
 import re
-from datetime import date
+from datetime import date, datetime
+from pathlib import Path
 
 from kiwipiepy import Kiwi
 from openai import AsyncOpenAI
@@ -29,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 _kiwi = Kiwi()
 _MLU_CAP: float = 10.0
+_CROSS_VALIDATION_THRESHOLD: float = 30.0
 # SF: 마침표/물음표/느낌표, SP: 쉼표/콜론, SS: 따옴표/괄호, SE: 줄임표, SO: 붙임표, SW: 기타 기호
 _PUNCTUATION_TAGS: frozenset[str] = frozenset({"SF", "SP", "SS", "SE", "SO", "SW"})
 _FILLER_WORDS: frozenset[str] = frozenset({"있잖아", "음", "어", "아", "오", "그"})
@@ -64,7 +66,7 @@ class _DevelopmentLLMResponse(BaseModel):
     @field_validator("context_understanding_score")
     @classmethod
     def check_context_understanding_range(cls, v: float) -> float:
-        if not (0.0 <= v <= 5.0):
+        if not (0.0 <= v <= 100.0):
             raise ValueError(f"context_understanding_score 범위 초과: {v}")
         return v
 
@@ -131,19 +133,80 @@ def _rule_preprocess(utterances: list[str]) -> list[str]:
     return result
 
 
-def _compute_mlu(utterances: list[str]) -> float:
-    """Kiwi MLU-m 계산. 동기 함수 — run_in_executor에서 실행."""
+_EVAL_DIR = Path(__file__).parents[4] / "evals" / "report_service" / "reports"
+
+
+def _write_eval_report(utterance_records: list[dict], mlu: float, rule_pct: float) -> None:
+    try:
+        _EVAL_DIR.mkdir(parents=True, exist_ok=True)
+        now = datetime.now()
+        filename = now.strftime("%Y%m%d_%H%M%S") + "_compute_rule_metrics.json"
+        report = {
+            "timestamp": now.isoformat(),
+            "summary": {
+                "total_utterances": len(utterance_records),
+                "mlu_score": mlu,
+                "rule_sentence_completeness_pct": round(rule_pct, 1),
+            },
+            "utterances": utterance_records,
+        }
+        (_EVAL_DIR / filename).write_text(
+            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        logger.info(f"형태소 분석 결과 저장: {_EVAL_DIR / filename}")
+    except Exception as e:
+        logger.warning(f"형태소 분석 결과 파일 저장 실패: {e}")
+
+
+def _compute_rule_metrics(utterances: list[str]) -> tuple[float, float]:
+    """
+    MLU-m과 Rule 기반 문장 완성도를 단일 Kiwi 루프에서 계산합니다.
+    동기 함수 — run_in_executor에서 실행.
+
+    Returns:
+        (mlu_score, rule_sentence_completeness_pct) 튜플.
+    """
+    utterance_records: list[dict] = []
+
     if not utterances:
-        return 0.0
+        _write_eval_report(utterance_records, mlu=0.0, rule_pct=0.0)
+        return 0.0, 0.0
+
     total_morphemes = 0
+    predicate_count = 0
+
     for utt in utterances:
         tokens = _kiwi.tokenize(utt)
         content_tokens = [t for t in tokens if t.tag not in _PUNCTUATION_TAGS]
+        has_predicate = any(t.tag.startswith("V") for t in content_tokens)
         total_morphemes += len(content_tokens)
-    return round(min(total_morphemes / len(utterances), _MLU_CAP), 2)
+        if has_predicate:
+            predicate_count += 1
+        utterance_records.append({
+            "text": utt,
+            "morphemes": [{"surface": t.form, "tag": t.tag} for t in content_tokens],
+            "morpheme_count": len(content_tokens),
+            "has_predicate": has_predicate,
+        })
+
+    mlu = round(min(total_morphemes / len(utterances), _MLU_CAP), 2)
+    rule_pct = (predicate_count / len(utterances)) * 100
+
+    _write_eval_report(utterance_records, mlu=mlu, rule_pct=rule_pct)
+
+    return mlu, rule_pct
 
 
-async def _llm_filter_utterances(utterances: list[str]) -> list[str]:
+def validate_development_summary(summary: str) -> str:
+    lines = summary.split("\n")
+    if len(lines) != 3:
+        raise ValueError(f"development_summary 문장 수 불일치: {len(lines)}개")
+    if any(line.strip() == "" for line in lines):
+        raise ValueError("development_summary 빈 문장 포함")
+    return summary
+
+
+async def _llm_select_utterances(utterances: list[str]) -> list[str]:
     """LLM으로 유효 발화 선정 (자발화 분석 기준). 실패 시 입력 그대로 반환."""
     if not utterances:
         return []
@@ -159,7 +222,6 @@ async def _llm_filter_utterances(utterances: list[str]) -> list[str]:
             model=settings.gms_model,
             messages=[{"role": "user", "content": prompt}],
             max_completion_tokens=2000,
-            temperature=0,
             response_format={"type": "json_object"},
         )
         content = response.choices[0].message.content or ""
@@ -169,41 +231,93 @@ async def _llm_filter_utterances(utterances: list[str]) -> list[str]:
             return filtered
         return utterances
     except Exception as e:
-        logger.warning(f"발화 필터링 LLM 실패, rule 결과 사용: {e}")
+        logger.warning(f"발화 선정 LLM 실패, rule 결과 사용: {e}")
         return utterances
 
 
-async def _call_development_llm(conversation: list[dict]) -> _DevelopmentLLMResponse:
+async def _call_llm_analysis(
+    conversation: list[dict],
+    valid_utterances: list[str],
+) -> _DevelopmentLLMResponse:
+    """유효 발화 + 전체 대화를 LLM에 전달하여 발달 지표를 평가합니다."""
     conversation_text = _format_conversation(conversation)
-    prompt = DEVELOPMENT_ANALYSIS_PROMPT.format(conversation_text=conversation_text)
+    valid_utterances_text = "\n".join(f"{i + 1}. {u}" for i, u in enumerate(valid_utterances))
+    prompt = DEVELOPMENT_ANALYSIS_PROMPT.format(
+        conversation_text=conversation_text,
+        valid_utterances_text=valid_utterances_text,
+    )
 
     try:
         response = await _client.chat.completions.create(
             model=settings.gms_model,
             messages=[{"role": "user", "content": prompt}],
             max_completion_tokens=3000,
-            temperature=0,
             response_format={"type": "json_object"},
         )
         content = response.choices[0].message.content or ""
-        try:
-            parsed = _DevelopmentLLMResponse.model_validate_json(content.strip())
-        except Exception:
-            logger.error(f"Development LLM parse error | raw: {content[:200]}")
-            raise LLMException(
-                message="언어 발달 LLM 응답 파싱 실패.",
-                data={"raw": content[:200]},
-            )
+        parsed = _DevelopmentLLMResponse.model_validate_json(content.strip())
+        validate_development_summary(parsed.development_summary)
         return parsed
 
     except (LLMException, ValueError):
         raise
     except Exception as e:
-        logger.exception(f"Development LLM error: {e}")
+        logger.error(f"Development LLM parse error: {e}")
         raise LLMException(
-            message="언어 발달 LLM 호출 중 오류가 발생했습니다.",
+            message="언어 발달 LLM 응답 파싱 실패.",
             data={"detail": str(e)},
         )
+
+
+async def _postprocess(
+    llm_result: _DevelopmentLLMResponse,
+    rule_pct: float,
+    conversation: list[dict],
+    valid_utterances: list[str],
+) -> tuple[float, float, str]:
+    """
+    Rule-LLM 교차 검증 후 최종 sentence_completeness_pct, context_understanding_score,
+    development_summary를 반환합니다.
+    """
+    llm_pct = llm_result.sentence_completeness_pct
+
+    if abs(rule_pct - llm_pct) >= _CROSS_VALIDATION_THRESHOLD:
+        logger.warning(
+            f"문장 완성도 교차 검증 차이 큼 (rule={rule_pct:.1f}, llm={llm_pct:.1f}), LLM 재호출"
+        )
+        try:
+            retry = await _call_llm_analysis(conversation, valid_utterances)
+            llm_pct_retry = retry.sentence_completeness_pct
+            if abs(rule_pct - llm_pct_retry) >= _CROSS_VALIDATION_THRESHOLD:
+                logger.warning(
+                    f"재호출 후에도 차이 큼 (rule={rule_pct:.1f}, llm={llm_pct_retry:.1f}), rule 우선 적용"
+                )
+                llm_pct = rule_pct
+            else:
+                llm_pct = llm_pct_retry
+                llm_result = retry
+        except (LLMException, ValueError):
+            logger.warning("재호출 실패, rule 우선 적용")
+            llm_pct = rule_pct
+
+    final_pct = min(round(rule_pct * 0.4 + llm_pct * 0.6, 1), 100.0)
+    context_score = round(llm_result.context_understanding_score, 1)
+
+    # development_summary 검증 및 재시도
+    try:
+        summary = validate_development_summary(llm_result.development_summary)
+    except ValueError:
+        logger.warning("development_summary 검증 실패, LLM 재호출")
+        try:
+            retry = await _call_llm_analysis(conversation, valid_utterances)
+            summary = validate_development_summary(retry.development_summary)
+        except (LLMException, ValueError) as e:
+            raise LLMException(
+                message="development_summary 재호출 후에도 검증 실패.",
+                data={"detail": str(e)},
+            )
+
+    return final_pct, context_score, summary
 
 
 async def analyze_development_status(
@@ -223,29 +337,25 @@ async def analyze_development_status(
     utterances = _extract_utterances(conversation)
     rule_filtered = _rule_preprocess(utterances)
 
-    # LLM 발화 필터링 + LLM 발달 분석 병렬 실행
-    llm_filter_result, llm_dev_result = await asyncio.gather(
-        _llm_filter_utterances(rule_filtered),
-        _call_development_llm(conversation),
-        return_exceptions=True,
-    )
-
-    if isinstance(llm_dev_result, BaseException):
-        raise llm_dev_result
-
-    if isinstance(llm_filter_result, BaseException):
-        logger.warning(f"발화 필터링 실패, rule 결과 사용: {llm_filter_result}")
-        valid_utterances = rule_filtered
-    else:
-        valid_utterances = llm_filter_result
+    valid_utterances = await _llm_select_utterances(rule_filtered)
 
     loop = asyncio.get_running_loop()
-    mlu_score = await loop.run_in_executor(None, _compute_mlu, valid_utterances)
+    mlu_score, rule_pct = await loop.run_in_executor(
+        None, _compute_rule_metrics, valid_utterances
+    )
+
+    mlu_peer_avg_score = _get_mlu_peer_avg(birth_date)
+
+    llm_result = await _call_llm_analysis(conversation, valid_utterances)
+
+    final_pct, context_score, summary = await _postprocess(
+        llm_result, rule_pct, conversation, valid_utterances
+    )
 
     return DevelopmentStatusResult(
         mlu_score=mlu_score,
-        mlu_peer_avg_score=_get_mlu_peer_avg(birth_date),
-        sentence_completeness_pct=round(llm_dev_result.sentence_completeness_pct, 1),
-        context_understanding_score=round(llm_dev_result.context_understanding_score, 1),
-        development_summary=llm_dev_result.development_summary,
+        mlu_peer_avg_score=mlu_peer_avg_score,
+        sentence_completeness_pct=final_pct,
+        context_understanding_score=context_score,
+        development_summary=summary,
     )

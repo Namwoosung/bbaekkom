@@ -78,11 +78,16 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const [bubbleTarget, setBubbleTarget] = useState<BubbleTarget | null>(null);
   const [poppedBubbleId, setPoppedBubbleId] = useState<number | null>(null);
   const [isBubbleModeEnabled, setIsBubbleModeEnabled] = useState(false);
+  const [bubblePopReactionDirection, setBubblePopReactionDirection] =
+    useState<-1 | 1>(1);
+  const [bubblePopReactionKey, setBubblePopReactionKey] = useState(0);
+  const [isBubblePopReacting, setIsBubblePopReacting] = useState(false);
   const lastSentUtteranceCountRef = useRef(0);
   const isAwaitingAiResponseRef = useRef(false);
   const isEndingConversationRef = useRef(false);
   const isSendingVoiceRef = useRef(false);
   const isVoiceMonitoringEnabledRef = useRef(true);
+  const stageWidthRef = useRef(0);
   const accessToken = useAuthStore((state) => state.accessToken);
   const profileId = useConversationStore((state) => state.profileId);
   const chatSessionId = useConversationStore((state) => state.chatSessionId);
@@ -166,23 +171,39 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         ? 'listening'
         : 'free';
   const activeBubbleTarget =
-    characterFocusMode === 'free' ? bubbleTarget?.point : null;
+    characterFocusMode === 'free' && !isBubblePopReacting
+      ? bubbleTarget?.point
+      : null;
   const handleBubbleTargetReached = useCallback(() => {
     setPoppedBubbleId((previousPoppedBubbleId) => {
       if (!bubbleTarget || previousPoppedBubbleId === bubbleTarget.id) {
         return previousPoppedBubbleId;
       }
 
+      const stageCenterX = stageWidthRef.current / 2;
+      setBubblePopReactionDirection(
+        bubbleTarget.point.x < stageCenterX ? 1 : -1,
+      );
+      setIsBubblePopReacting(true);
+      setBubblePopReactionKey((key) => key + 1);
+
       return bubbleTarget.id;
     });
   }, [bubbleTarget]);
-  const { characterMotionStyle, handleStageLayout } = useCharacterStageMotion({
-    characterSize: 224,
-    focusMode: characterFocusMode,
-    interactionTarget: activeBubbleTarget,
-    interactionReachDistance: 144,
-    onInteractionTargetReached: handleBubbleTargetReached,
-  });
+  const {
+    characterMotionStyle,
+    handleStageLayout,
+    stageSize,
+  } =
+    useCharacterStageMotion({
+      characterSize: 224,
+      focusMode: characterFocusMode,
+      interactionTarget: activeBubbleTarget,
+      interactionReachDistance: 144,
+      isPaused: isBubblePopReacting,
+      onInteractionTargetReached: handleBubbleTargetReached,
+    });
+  stageWidthRef.current = stageSize.width;
 
   useEffect(() => {
     isAwaitingAiResponseRef.current = isAwaitingAiResponse;
@@ -626,6 +647,9 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
             character={character}
             emotion={currentEmotion}
             frameless
+            bubblePopReactionDirection={bubblePopReactionDirection}
+            bubblePopReactionKey={bubblePopReactionKey}
+            onBubblePopReactionComplete={() => setIsBubblePopReacting(false)}
             greetingAnimationKey={greetingAnimationKey}
             happyJumpAnimationKey={happyJumpAnimationKey}
             laughAnimationKey={laughAnimationKey}
@@ -646,12 +670,22 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           }
           accessibilityRole="button"
           className={`absolute bottom-0 left-0 h-16 w-16 items-center justify-center rounded-full shadow-sm ${
-            isBubbleModeEnabled ? 'bg-sky-100/95' : 'bg-white/90'
+            isBubbleModeEnabled
+              ? 'border-2 border-sky-300 bg-sky-100/95'
+              : 'border border-white/70 bg-white/55 opacity-75'
           }`}
           onPress={() => setIsBubbleModeEnabled((isEnabled) => !isEnabled)}
         >
           <View className="h-11 w-11 items-center justify-center">
             <BubbleGraphic size={44} />
+            {isBubbleModeEnabled ? (
+              <>
+                <View className="absolute h-14 w-14 rounded-full border-2 border-sky-300" />
+                <View className="absolute -right-2 -top-2 h-5 w-5 rounded-full border-2 border-white bg-sky-400" />
+              </>
+            ) : (
+              <View className="absolute h-12 w-12 rounded-full bg-white/35" />
+            )}
           </View>
         </Pressable>
 

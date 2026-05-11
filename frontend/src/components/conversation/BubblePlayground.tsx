@@ -4,6 +4,7 @@ import {
   Easing,
   type LayoutChangeEvent,
   type GestureResponderEvent,
+  Image,
   StyleSheet,
   View,
 } from 'react-native';
@@ -35,10 +36,11 @@ type BubbleGraphicProps = {
 };
 
 const MAX_BUBBLES = 5;
-const DEFAULT_BUBBLE_SIZE = 54;
+const DEFAULT_BUBBLE_SIZE = 66;
 const POP_ANIMATION_MS = 260;
-const MIN_BUBBLE_PERSPECTIVE_SCALE = 0.26;
-const MAX_BUBBLE_PERSPECTIVE_SCALE = 1.18;
+const MIN_BUBBLE_PERSPECTIVE_SCALE = 0.52;
+const MAX_BUBBLE_PERSPECTIVE_SCALE = 1.35;
+const BUBBLE_IMAGE = require('../../assets/conversation/bubble.png');
 
 function BubblePlayground({
   enabled,
@@ -252,18 +254,11 @@ function BubbleItem({ bubble }: { bubble: Bubble }) {
 
 export function BubbleGraphic({ size }: BubbleGraphicProps) {
   return (
-    <View
-      style={[
-        styles.bubble,
-        {
-          height: size,
-          width: size,
-        },
-      ]}
-    >
-      <View style={styles.bubbleHighlight} />
-      <View style={styles.bubbleReflection} />
-    </View>
+    <Image
+      resizeMode="contain"
+      source={BUBBLE_IMAGE}
+      style={{ height: size, width: size }}
+    />
   );
 }
 
@@ -276,32 +271,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'absolute',
-  },
-  bubble: {
-    backgroundColor: 'rgba(190, 244, 255, 0.24)',
-    borderColor: 'rgba(255, 255, 255, 0.82)',
-    borderWidth: 2,
-    overflow: 'hidden',
-    borderRadius: 999,
-  },
-  bubbleHighlight: {
-    backgroundColor: 'rgba(255, 255, 255, 0.86)',
-    borderRadius: 999,
-    height: '26%',
-    left: '22%',
-    position: 'absolute',
-    top: '18%',
-    width: '26%',
-  },
-  bubbleReflection: {
-    borderColor: 'rgba(115, 219, 255, 0.58)',
-    borderRadius: 999,
-    borderWidth: 2,
-    bottom: '13%',
-    height: '34%',
-    position: 'absolute',
-    right: '13%',
-    width: '34%',
   },
   popRing: {
     borderColor: 'rgba(255, 255, 255, 0.9)',

@@ -20,6 +20,7 @@ type CharacterStageMotionOptions = {
   fieldBottomRatio?: number;
   interactionTarget?: CharacterStagePoint | null;
   interactionReachDistance?: number;
+  isPaused?: boolean;
   onInteractionTargetReached?: () => void;
 };
 
@@ -44,6 +45,7 @@ function useCharacterStageMotion({
   fieldBottomRatio = DEFAULT_FIELD_BOTTOM_RATIO,
   interactionTarget = null,
   interactionReachDistance = 0,
+  isPaused = false,
   onInteractionTargetReached,
 }: CharacterStageMotionOptions) {
   const [stageSize, setStageSize] = useState<CharacterStageSize>({
@@ -171,6 +173,13 @@ function useCharacterStageMotion({
 
     clearMoveTimeout(moveTimeoutRef);
     activeAnimationRef.current?.stop();
+
+    if (isPaused) {
+      return () => {
+        clearMoveTimeout(moveTimeoutRef);
+        activeAnimationRef.current?.stop();
+      };
+    }
 
     if (interactionTarget) {
       let currentX = currentPointRef.current.x;
@@ -351,6 +360,7 @@ function useCharacterStageMotion({
     hopProgress,
     interactionTarget,
     interactionReachDistance,
+    isPaused,
     isEngaged,
     nearUserPoint,
     onInteractionTargetReached,

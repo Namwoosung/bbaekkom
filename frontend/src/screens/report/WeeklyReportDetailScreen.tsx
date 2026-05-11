@@ -29,7 +29,11 @@ function WeeklyReportDetailScreen({
     report?.name || selectedProfileQuery.selectedProfile?.name || '우리 아이';
 
   const handleContentLayout = (event: LayoutChangeEvent) => {
-    setContentHeight(event.nativeEvent.layout.height);
+    const nextHeight = Math.round(event.nativeEvent.layout.height);
+
+    setContentHeight((prevHeight) =>
+      prevHeight === nextHeight ? prevHeight : nextHeight,
+    );
   };
 
   return (
@@ -69,10 +73,12 @@ function WeeklyReportDetailScreen({
               tone="error"
             />
           ) : report ? (
-            <WeeklyReportSection
-              availableHeight={contentHeight}
-              report={report}
-            />
+            contentHeight > 0 ? (
+              <WeeklyReportSection
+                availableHeight={contentHeight}
+                report={report}
+              />
+            ) : null
           ) : (
             <ReportStateCard
               title="주간 리포트가 없어요"

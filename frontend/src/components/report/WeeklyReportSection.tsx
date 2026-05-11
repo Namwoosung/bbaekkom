@@ -232,12 +232,13 @@ function WeeklyReportSection({
   const handleMomentumEnd = (
     event: NativeSyntheticEvent<NativeScrollEvent>,
   ) => {
-    setCurrentPage(Math.round(event.nativeEvent.contentOffset.x / pagerWidth));
+    const nextPage = Math.round(event.nativeEvent.contentOffset.x / pagerWidth);
+
+    setCurrentPage((prevPage) => (prevPage === nextPage ? prevPage : nextPage));
   };
   const scrollToPage = (page: number) => {
     const targetPage = Math.max(0, Math.min(page, pages.length - 1));
 
-    setCurrentPage(targetPage);
     scrollViewRef.current?.scrollTo({
       animated: true,
       x: targetPage * pagerWidth,
@@ -277,6 +278,7 @@ function WeeklyReportSection({
             pageSizeStyle={pageSizeStyle}
             pagerWidth={pagerWidth}
             reportCardWidth={reportCardWidth}
+            currentPage={currentPage}
             scrollX={scrollX}
           >
             <WeeklyReportCover pageSizeStyle={pageSizeStyle} report={report} />
@@ -288,6 +290,7 @@ function WeeklyReportSection({
             pageSizeStyle={pageSizeStyle}
             pagerWidth={pagerWidth}
             reportCardWidth={reportCardWidth}
+            currentPage={currentPage}
             scrollX={scrollX}
           >
             <ReportPageShell pageSizeStyle={pageSizeStyle} title="이번 주 단어">
@@ -313,6 +316,7 @@ function WeeklyReportSection({
             pageSizeStyle={pageSizeStyle}
             pagerWidth={pagerWidth}
             reportCardWidth={reportCardWidth}
+            currentPage={currentPage}
             scrollX={scrollX}
           >
             <ReportPageShell pageSizeStyle={pageSizeStyle} title="감정 흐름">
@@ -369,6 +373,7 @@ function WeeklyReportSection({
             pageSizeStyle={pageSizeStyle}
             pagerWidth={pagerWidth}
             reportCardWidth={reportCardWidth}
+            currentPage={currentPage}
             scrollX={scrollX}
           >
             <ReportPageShell pageSizeStyle={pageSizeStyle} title="발달 기록">
@@ -394,6 +399,7 @@ function WeeklyReportSection({
               pageSizeStyle={pageSizeStyle}
               pagerWidth={pagerWidth}
               reportCardWidth={reportCardWidth}
+              currentPage={currentPage}
               scrollX={scrollX}
             >
               <ReportPageShell pageSizeStyle={pageSizeStyle} title={page.title}>
@@ -576,6 +582,7 @@ function ReportPageNavButton({
 
 function WeeklyReportPage({
   children,
+  currentPage,
   index,
   pageHeight,
   pageSizeStyle,
@@ -584,6 +591,7 @@ function WeeklyReportPage({
   scrollX,
 }: {
   children: ReactNode;
+  currentPage: number;
   index: number;
   pageHeight: number;
   pageSizeStyle: StyleProp<ViewStyle>;
@@ -591,6 +599,7 @@ function WeeklyReportPage({
   reportCardWidth: number;
   scrollX: SharedValue<number>;
 }) {
+  const shouldRenderContent = Math.abs(currentPage - index) <= 1;
   const animatedStyle = useAnimatedStyle(() => {
     const progress = scrollX.value / pagerWidth - index;
 
@@ -615,7 +624,9 @@ function WeeklyReportPage({
       className="items-center overflow-hidden"
       style={[pageSizeStyle, animatedStyle]}
     >
-      <View style={reportCardStyle}>{children}</View>
+      <View style={reportCardStyle}>
+        {shouldRenderContent ? children : null}
+      </View>
     </Animated.View>
   );
 }

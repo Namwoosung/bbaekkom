@@ -54,29 +54,29 @@ class Keywords(BaseModel):
 
 
 # 육아 가이드
-class GuideStep(BaseModel):
+class Guide(BaseModel):
     step: int = Field(description="가이드 단계 번호")
     title: str = Field(description="단계 제목")
-    timing: str = Field(description="실천 시점 - 형식 고민중")
-    description: str = Field(description="단계별 구체적인 실천 방법")
+    action: str = Field(description="핵심 행동 한 줄 요약")
+    details: List[str] = Field(description="'레이블: 내용' 형식의 세부 실천 항목 4개")
 
 
-class GuideContent(BaseModel):
-    observation: str = Field(description="아이 행동에 대한 관찰 내용")
-    guides: List[GuideStep] = Field(description="단계별 실천 가이드 목록")
+class CategoryContent(BaseModel):
+    observation: str = Field(description="아이 행동 관찰 2문장 (\\n 구분)")
+    guides: List[Guide] = Field(description="단계별 가이드 2개")
 
 
 class ParentingGuide(BaseModel):
     category: Category = Field(description="가이드 카테고리 (COMMUNICATION / EDUCATION)")
-    content: GuideContent = Field(description="관찰 내용 및 단계별 가이드")
+    content: CategoryContent = Field(description="관찰 및 단계별 가이드")
 
 
 class ParentingRecommendation(BaseModel):
-    parenting_guides: List[ParentingGuide] = Field(
-        default=[], description="카테고리별 육아 가이드 목록"
-    )
     parenting_recommendation_summary: str = Field(
-        description="육아 가이드 전체 요약"
+        description="육아 가이드 전체 요약 3문장 (\\n 구분)"
+    )
+    parenting_guides: List[ParentingGuide] = Field(
+        description="COMMUNICATION, EDUCATION 순서의 가이드 2개"
     )
 
 

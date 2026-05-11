@@ -29,16 +29,16 @@ export function usePlazaSpecialActionCycle(seed: number) {
           return;
         }
 
-        if (Math.random() < 0.32) {
+        if (Math.random() < 0.45) {
           setAction(getRandomAction());
           setTriggerKey((current) => current + 1);
         }
 
-        scheduleNext(randomBetween(18000, 42000));
+        scheduleNext(randomBetween(12000, 28000));
       }, delay);
     };
 
-    scheduleNext(8000 + (seed % 5) * 1400 + randomBetween(0, 6500));
+    scheduleNext(5000 + (seed % 5) * 900 + randomBetween(0, 4000));
 
     return () => {
       isMounted = false;

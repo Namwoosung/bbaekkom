@@ -57,6 +57,11 @@ function PinVerifyModal({
   }, [opacity, translateY, visible]);
 
   useEffect(() => {
+    if (pin.length > PIN_LENGTH) {
+      onChangePin(pin.slice(0, PIN_LENGTH));
+      return;
+    }
+
     if (pin.length !== PIN_LENGTH || didAutoSubmitRef.current || isVerifying) {
       return;
     }
@@ -65,7 +70,7 @@ function PinVerifyModal({
     const timeoutId = setTimeout(onSubmit, 120);
 
     return () => clearTimeout(timeoutId);
-  }, [isVerifying, onSubmit, pin.length]);
+  }, [isVerifying, onChangePin, onSubmit, pin]);
 
   useEffect(() => {
     if (pin.length < PIN_LENGTH) {

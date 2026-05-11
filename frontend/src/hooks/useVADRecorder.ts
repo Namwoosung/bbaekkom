@@ -32,6 +32,7 @@ type VADRecorderState = {
   getLastUtteranceSamples: () => number[];
   getLastUtteranceWavBytes: () => Uint8Array;
   getRecordedWavBytes: () => Uint8Array;
+  discardPendingSpeech: () => void;
   startMonitoring: () => Promise<void>;
   stopMonitoring: (options?: StopMonitoringOptions) => Promise<void>;
 };
@@ -200,6 +201,11 @@ export function useVADRecorder(): VADRecorderState {
     }
   }, []);
 
+  const clearPreRoll = useCallback(() => {
+    preRollBufferRef.current = [];
+    preRollSampleCountRef.current = 0;
+  }, []);
+
   const resetSpeechState = useCallback(() => {
     clearSilenceTimer();
     isSpeechActiveRef.current = false;
@@ -210,6 +216,11 @@ export function useVADRecorder(): VADRecorderState {
       setSpeechSampleCount(0);
     }
   }, [clearSilenceTimer]);
+
+  const discardPendingSpeech = useCallback(() => {
+    clearPreRoll();
+    resetSpeechState();
+  }, [clearPreRoll, resetSpeechState]);
 
   const ensureRecorderRunning = useCallback(async () => {
     if (!isMonitoringRef.current || isStartingRecorderRef.current) {
@@ -378,8 +389,7 @@ export function useVADRecorder(): VADRecorderState {
       return;
     }
 
-    preRollBufferRef.current = [];
-    preRollSampleCountRef.current = 0;
+    clearPreRoll();
     recordingBufferRef.current = [];
     noiseFloorDbRef.current = null;
     frameCountRef.current = 0;
@@ -419,7 +429,13 @@ export function useVADRecorder(): VADRecorderState {
         setError(getErrorMessage(startError));
       }
     }
-  }, [handleFrame, removeListeners, resetSpeechState, startRecordingWatchdog]);
+  }, [
+    clearPreRoll,
+    handleFrame,
+    removeListeners,
+    resetSpeechState,
+    startRecordingWatchdog,
+  ]);
 
   const stopMonitoring = useCallback(async (options?: StopMonitoringOptions) => {
     const shouldCommitPendingSpeech = options?.commitPendingSpeech ?? true;
@@ -497,6 +513,7 @@ export function useVADRecorder(): VADRecorderState {
     getLastUtteranceSamples,
     getLastUtteranceWavBytes,
     getRecordedWavBytes,
+    discardPendingSpeech,
     startMonitoring,
     stopMonitoring,
   };

@@ -1,11 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ImageBackground,
-  Pressable,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 
 import { usePlazaCrowdController } from '../../hooks/collection/usePlazaCrowdController';
 
@@ -14,6 +8,7 @@ import { usePlazaSpeechBubbleCycle } from '../../hooks/collection/usePlazaSpeech
 import type { CharacterSummary } from '../../types/character';
 import { getCharacterMinutes } from '../../utils/collection/characterDisplay';
 import CharacterStateCard from './CharacterStateCard';
+import CollectionViewToggle from './CollectionViewToggle';
 import PlazaCharacterSprite, {
   type PlazaCharacterLayout,
 } from './PlazaCharacterSprite';
@@ -24,14 +19,12 @@ const CHARACTER_REVEAL_INTERVAL_MS = 500;
 
 function PlazaMainScreen({
   characters,
-  friendCount,
   isError,
   isLoading,
   onCharacterPress,
   onInventoryPress,
 }: {
   characters: CharacterSummary[];
-  friendCount: number;
   isError: boolean;
   isLoading: boolean;
   onCharacterPress: (
@@ -103,20 +96,11 @@ function PlazaMainScreen({
           }}
         />
         <View className="items-end">
-          <View className="flex-row items-center gap-3 rounded-full bg-white/85 px-4 py-3 shadow-sm">
-            <Text className="text-sm font-extrabold text-[#2F6B2F]">
-              {friendCount}명의 친구
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              className="rounded-full bg-primary px-4 py-2"
-              onPress={onInventoryPress}
-            >
-              <Text className="text-sm font-extrabold text-black">
-                모든 친구 보기
-              </Text>
-            </Pressable>
-          </View>
+          <CollectionViewToggle
+            activeView="plaza"
+            onInventoryPress={onInventoryPress}
+            onPlazaPress={() => {}}
+          />
         </View>
 
         {isLoading ? (

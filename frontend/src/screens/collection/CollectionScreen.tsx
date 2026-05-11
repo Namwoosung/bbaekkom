@@ -461,7 +461,6 @@ function CharacterCollectionScreen({
       {viewMode === 'plaza' ? (
         <PlazaMainScreen
           characters={characters}
-          friendCount={friendCount}
           isError={selectedProfileQuery.isError || charactersQuery.isError}
           isLoading={selectedProfileQuery.isLoading || charactersQuery.isLoading}
           onCharacterPress={(character, minutes) =>

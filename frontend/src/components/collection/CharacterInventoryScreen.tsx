@@ -1,14 +1,12 @@
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
-import LeftArrowIcon from '../../assets/icons/arrow/leftArrowIcon.svg';
 import type { CharacterSummary } from '../../types/character';
 import { getCharacterMinutes } from '../../utils/collection/characterDisplay';
 import CharacterCard from './CharacterCard';
 import CharacterLoadingState from './CharacterLoadingState';
 import CharacterStateCard from './CharacterStateCard';
+import CollectionViewToggle from './CollectionViewToggle';
 import EmptyCharacterState from './EmptyCharacterState';
-
-const treeIcon = require('../../assets/icons/collection/treeIcon.png');
 
 function CharacterInventoryScreen({
   characters,
@@ -36,25 +34,16 @@ function CharacterInventoryScreen({
   return (
     <View className="flex-1 bg-background-base px-6 pt-12">
       <View className="flex-row items-center justify-between">
-        <Pressable
-          accessibilityLabel="광장으로 돌아가기"
-          accessibilityRole="button"
-          className="h-12 flex-row items-center justify-center gap-1 rounded-full bg-white px-3 shadow-sm"
-          hitSlop={8}
-          onPress={onBackToPlaza}
-        >
-          <LeftArrowIcon height={28} width={28} />
-          <Image
-            className="h-7 w-7"
-            resizeMode="contain"
-            source={treeIcon}
-          />
-        </Pressable>
         <View className="rounded-full bg-white px-4 py-2 shadow-sm">
           <Text className="font-extrabold text-sm text-black">
             {friendCount}명
           </Text>
         </View>
+        <CollectionViewToggle
+          activeView="inventory"
+          onInventoryPress={() => {}}
+          onPlazaPress={onBackToPlaza}
+        />
       </View>
 
       <ScrollView

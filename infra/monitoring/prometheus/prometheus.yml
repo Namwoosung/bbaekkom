@@ -9,7 +9,10 @@ scrape_configs:
       - targets: ["localhost:9090"]
 
   - job_name: "spring-boot-backend"
+    scheme: https
     metrics_path: "/api/actuator/prometheus"
+    tls_config:
+      insecure_skip_verify: false
     static_configs:
-      # 실제 백엔드 서버 IP로 변경해야 합니다
-      - targets: ["BACKEND_SERVER_IP:80"]
+      # 백엔드 서버 IP
+      - targets: ["BACKEND_SERVER_IP:443"]

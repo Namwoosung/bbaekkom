@@ -20,8 +20,8 @@ function TimerModal({
         <View className="w-full rounded-3xl bg-white p-6 shadow-sm">
           <View className="flex-row items-center justify-between">
             <View>
-              <Text className="font-extrabold text-3xl text-black">타이머</Text>
-              <Text className="mt-1 font-bold text-sm text-black/45">
+              <Text className="font-cafe text-3xl text-black">타이머</Text>
+              <Text className="mt-1 font-cafeAir text-sm text-black/55">
                 5분부터 60분까지 고를 수 있어요.
               </Text>
             </View>
@@ -30,14 +30,14 @@ function TimerModal({
               className="h-9 w-9 items-center justify-center rounded-full bg-background-base"
               onPress={onClose}
             >
-              <Text className="font-extrabold text-xl text-black/50">×</Text>
+              <Text className="font-cafe text-xl text-black/50">×</Text>
             </Pressable>
           </View>
-          <View className="mt-8 rounded-3xl bg-profile-yellow px-4 py-6">
+          <View className="mt-8 px-4 py-2">
             <View className="flex-row items-center justify-center gap-4">
               <TimerControl label="-" onPress={decrease} />
               <View className="rounded-full bg-white px-8 py-3">
-                <Text className="font-extrabold text-3xl text-black">
+                <Text className="font-cafe text-3xl text-black">
                   {minutes}분
                 </Text>
               </View>
@@ -60,10 +60,10 @@ function TimerControl({
   return (
     <Pressable
       accessibilityRole="button"
-      className="h-10 w-10 items-center justify-center rounded-full bg-white"
+      className="h-10 w-10 items-center justify-center rounded-full bg-profile-yellow"
       onPress={onPress}
     >
-      <Text className="font-extrabold text-2xl text-black">{label}</Text>
+      <Text className="font-cafe text-2xl text-black">{label}</Text>
     </Pressable>
   );
 }

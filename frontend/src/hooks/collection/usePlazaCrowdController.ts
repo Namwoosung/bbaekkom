@@ -34,6 +34,7 @@ export type PlazaMotionTarget = {
   durationScale: number;
   hopCount: number;
   showReaction: boolean;
+  snap?: boolean;
   x: number;
   y: number;
 };
@@ -59,6 +60,9 @@ export function usePlazaCrowdController({
   const [motionTargets, setMotionTargets] = useState<
     Record<number, PlazaMotionTarget>
   >({});
+  const [characterPositions, setCharacterPositions] = useState<
+    Record<number, PlazaPoint>
+  >({});
   const commandIdRef = useRef(0);
   const positionsRef = useRef<Record<number, PlazaPoint>>({});
   const pauseIdleUntilRef = useRef(0);
@@ -80,6 +84,7 @@ export function usePlazaCrowdController({
     });
 
     positionsRef.current = nextPositions;
+    setCharacterPositions(nextPositions);
     setMotionTargets((currentTargets) =>
       characterIds.reduce<Record<number, PlazaMotionTarget>>(
         (nextTargets, characterId) => {
@@ -99,6 +104,7 @@ export function usePlazaCrowdController({
       const shuffledCharacterIds = shuffle(characterIds);
       let nextDelayMs = 0;
       const nextTargets: Record<number, PlazaMotionTarget> = {};
+      const nextPositions = { ...positionsRef.current };
 
       shuffledCharacterIds.forEach((characterId, index) => {
         const layout = layouts[characterIds.indexOf(characterId)];
@@ -121,7 +127,7 @@ export function usePlazaCrowdController({
         );
 
         nextDelayMs = delayMs;
-        positionsRef.current[characterId] = targetPoint;
+        nextPositions[characterId] = targetPoint;
         nextTargets[characterId] = {
           commandId: nextCommandId(commandIdRef),
           delayMs,
@@ -133,10 +139,47 @@ export function usePlazaCrowdController({
         };
       });
 
+      positionsRef.current = nextPositions;
       pauseIdleUntilRef.current = Date.now() + nextDelayMs + GATHER_SETTLE_MS;
+      setCharacterPositions(nextPositions);
       setMotionTargets((currentTargets) => ({
         ...currentTargets,
         ...nextTargets,
+      }));
+    },
+    [characterIds, layouts],
+  );
+
+  const handleCharacterDrop = useCallback(
+    (characterId: number, point: PlazaPoint) => {
+      const characterIndex = characterIds.indexOf(characterId);
+      const layout = layouts[characterIndex];
+
+      if (!layout) {
+        return;
+      }
+
+      const targetPoint = clampToLayoutBounds(point, layout);
+      const nextPositions = {
+        ...positionsRef.current,
+        [characterId]: targetPoint,
+      };
+
+      positionsRef.current = nextPositions;
+      pauseIdleUntilRef.current = Date.now() + 900;
+      setCharacterPositions(nextPositions);
+      setMotionTargets((currentTargets) => ({
+        ...currentTargets,
+        [characterId]: {
+          commandId: nextCommandId(commandIdRef),
+          delayMs: 0,
+          durationScale: 0.55,
+          hopCount: 1,
+          showReaction: false,
+          snap: true,
+          x: targetPoint.x,
+          y: targetPoint.y,
+        },
       }));
     },
     [characterIds, layouts],
@@ -164,6 +207,7 @@ export function usePlazaCrowdController({
         );
         const movingCharacterIds = chooseCharactersToMove(characterStates);
         const nextTargets: Record<number, PlazaMotionTarget> = {};
+        const nextPositions = { ...positionsRef.current };
 
         movingCharacterIds.forEach((characterId) => {
           const state = characterStates.find(
@@ -186,7 +230,7 @@ export function usePlazaCrowdController({
             otherPositions,
           );
 
-          positionsRef.current[characterId] = targetPoint;
+          nextPositions[characterId] = targetPoint;
           nextTargets[characterId] = {
             commandId: nextCommandId(commandIdRef),
             delayMs: 0,
@@ -199,6 +243,8 @@ export function usePlazaCrowdController({
         });
 
         if (Object.keys(nextTargets).length > 0) {
+          positionsRef.current = nextPositions;
+          setCharacterPositions(nextPositions);
           setMotionTargets((currentTargets) => ({
             ...currentTargets,
             ...nextTargets,
@@ -225,6 +271,8 @@ export function usePlazaCrowdController({
   }, [characterIds, layouts]);
 
   return {
+    characterPositions,
+    handleCharacterDrop,
     handlePlazaPress,
     motionTargets,
   };

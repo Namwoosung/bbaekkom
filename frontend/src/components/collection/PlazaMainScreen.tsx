@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import { useEffect, useMemo, useState } from 'react';
 import {
   ImageBackground,
@@ -9,11 +8,8 @@ import {
 } from 'react-native';
 
 import { usePlazaCrowdController } from '../../hooks/collection/usePlazaCrowdController';
-=======
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 
 import SkeletonImageBackground from '../common/SkeletonImageBackground';
->>>>>>> develop
 import { usePlazaSpeechBubbleCycle } from '../../hooks/collection/usePlazaSpeechBubbleCycle';
 import type { CharacterSummary } from '../../types/character';
 import { getCharacterMinutes } from '../../utils/collection/characterDisplay';
@@ -22,13 +18,9 @@ import PlazaCharacterSprite, {
   type PlazaCharacterLayout,
 } from './PlazaCharacterSprite';
 
-<<<<<<< HEAD
-const plazaBackground = require('../../assets/images/collection/backgound.png');
+const plazaBackground = require('../../assets/images/webp/collection/backgound.webp');
 const MAX_PLAZA_CHARACTER_COUNT = 8;
 const CHARACTER_REVEAL_INTERVAL_MS = 500;
-=======
-const plazaBackground = require('../../assets/images/webp/collection/backgound.webp');
->>>>>>> develop
 
 function PlazaMainScreen({
   characters,

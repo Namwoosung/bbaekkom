@@ -10,7 +10,10 @@ import Animated, {
 
 import { usePlazaCharacterIdleAnimation } from '../../hooks/collection/usePlazaCharacterIdleAnimation';
 import type { PlazaMotionTarget } from '../../hooks/collection/usePlazaCrowdController';
-import { usePlazaSpecialActionCycle } from '../../hooks/collection/usePlazaSpecialActionCycle';
+import {
+  type PlazaSpecialAction,
+  usePlazaSpecialActionCycle,
+} from '../../hooks/collection/usePlazaSpecialActionCycle';
 import type { CharacterSummary } from '../../types/character';
 import {
   getCharacterDisplayImageUrl,
@@ -25,6 +28,13 @@ import HappyJumpAnimation from '../conversation/HappyJumpAnimation';
 import LaughRollAnimation from '../conversation/LaughRollAnimation';
 
 const GATHER_REACTION_HEARTS = ['❤️', '🧡', '💛', '💚', '💙'];
+const PRESS_REACTION_ACTIONS: PlazaSpecialAction[] = [
+  'wave',
+  'happyJump',
+  'laughRoll',
+  'wiggle',
+  'surprise',
+];
 
 export type PlazaCharacterLayout = {
   bubbleAlign: 'center' | 'left' | 'right';
@@ -46,13 +56,11 @@ function PlazaCharacterSprite({
   character,
   layout,
   motionTarget,
-  onPress,
   speechBubbleMessage,
 }: {
   character: CharacterSummary;
   layout: PlazaCharacterLayout;
   motionTarget: PlazaMotionTarget | null;
-  onPress: () => void;
   speechBubbleMessage: string | null;
 }) {
   const revealOpacity = useSharedValue(0.2);
@@ -75,6 +83,10 @@ function PlazaCharacterSprite({
     perspectiveStrength: 0.0065,
   });
   const specialAction = usePlazaSpecialActionCycle(character.characterId);
+  const [pressReaction, setPressReaction] = useState<{
+    action: PlazaSpecialAction;
+    triggerKey: number;
+  }>({ action: 'wave', triggerKey: 0 });
   const [isGatherBubbleVisible, setIsGatherBubbleVisible] = useState(false);
   const [gatherBubbleHeart, setGatherBubbleHeart] = useState(
     GATHER_REACTION_HEARTS[0],
@@ -157,39 +169,40 @@ function PlazaCharacterSprite({
           />
         )}
         <Pressable
-          accessibilityLabel={`${getCharacterDisplayName(character)} 상세 보기`}
+          accessibilityLabel={`${getCharacterDisplayName(character)} 반응 보기`}
           accessibilityRole="button"
-          onPress={() => setTimeout(onPress, 0)}
+          onPress={() =>
+            setPressReaction((current) => ({
+              action: getRandomPressReactionAction(),
+              triggerKey: current.triggerKey + 1,
+            }))
+          }
         >
           <View>
             <HappyJumpAnimation
               triggerKey={
-                specialAction.action === 'happyJump'
-                  ? specialAction.triggerKey
-                  : 0
+                getActionTriggerKey('happyJump', specialAction, pressReaction)
               }
               variant="sprite"
             >
               <LaughRollAnimation
                 triggerKey={
-                  specialAction.action === 'laughRoll'
-                    ? specialAction.triggerKey
-                    : 0
+                  getActionTriggerKey('laughRoll', specialAction, pressReaction)
                 }
                 variant="sprite"
               >
                 <PlazaWiggleAnimation
                   triggerKey={
-                    specialAction.action === 'wiggle'
-                      ? specialAction.triggerKey
-                      : 0
+                    getActionTriggerKey('wiggle', specialAction, pressReaction)
                   }
                 >
                   <PlazaSurpriseAnimation
                     triggerKey={
-                      specialAction.action === 'surprise'
-                        ? specialAction.triggerKey
-                        : 0
+                      getActionTriggerKey(
+                        'surprise',
+                        specialAction,
+                        pressReaction,
+                      )
                     }
                   >
                     <CharacterArtwork
@@ -203,7 +216,7 @@ function PlazaCharacterSprite({
             <GreetingHandAnimation
               placement="sprite"
               triggerKey={
-                specialAction.action === 'wave' ? specialAction.triggerKey : 0
+                getActionTriggerKey('wave', specialAction, pressReaction)
               }
             />
           </View>
@@ -211,6 +224,31 @@ function PlazaCharacterSprite({
       </Animated.View>
     </Animated.View>
   );
+}
+
+function getActionTriggerKey(
+  action: PlazaSpecialAction,
+  specialAction: {
+    action: PlazaSpecialAction;
+    triggerKey: number;
+  },
+  pressReaction: {
+    action: PlazaSpecialAction;
+    triggerKey: number;
+  },
+) {
+  const automaticTriggerKey =
+    specialAction.action === action ? specialAction.triggerKey : 0;
+  const pressTriggerKey =
+    pressReaction.action === action ? pressReaction.triggerKey * 1000 : 0;
+
+  return automaticTriggerKey + pressTriggerKey;
+}
+
+function getRandomPressReactionAction() {
+  return PRESS_REACTION_ACTIONS[
+    Math.floor(Math.random() * PRESS_REACTION_ACTIONS.length)
+  ];
 }
 
 function GatherReactionBubble({

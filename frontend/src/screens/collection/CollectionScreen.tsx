@@ -463,9 +463,6 @@ function CharacterCollectionScreen({
           characters={characters}
           isError={selectedProfileQuery.isError || charactersQuery.isError}
           isLoading={selectedProfileQuery.isLoading || charactersQuery.isLoading}
-          onCharacterPress={(character, minutes) =>
-            openCharacterDetail(character.characterId, minutes)
-          }
           onInventoryPress={() => setViewMode('inventory')}
         />
       ) : (

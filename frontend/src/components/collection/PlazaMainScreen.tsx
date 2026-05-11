@@ -6,7 +6,6 @@ import { usePlazaCrowdController } from '../../hooks/collection/usePlazaCrowdCon
 import SkeletonImageBackground from '../common/SkeletonImageBackground';
 import { usePlazaSpeechBubbleCycle } from '../../hooks/collection/usePlazaSpeechBubbleCycle';
 import type { CharacterSummary } from '../../types/character';
-import { getCharacterMinutes } from '../../utils/collection/characterDisplay';
 import CharacterStateCard from './CharacterStateCard';
 import CollectionViewToggle from './CollectionViewToggle';
 import PlazaCharacterSprite, {
@@ -21,16 +20,11 @@ function PlazaMainScreen({
   characters,
   isError,
   isLoading,
-  onCharacterPress,
   onInventoryPress,
 }: {
   characters: CharacterSummary[];
   isError: boolean;
   isLoading: boolean;
-  onCharacterPress: (
-    character: CharacterSummary,
-    minutes?: number | null,
-  ) => void;
   onInventoryPress: () => void;
 }) {
   const { height, width } = useWindowDimensions();
@@ -129,9 +123,6 @@ function PlazaMainScreen({
                 activeBubble?.characterId === character.characterId
                   ? activeBubble.message
                   : null
-              }
-              onPress={() =>
-                onCharacterPress(character, getCharacterMinutes(character))
               }
             />
           ))

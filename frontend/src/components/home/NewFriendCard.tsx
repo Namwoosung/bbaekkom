@@ -2,7 +2,7 @@ import { Image, Pressable, Text, View } from 'react-native';
 
 import RightArrowIcon from '../../assets/icons/arrow/rightArrowIcon.svg';
 
-const CAMERA_IMAGE = require('../../assets/images/home/camera.png');
+const CAMERA_IMAGE = require('../../assets/images/webp/home/camera.webp');
 
 type NewFriendCardProps = {
   cardWidth: number;

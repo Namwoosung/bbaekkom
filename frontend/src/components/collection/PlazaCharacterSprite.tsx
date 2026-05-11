@@ -36,6 +36,15 @@ const PRESS_REACTION_ACTIONS: PlazaSpecialAction[] = [
   'wiggle',
   'surprise',
 ];
+const DRAG_SPEECH_MESSAGES = [
+  '끌려간다~',
+  '놓아줘!',
+  '우와~',
+  '어디 가?',
+  '살살~',
+  '빙글빙글~',
+  '잡혔다!',
+];
 const DRAG_START_THRESHOLD = 6;
 const TAP_RELEASE_THRESHOLD = 8;
 
@@ -109,8 +118,18 @@ function PlazaCharacterSprite({
   const [gatherBubbleHeart, setGatherBubbleHeart] = useState(
     GATHER_REACTION_HEARTS[0],
   );
+  const [dragSpeechMessage, setDragSpeechMessage] = useState<string | null>(
+    null,
+  );
   const lastGatherBubbleCommandIdRef = useRef<number | null>(null);
   const currentPositionRef = useRef(currentPosition);
+  const dragSpeechTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const dragSpeechHideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const isDraggingRef = useRef(false);
   const dragStartPositionRef = useRef(currentPosition);
   const layoutCenterRef = useRef({ x: layout.centerX, y: layout.centerY });
   const onDragEndRef = useRef(onDragEnd);
@@ -143,7 +162,9 @@ function PlazaCharacterSprite({
           easing: Easing.out(Easing.quad),
         });
         dragStartPositionRef.current = currentPositionRef.current;
+        isDraggingRef.current = true;
         setIsDragging(true);
+        scheduleDragSpeech();
         dragRotate.value = withRepeat(
           withSequence(
             withTiming(-8, {
@@ -191,6 +212,8 @@ function PlazaCharacterSprite({
 
         if (isTap) {
           triggerPressReaction();
+          stopDragSpeech();
+          isDraggingRef.current = false;
           setIsDragging(false);
           releaseDrag();
         } else {
@@ -204,11 +227,15 @@ function PlazaCharacterSprite({
             y: dropPoint.y - layoutCenterRef.current.y,
           });
           onDragEndRef.current(dropPoint);
+          stopDragSpeech();
+          isDraggingRef.current = false;
           setIsDragging(false);
           releaseDrag();
         }
       },
       onPanResponderTerminate: () => {
+        stopDragSpeech();
+        isDraggingRef.current = false;
         setIsDragging(false);
         releaseDrag();
       },
@@ -223,11 +250,52 @@ function PlazaCharacterSprite({
     snapToTargetRef.current = snapToTarget;
   }, [currentPosition, layout.centerX, layout.centerY, onDragEnd, snapToTarget]);
 
+  useEffect(() => {
+    return () => {
+      clearDragSpeechTimers();
+    };
+  }, []);
+
   function triggerPressReaction() {
     setPressReaction((current) => ({
       action: getRandomPressReactionAction(),
       triggerKey: current.triggerKey + 1,
     }));
+  }
+
+  function scheduleDragSpeech(delayMs = randomBetween(350, 900)) {
+    clearDragSpeechTimers();
+    dragSpeechTimeoutRef.current = setTimeout(() => {
+      if (!isDraggingRef.current) {
+        return;
+      }
+
+      if (Math.random() < 0.62) {
+        setDragSpeechMessage(getRandomDragSpeechMessage());
+        dragSpeechHideTimeoutRef.current = setTimeout(() => {
+          setDragSpeechMessage(null);
+        }, randomBetween(650, 1050));
+      }
+
+      scheduleDragSpeech(randomBetween(950, 1750));
+    }, delayMs);
+  }
+
+  function stopDragSpeech() {
+    clearDragSpeechTimers();
+    setDragSpeechMessage(null);
+  }
+
+  function clearDragSpeechTimers() {
+    if (dragSpeechTimeoutRef.current) {
+      clearTimeout(dragSpeechTimeoutRef.current);
+      dragSpeechTimeoutRef.current = null;
+    }
+
+    if (dragSpeechHideTimeoutRef.current) {
+      clearTimeout(dragSpeechHideTimeoutRef.current);
+      dragSpeechHideTimeoutRef.current = null;
+    }
   }
 
   function releaseDrag() {
@@ -315,8 +383,8 @@ function PlazaCharacterSprite({
         ) : (
           <SpeechBubble
             align={layout.bubbleAlign}
-            message={speechBubbleMessage ?? ''}
-            visible={speechBubbleMessage !== null}
+            message={dragSpeechMessage ?? speechBubbleMessage ?? ''}
+            visible={dragSpeechMessage !== null || speechBubbleMessage !== null}
           />
         )}
         <Animated.View
@@ -427,6 +495,16 @@ function getRandomGatherReactionHeart() {
   return GATHER_REACTION_HEARTS[
     Math.floor(Math.random() * GATHER_REACTION_HEARTS.length)
   ];
+}
+
+function getRandomDragSpeechMessage() {
+  return DRAG_SPEECH_MESSAGES[
+    Math.floor(Math.random() * DRAG_SPEECH_MESSAGES.length)
+  ];
+}
+
+function randomBetween(min: number, max: number) {
+  return Math.random() * (max - min) + min;
 }
 
 function getBubbleWrapperClassName(align: 'center' | 'left' | 'right') {

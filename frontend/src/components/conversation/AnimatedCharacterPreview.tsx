@@ -77,6 +77,7 @@ function AnimatedCharacterPreview({
                   faceAssets={character?.faceAssets}
                   facePosition={character?.facePosition}
                   size={288}
+                  isThinking={isThinking}
                 />
                 <GreetingHandAnimation triggerKey={greetingAnimationKey} />
                 <ListeningEarAnimation isListening={isListening} />

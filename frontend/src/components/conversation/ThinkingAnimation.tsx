@@ -3,6 +3,7 @@ import { Image, type ImageSourcePropType, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
+  interpolate,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -32,7 +33,7 @@ function ThinkingAnimation({ isThinking }: ThinkingAnimationProps) {
   const bubbleOpacity = useSharedValue(0);
   const bubbleScale = useSharedValue(0.5);
   const fingerOpacity = useSharedValue(0);
-  const fingerX = useSharedValue(0);
+  const fingerPhase = useSharedValue(0);
   const dot1Y = useSharedValue(0);
   const dot2Y = useSharedValue(0);
   const dot3Y = useSharedValue(0);
@@ -43,13 +44,11 @@ function ThinkingAnimation({ isThinking }: ThinkingAnimationProps) {
       bubbleScale.value = withSpring(1, { damping: 14, stiffness: 160 });
 
       fingerOpacity.value = withTiming(1, { duration: ENTER_MS });
-      fingerX.value = withRepeat(
-        withSequence(
-          withTiming(7, { duration: 150, easing: Easing.inOut(Easing.sin) }),
-          withTiming(-5, { duration: 150, easing: Easing.inOut(Easing.sin) }),
-        ),
+      // 단일 phase 값으로 x·rotate 동시 구동 — reverse:true로 전환점에서 끊김 없음
+      fingerPhase.value = withRepeat(
+        withTiming(1, { duration: 380, easing: Easing.inOut(Easing.sin) }),
         -1,
-        false,
+        true,
       );
 
       const makeDotBounce = () =>
@@ -72,7 +71,7 @@ function ThinkingAnimation({ isThinking }: ThinkingAnimationProps) {
       dot2Y.value = withDelay(DOT_STAGGER_MS, makeDotBounce());
       dot3Y.value = withDelay(DOT_STAGGER_MS * 2, makeDotBounce());
     } else {
-      cancelAnimation(fingerX);
+      cancelAnimation(fingerPhase);
       cancelAnimation(dot1Y);
       cancelAnimation(dot2Y);
       cancelAnimation(dot3Y);
@@ -80,7 +79,7 @@ function ThinkingAnimation({ isThinking }: ThinkingAnimationProps) {
       bubbleOpacity.value = withTiming(0, { duration: EXIT_MS });
       bubbleScale.value = withTiming(0.5, { duration: EXIT_MS });
       fingerOpacity.value = withTiming(0, { duration: EXIT_MS });
-      fingerX.value = withTiming(0, { duration: EXIT_MS });
+      fingerPhase.value = withTiming(0, { duration: EXIT_MS });
       dot1Y.value = withTiming(0, { duration: EXIT_MS * 0.6 });
       dot2Y.value = withTiming(0, { duration: EXIT_MS * 0.6 });
       dot3Y.value = withTiming(0, { duration: EXIT_MS * 0.6 });
@@ -90,7 +89,7 @@ function ThinkingAnimation({ isThinking }: ThinkingAnimationProps) {
     bubbleOpacity,
     bubbleScale,
     fingerOpacity,
-    fingerX,
+    fingerPhase,
     dot1Y,
     dot2Y,
     dot3Y,
@@ -103,7 +102,10 @@ function ThinkingAnimation({ isThinking }: ThinkingAnimationProps) {
 
   const fingerStyle = useAnimatedStyle(() => ({
     opacity: fingerOpacity.value,
-    transform: [{ translateX: fingerX.value }],
+    transform: [
+      { translateX: interpolate(fingerPhase.value, [0, 1], [-5, 7]) },
+      { rotate: `${interpolate(fingerPhase.value, [0, 1], [-8, 12])}deg` },
+    ],
   }));
 
   const dot1Style = useAnimatedStyle(() => ({

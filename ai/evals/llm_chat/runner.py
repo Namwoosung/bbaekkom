@@ -20,15 +20,13 @@ from app.core.redis_client import redis_client
 from app.domains.chat.cache import delete_chat_session_context, save_chat_session_context
 from app.domains.chat.embedding import CHAT_EMBEDDING_MODEL, create_chat_message_embeddings
 from app.domains.chat.generation import (
-    CHAT_GENERATION_MAX_COMPLETION_TOKENS,
-    CHAT_GENERATION_REASONING_EFFORT,
-    CHAT_GENERATION_VERBOSITY,
-    _build_chat_generation_response_format,
+    CHAT_GENERATION_MODEL,
+    CHAT_GENERATION_PROVIDER,
     _build_llm_messages,
     _build_system_prompt,
     _build_user_payload,
     build_prompt_context,
-    client,
+    generate_structured_chat_completion,
 )
 from app.domains.chat.repository import (
     insert_chat_message,
@@ -654,19 +652,8 @@ def build_rough_llm_messages(context, system_prompt: str) -> list[dict[str, str]
 
 
 async def generate_structured_reply(messages: list[dict[str, str]]) -> tuple[dict[str, Any], str, int]:
-    start_time = time.perf_counter()
-    response = await client.chat.completions.create(
-        model=settings.gms_model,
-        messages=messages,
-        response_format=_build_chat_generation_response_format(),
-        max_completion_tokens=CHAT_GENERATION_MAX_COMPLETION_TOKENS,
-        reasoning_effort=CHAT_GENERATION_REASONING_EFFORT,
-        verbosity=CHAT_GENERATION_VERBOSITY,
-    )
-    latency_ms = int((time.perf_counter() - start_time) * 1000)
-    raw_content = (response.choices[0].message.content or "").strip()
-    result = json.loads(raw_content)
-    return result, raw_content, latency_ms
+    response = await generate_structured_chat_completion(messages)
+    return response.result, response.raw_content, response.latency_ms
 
 
 async def generate_variant_row(
@@ -774,6 +761,8 @@ async def generate_results(cases_dir: Path, limit: int | None, character_id: int
 
         output_dir = build_versioned_directory(LLM_RESPONSE_DIR, "llm_results")
         generated_at = datetime.now().isoformat()
+        provider = CHAT_GENERATION_PROVIDER
+        model = CHAT_GENERATION_MODEL
         results_by_variant = {variant_name: [] for variant_name in RESULT_VARIANTS}
         for variant_name, file_name in RESULT_VARIANTS.items():
             write_llm_response_results(
@@ -781,6 +770,8 @@ async def generate_results(cases_dir: Path, limit: int | None, character_id: int
                 generated_at=generated_at,
                 total_cases=len(cases),
                 variant=variant_name,
+                provider=provider,
+                model=model,
                 results=results_by_variant[variant_name],
             )
 
@@ -794,6 +785,8 @@ async def generate_results(cases_dir: Path, limit: int | None, character_id: int
                         generated_at=generated_at,
                         total_cases=len(cases),
                         variant=variant_name,
+                        provider=provider,
+                        model=model,
                         results=results_by_variant[variant_name],
                     )
 
@@ -809,11 +802,15 @@ def write_llm_response_results(
     generated_at: str,
     total_cases: int,
     variant: str,
+    provider: str,
+    model: str,
     results: list[dict[str, Any]],
 ) -> None:
     output_payload = {
         "generated_at": generated_at,
         "variant": variant,
+        "provider": provider,
+        "model": model,
         "total_cases": total_cases,
         "completed_cases": len(results),
         "results": results,

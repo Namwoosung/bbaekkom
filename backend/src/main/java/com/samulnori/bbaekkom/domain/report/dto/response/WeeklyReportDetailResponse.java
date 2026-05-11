@@ -159,6 +159,7 @@ public class WeeklyReportDetailResponse {
     @Builder
     public static class DevelopmentStatusDto {
         private final BigDecimal mluScore;
+        private final BigDecimal mluPeerAvgScore;
         private final BigDecimal sentenceCompletenessPct;
         private final BigDecimal contextUnderstandingScore;
         private final String developmentSummary;
@@ -171,6 +172,7 @@ public class WeeklyReportDetailResponse {
             }
             return DevelopmentStatusDto.builder()
                     .mluScore(developmentLevel.getMluScore())
+                    .mluPeerAvgScore(developmentLevel.getMluPeerAvgScore())
                     .sentenceCompletenessPct(developmentLevel.getSentenceCompletenessPct())
                     .contextUnderstandingScore(developmentLevel.getContextUnderstandingScore())
                     .developmentSummary(report.getDevelopmentSummary())

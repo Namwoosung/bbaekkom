@@ -369,7 +369,8 @@ public class ReportGenerationService {
                 report,
                 developmentStatus.getSentenceCompletenessPct(),
                 developmentStatus.getContextUnderstandingScore(),
-                developmentStatus.getMluScore()));
+                developmentStatus.getMluScore(),
+                developmentStatus.getMluPeerAvgScore()));
     }
 
     private record ReportPeriod(

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Image,
@@ -10,7 +10,12 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
+import type {
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  StyleProp,
+  ViewStyle,
+} from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -35,6 +40,8 @@ import { formatReportDurationSeconds } from '../../utils/report/formatReportDura
 import WordCloud from './WordCloud';
 
 const AnimatedScrollView = Animated.createAnimatedComponent(ScrollView);
+
+const REPORT_PAGE_HEIGHT_RATIO = 1.96;
 
 const TEACHER_MASCOT_CARD_IMAGE = require('../../assets/images/mascot/mascot-teacher-card.webp');
 const REPORT_COVER_BACKGROUND_IMAGE = require('../../assets/images/report/background.webp');
@@ -128,6 +135,11 @@ function WeeklyReportSection({ report }: WeeklyReportSectionProps) {
   const [currentPage, setCurrentPage] = useState(0);
   const scrollX = useSharedValue(0);
   const pageWidth = Math.max(width - 48, 1);
+  const pageHeight = Math.round(pageWidth * REPORT_PAGE_HEIGHT_RATIO);
+  const pageSizeStyle = useMemo<StyleProp<ViewStyle>>(
+    () => ({ height: pageHeight }),
+    [pageHeight],
+  );
   const parentingSummary = getSummaryText(
     report.parentingRecommendation.parentingRecommendationSummary,
   );
@@ -188,12 +200,24 @@ function WeeklyReportSection({ report }: WeeklyReportSectionProps) {
         onScroll={onScroll}
         onMomentumScrollEnd={handleMomentumEnd}
       >
-        <WeeklyReportPage index={0} pageWidth={pageWidth} scrollX={scrollX}>
-          <WeeklyReportCover report={report} />
+        <WeeklyReportPage
+          index={0}
+          pageHeight={pageHeight}
+          pageSizeStyle={pageSizeStyle}
+          pageWidth={pageWidth}
+          scrollX={scrollX}
+        >
+          <WeeklyReportCover pageSizeStyle={pageSizeStyle} report={report} />
         </WeeklyReportPage>
 
-        <WeeklyReportPage index={1} pageWidth={pageWidth} scrollX={scrollX}>
-          <ReportPageShell title="이번 주 단어">
+        <WeeklyReportPage
+          index={1}
+          pageHeight={pageHeight}
+          pageSizeStyle={pageSizeStyle}
+          pageWidth={pageWidth}
+          scrollX={scrollX}
+        >
+          <ReportPageShell pageSizeStyle={pageSizeStyle} title="이번 주 단어">
             <View className="mt-5 min-h-48">
               <WordCloud
                 words={
@@ -209,8 +233,14 @@ function WeeklyReportSection({ report }: WeeklyReportSectionProps) {
           </ReportPageShell>
         </WeeklyReportPage>
 
-        <WeeklyReportPage index={2} pageWidth={pageWidth} scrollX={scrollX}>
-          <ReportPageShell title="감정 흐름">
+        <WeeklyReportPage
+          index={2}
+          pageHeight={pageHeight}
+          pageSizeStyle={pageSizeStyle}
+          pageWidth={pageWidth}
+          scrollX={scrollX}
+        >
+          <ReportPageShell pageSizeStyle={pageSizeStyle} title="감정 흐름">
             <Text className="mt-1 text-sm font-bold text-black/50">
               모든 발화를 분석한 감정 점수예요
             </Text>
@@ -256,8 +286,14 @@ function WeeklyReportSection({ report }: WeeklyReportSectionProps) {
           </ReportPageShell>
         </WeeklyReportPage>
 
-        <WeeklyReportPage index={3} pageWidth={pageWidth} scrollX={scrollX}>
-          <ReportPageShell title="발달 기록">
+        <WeeklyReportPage
+          index={3}
+          pageHeight={pageHeight}
+          pageSizeStyle={pageSizeStyle}
+          pageWidth={pageWidth}
+          scrollX={scrollX}
+        >
+          <ReportPageShell pageSizeStyle={pageSizeStyle} title="발달 기록">
             <Text className="mt-1 text-sm font-bold text-black/50">
               전문적인 언어 발달 지표를 기준으로 측정했어요
             </Text>
@@ -276,10 +312,12 @@ function WeeklyReportSection({ report }: WeeklyReportSectionProps) {
           <WeeklyReportPage
             key={page.key}
             index={pageIndex + 4}
+            pageHeight={pageHeight}
+            pageSizeStyle={pageSizeStyle}
             pageWidth={pageWidth}
             scrollX={scrollX}
           >
-            <ReportPageShell title={page.title}>
+            <ReportPageShell pageSizeStyle={pageSizeStyle} title={page.title}>
               <Text className="mt-1 text-sm font-bold text-black/50">
                 {page.subtitle}
               </Text>
@@ -318,13 +356,20 @@ function WeeklyReportSection({ report }: WeeklyReportSectionProps) {
   );
 }
 
-function WeeklyReportCover({ report }: { report: WeeklyReportDetail }) {
+function WeeklyReportCover({
+  pageSizeStyle,
+  report,
+}: {
+  pageSizeStyle: StyleProp<ViewStyle>;
+  report: WeeklyReportDetail;
+}) {
   return (
     <ImageBackground
       source={REPORT_COVER_BACKGROUND_IMAGE}
       className="overflow-hidden rounded-2xl px-6 pb-7 pt-7 shadow-sm"
       imageClassName="rounded-2xl"
       resizeMode="stretch"
+      style={pageSizeStyle}
     >
       <View className="items-center">
         <Image
@@ -416,11 +461,15 @@ function CoverNextArrow() {
 function WeeklyReportPage({
   children,
   index,
+  pageHeight,
+  pageSizeStyle,
   pageWidth,
   scrollX,
 }: {
   children: ReactNode;
   index: number;
+  pageHeight: number;
+  pageSizeStyle: StyleProp<ViewStyle>;
   pageWidth: number;
   scrollX: SharedValue<number>;
 }) {
@@ -428,6 +477,7 @@ function WeeklyReportPage({
     const progress = scrollX.value / pageWidth - index;
 
     return {
+      height: pageHeight,
       width: pageWidth,
       opacity: interpolate(
         progress,
@@ -466,7 +516,7 @@ function WeeklyReportPage({
   });
 
   return (
-    <Animated.View className="px-1" style={animatedStyle}>
+    <Animated.View className="px-1" style={[pageSizeStyle, animatedStyle]}>
       {children}
     </Animated.View>
   );
@@ -474,13 +524,18 @@ function WeeklyReportPage({
 
 function ReportPageShell({
   children,
+  pageSizeStyle,
   title,
 }: {
   children: ReactNode;
+  pageSizeStyle: StyleProp<ViewStyle>;
   title: string;
 }) {
   return (
-    <View className="rounded-3xl bg-white px-5 py-5 shadow-sm">
+    <View
+      className="overflow-hidden rounded-3xl bg-white px-5 py-5 shadow-sm"
+      style={pageSizeStyle}
+    >
       <View className="mb-5">
         <Text className="text-xl font-extrabold text-black">{title}</Text>
       </View>

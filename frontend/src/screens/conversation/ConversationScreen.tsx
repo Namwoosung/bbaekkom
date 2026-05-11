@@ -179,10 +179,6 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const handleEngagedReached = useCallback(() => {
     setIsAtEngagedPosition(true);
   }, []);
-<<<<<<< HEAD
-
-=======
->>>>>>> feat/S14P31B108-399_animtaionThinking
   const handleBubbleTargetReached = useCallback(() => {
     setPoppedBubbleId((previousPoppedBubbleId) => {
       if (!bubbleTarget || previousPoppedBubbleId === bubbleTarget.id) {
@@ -676,10 +672,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
             happyJumpAnimationKey={happyJumpAnimationKey}
             laughAnimationKey={laughAnimationKey}
             isListening={isAtEngagedPosition && isSpeechActive}
-<<<<<<< HEAD
-=======
             isThinking={isThinking}
->>>>>>> feat/S14P31B108-399_animtaionThinking
           />
         </Animated.View>
       </View>

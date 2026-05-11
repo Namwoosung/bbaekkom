@@ -13,6 +13,7 @@ import GreetingHandAnimation from './GreetingHandAnimation';
 import HappyJumpAnimation from './HappyJumpAnimation';
 import LaughRollAnimation from './LaughRollAnimation';
 import ListeningEarAnimation from './ListeningEarAnimation';
+import ThinkingAnimation from './ThinkingAnimation';
 
 type AnimatedCharacterPreviewProps = {
   character: CharacterDetail | null;
@@ -25,6 +26,7 @@ type AnimatedCharacterPreviewProps = {
   happyJumpAnimationKey?: number;
   laughAnimationKey?: number;
   isListening?: boolean;
+  isThinking?: boolean;
 };
 
 function AnimatedCharacterPreview({
@@ -38,6 +40,7 @@ function AnimatedCharacterPreview({
   happyJumpAnimationKey = 0,
   laughAnimationKey = 0,
   isListening = false,
+  isThinking = false,
 }: AnimatedCharacterPreviewProps) {
   // listening 시 캐릭터에 원근감 적용 — 오른쪽이 살짝 앞으로 나오는 효과
   const characterRotateY = useSharedValue(0);
@@ -77,6 +80,7 @@ function AnimatedCharacterPreview({
                 />
                 <GreetingHandAnimation triggerKey={greetingAnimationKey} />
                 <ListeningEarAnimation isListening={isListening} />
+                <ThinkingAnimation isThinking={isThinking} />
               </View>
             </LaughRollAnimation>
           </HappyJumpAnimation>

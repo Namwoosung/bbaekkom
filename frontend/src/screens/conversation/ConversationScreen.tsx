@@ -171,6 +171,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       : isSpeechActive
         ? 'listening'
         : 'free';
+  const isThinking = (isSendingVoice || isAwaitingAiResponse) && !isCharacterSpeaking;
   const activeBubbleTarget =
     characterFocusMode === 'free' && !isBubblePopReacting
       ? bubbleTarget?.point
@@ -178,7 +179,10 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const handleEngagedReached = useCallback(() => {
     setIsAtEngagedPosition(true);
   }, []);
+<<<<<<< HEAD
 
+=======
+>>>>>>> feat/S14P31B108-399_animtaionThinking
   const handleBubbleTargetReached = useCallback(() => {
     setPoppedBubbleId((previousPoppedBubbleId) => {
       if (!bubbleTarget || previousPoppedBubbleId === bubbleTarget.id) {
@@ -210,6 +214,12 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       onEngagedReached: handleEngagedReached,
     });
   stageWidthRef.current = stageSize.width;
+
+  useEffect(() => {
+    if (characterFocusMode === 'free') {
+      setIsAtEngagedPosition(false);
+    }
+  }, [characterFocusMode]);
 
   useEffect(() => {
     isAwaitingAiResponseRef.current = isAwaitingAiResponse;
@@ -666,6 +676,10 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
             happyJumpAnimationKey={happyJumpAnimationKey}
             laughAnimationKey={laughAnimationKey}
             isListening={isAtEngagedPosition && isSpeechActive}
+<<<<<<< HEAD
+=======
+            isThinking={isThinking}
+>>>>>>> feat/S14P31B108-399_animtaionThinking
           />
         </Animated.View>
       </View>

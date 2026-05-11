@@ -367,6 +367,7 @@ function useCharacterStageMotion({
     nearUserPoint,
     onEngagedReached,
     onInteractionTargetReached,
+    onEngagedReached,
     scale,
     stageSize.height,
     stageSize.width,

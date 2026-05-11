@@ -175,3 +175,36 @@ export type CreateCharacterResult = {
   createdAt: string;
   characterImageUrl?: string | null;
 };
+
+export type HiddenPrompt = {
+  hiddenPromptId: number;
+  prompt: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type HiddenPromptList = {
+  prompts: HiddenPrompt[];
+};
+
+export type HiddenPromptPayload = {
+  prompt: string;
+};
+
+export type GetHiddenPromptsParams = {
+  characterId: number;
+};
+
+export type CreateHiddenPromptParams = GetHiddenPromptsParams & {
+  payload: HiddenPromptPayload;
+};
+
+export type UpdateHiddenPromptParams = CreateHiddenPromptParams & {
+  promptId: number;
+};
+
+export type DeleteHiddenPromptParams = GetHiddenPromptsParams & {
+  promptId: number;
+};
+
+export type DeleteHiddenPromptResult = null;

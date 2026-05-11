@@ -18,7 +18,10 @@ function CharacterInventoryRail({
   selectedCharacterId,
 }: {
   characters: CharacterSummary[];
-  onCharacterPress: (character: CharacterSummary, minutes?: number | null) => void;
+  onCharacterPress: (
+    character: CharacterSummary,
+    minutes?: number | null,
+  ) => void;
   selectedCharacterId: number | null;
 }) {
   const railRef = useRef<ScrollView>(null);
@@ -43,23 +46,32 @@ function CharacterInventoryRail({
   }, [characters, selectedCharacterId]);
 
   return (
-    <ScrollView
-      ref={railRef}
-      className="mt-2"
-      contentContainerStyle={styles.railContent}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.rail}
-    >
-      {characters.map((character) => (
-        <InventoryRailCard
-          key={character.characterId}
-          character={character}
-          isSelected={character.characterId === selectedCharacterId}
-          onPress={() => onCharacterPress(character, getCharacterMinutes(character))}
-        />
-      ))}
-    </ScrollView>
+    <View className="mt-2">
+      <View className="mb-1 flex-row items-center justify-between px-1">
+        <Text className="font-cafe text-xs text-black/45">전체 친구</Text>
+        <Text className="font-cafe text-xs text-black/55">
+          {characters.length}명
+        </Text>
+      </View>
+      <ScrollView
+        ref={railRef}
+        contentContainerStyle={styles.railContent}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.rail}
+      >
+        {characters.map((character) => (
+          <InventoryRailCard
+            key={character.characterId}
+            character={character}
+            isSelected={character.characterId === selectedCharacterId}
+            onPress={() =>
+              onCharacterPress(character, getCharacterMinutes(character))
+            }
+          />
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 

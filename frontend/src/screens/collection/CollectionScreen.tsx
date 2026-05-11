@@ -1,21 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { createHiddenPrompt } from '../../api/character/createHiddenPrompt';
 import { deleteCharacter } from '../../api/character/deleteCharacter';
+import { deleteHiddenPrompt } from '../../api/character/deleteHiddenPrompt';
 import { getCharacter } from '../../api/character/getCharacter';
 import { getCharacters } from '../../api/character/getCharacters';
+import { getHiddenPrompts } from '../../api/character/getHiddenPrompts';
 import { updateCharacterName } from '../../api/character/updateCharacterName';
+import { updateHiddenPrompt } from '../../api/character/updateHiddenPrompt';
 import { startConversation } from '../../api/conversation/startConversation';
 import CharacterDeleteConfirmModal from '../../components/collection/CharacterDeleteConfirmModal';
 import CharacterInventoryScreen from '../../components/collection/CharacterInventoryScreen';
 import CharacterNameSetupModal from '../../components/collection/CharacterNameSetupModal';
+import PinVerifyModal from '../../components/collection/PinVerifyModal';
 import PlazaMainScreen from '../../components/collection/PlazaMainScreen';
 import TimerModal from '../../components/collection/TimerModal';
 import ConversationLoadingScreen from '../../components/conversation/ConversationLoadingScreen';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
+import { useVerifyPin } from '../../hooks/mypage/useVerifyPin';
 import { useConversationStore } from '../../store/useConversationStore';
-import type { CharacterSummary } from '../../types/character';
+import type { CharacterSummary, HiddenPrompt } from '../../types/character';
 import type { ScreenName } from '../../types/navigation';
 import {
   findSelectedCharacter,
@@ -25,6 +31,8 @@ import {
 } from '../../utils/collection/characterDisplay';
 
 const DEFAULT_TIMER_MINUTES = 15;
+const HIDDEN_PROMPT_LIMIT = 10;
+const HIDDEN_PROMPT_MAX_LENGTH = 300;
 const CONVERSATION_LOADING_MIN_MS = 3000;
 type CollectionViewMode = 'plaza' | 'inventory';
 
@@ -43,11 +51,20 @@ function CharacterCollectionScreen({
   );
   const [selectedCharacterSummary, setSelectedCharacterSummary] =
     useState<CharacterSummary | null>(null);
+  const [isInventoryParentMode, setIsInventoryParentMode] = useState(false);
+  const [isPinVerifyModalVisible, setIsPinVerifyModalVisible] = useState(false);
   const [isTimerModalVisible, setIsTimerModalVisible] = useState(false);
   const [isDeleteConfirmVisible, setIsDeleteConfirmVisible] = useState(false);
   const [isNameSetupModalVisible, setIsNameSetupModalVisible] = useState(false);
   const [pendingNameSetupCharacter, setPendingNameSetupCharacter] =
     useState<CharacterSummary | null>(null);
+  const [isPromptEditorVisible, setIsPromptEditorVisible] = useState(false);
+  const [editingPrompt, setEditingPrompt] = useState<HiddenPrompt | null>(null);
+  const [pin, setPin] = useState('');
+  const [pinErrorMessage, setPinErrorMessage] = useState('');
+  const [promptDraft, setPromptDraft] = useState('');
+  const [promptErrorMessage, setPromptErrorMessage] = useState('');
+  const [promptActionErrorMessage, setPromptActionErrorMessage] = useState('');
   const [characterDeleteErrorMessage, setCharacterDeleteErrorMessage] =
     useState('');
   const [characterNameErrorMessage, setCharacterNameErrorMessage] =
@@ -58,6 +75,26 @@ function CharacterCollectionScreen({
   const conversationLoadingStartedAtRef = useRef(0);
   const selectedProfileQuery = useSelectedProfile();
   const selectedProfileId = selectedProfileQuery.selectedProfileId;
+  const verifyPinMutation = useVerifyPin();
+  const resetPinVerificationRef = useRef(verifyPinMutation.reset);
+
+  useEffect(() => {
+    resetPinVerificationRef.current = verifyPinMutation.reset;
+  }, [verifyPinMutation.reset]);
+
+  const closePinVerifyModal = useCallback(() => {
+    resetPinVerificationRef.current();
+    setPin('');
+    setPinErrorMessage('');
+    setIsPinVerifyModalVisible(false);
+  }, []);
+
+  const closePromptEditor = useCallback(() => {
+    setEditingPrompt(null);
+    setPromptDraft('');
+    setPromptErrorMessage('');
+    setIsPromptEditorVisible(false);
+  }, []);
 
   const charactersQuery = useQuery({
     queryKey: ['characters', selectedProfileId],
@@ -73,6 +110,54 @@ function CharacterCollectionScreen({
         characterId: selectedCharacterId as number,
       }),
     enabled: selectedProfileId !== null && selectedCharacterId !== null,
+  });
+
+  const hiddenPromptsQuery = useQuery({
+    queryKey: ['hiddenPrompts', selectedCharacterId],
+    queryFn: () =>
+      getHiddenPrompts({ characterId: selectedCharacterId as number }),
+    enabled: selectedCharacterId !== null && isInventoryParentMode,
+  });
+
+  const createHiddenPromptMutation = useMutation({
+    mutationFn: createHiddenPrompt,
+    onError: () => {
+      setPromptErrorMessage('비밀 규칙을 저장하지 못했어요.');
+    },
+    onSuccess: (_, variables) => {
+      closePromptEditor();
+      setPromptActionErrorMessage('');
+      queryClient.invalidateQueries({
+        queryKey: ['hiddenPrompts', variables.characterId],
+      });
+    },
+  });
+
+  const updateHiddenPromptMutation = useMutation({
+    mutationFn: updateHiddenPrompt,
+    onError: () => {
+      setPromptErrorMessage('비밀 규칙을 수정하지 못했어요.');
+    },
+    onSuccess: (_, variables) => {
+      closePromptEditor();
+      setPromptActionErrorMessage('');
+      queryClient.invalidateQueries({
+        queryKey: ['hiddenPrompts', variables.characterId],
+      });
+    },
+  });
+
+  const deleteHiddenPromptMutation = useMutation({
+    mutationFn: deleteHiddenPrompt,
+    onError: () => {
+      setPromptActionErrorMessage('비밀 규칙을 삭제하지 못했어요.');
+    },
+    onSuccess: (_, variables) => {
+      setPromptActionErrorMessage('');
+      queryClient.invalidateQueries({
+        queryKey: ['hiddenPrompts', variables.characterId],
+      });
+    },
   });
 
   const deleteCharacterMutation = useMutation({
@@ -117,8 +202,8 @@ function CharacterCollectionScreen({
         pendingNameSetupCharacter?.characterId ?? selectedCharacterId;
       const nextTimerMinutes =
         pendingNameSetupCharacter !== null
-          ? getCharacterMinutes(pendingNameSetupCharacter) ??
-            DEFAULT_TIMER_MINUTES
+          ? (getCharacterMinutes(pendingNameSetupCharacter) ??
+            DEFAULT_TIMER_MINUTES)
           : timerMinutes;
 
       setCharacterNameErrorMessage('');
@@ -147,7 +232,6 @@ function CharacterCollectionScreen({
     return charactersQuery.data?.content ?? [];
   }, [charactersQuery.data]);
 
-  const friendCount = charactersQuery.data?.totalElements ?? characters.length;
   const profileName = selectedProfileQuery.selectedProfile?.name ?? '아이';
   const selectedCharacter =
     selectedCharacterQuery.data ??
@@ -211,7 +295,9 @@ function CharacterCollectionScreen({
     const firstCharacter = characters[0];
     setSelectedCharacterSummary(firstCharacter);
     setSelectedCharacterId(firstCharacter.characterId);
-    setTimerMinutes(getCharacterMinutes(firstCharacter) ?? DEFAULT_TIMER_MINUTES);
+    setTimerMinutes(
+      getCharacterMinutes(firstCharacter) ?? DEFAULT_TIMER_MINUTES,
+    );
   }, [characters, selectedCharacterId, viewMode]);
 
   const selectInventoryCharacter = (
@@ -227,27 +313,125 @@ function CharacterCollectionScreen({
 
     setSelectedCharacterSummary(character);
     setSelectedCharacterId(character.characterId);
+    setIsInventoryParentMode(false);
+    closePromptEditor();
     setTimerMinutes(minutes ?? DEFAULT_TIMER_MINUTES);
   };
 
   const resetSelectedCharacter = () => {
     setSelectedCharacterId(null);
     setSelectedCharacterSummary(null);
+    setIsInventoryParentMode(false);
+    closePinVerifyModal();
+    closePromptEditor();
     setIsTimerModalVisible(false);
     setIsDeleteConfirmVisible(false);
     setIsNameSetupModalVisible(false);
     setPendingNameSetupCharacter(null);
     setCharacterDeleteErrorMessage('');
     setCharacterNameErrorMessage('');
+    setPromptActionErrorMessage('');
   };
 
   useEffect(() => {
     setViewMode('plaza');
     setSelectedCharacterId(null);
     setSelectedCharacterSummary(null);
+    setIsInventoryParentMode(false);
     setIsNameSetupModalVisible(false);
     setPendingNameSetupCharacter(null);
-  }, [selectedProfileId]);
+    closePinVerifyModal();
+    closePromptEditor();
+  }, [closePinVerifyModal, closePromptEditor, selectedProfileId]);
+
+  useEffect(() => {
+    if (!pinErrorMessage) {
+      return;
+    }
+
+    const timeoutId = setTimeout(() => {
+      setPinErrorMessage('');
+    }, 1600);
+
+    return () => clearTimeout(timeoutId);
+  }, [pinErrorMessage]);
+
+  const openParentMode = () => {
+    if (!selectedCharacterId) {
+      return;
+    }
+
+    resetPinVerificationRef.current();
+    setPin('');
+    setPinErrorMessage('');
+    setIsPinVerifyModalVisible(true);
+  };
+
+  const verifyParentPin = async () => {
+    if (pin.length !== 4) {
+      setPinErrorMessage('PIN 4자리를 입력해주세요.');
+      return;
+    }
+
+    try {
+      await verifyPinMutation.mutateAsync({ pin });
+      closePinVerifyModal();
+      setIsInventoryParentMode(true);
+    } catch {
+      setPin('');
+      setPinErrorMessage('PIN이 일치하지 않아요.');
+    }
+  };
+
+  const openPromptEditor = (prompt: HiddenPrompt | null = null) => {
+    setEditingPrompt(prompt);
+    setPromptDraft(prompt?.prompt ?? '');
+    setPromptErrorMessage('');
+    setIsPromptEditorVisible(true);
+  };
+
+  const savePrompt = () => {
+    const nextPrompt = promptDraft.trim();
+
+    if (!selectedCharacterId) {
+      return;
+    }
+
+    if (!nextPrompt) {
+      setPromptErrorMessage('비밀 규칙을 입력해주세요.');
+      return;
+    }
+
+    if (nextPrompt.length > HIDDEN_PROMPT_MAX_LENGTH) {
+      setPromptErrorMessage('비밀 규칙은 300자까지 입력할 수 있어요.');
+      return;
+    }
+
+    if (editingPrompt) {
+      updateHiddenPromptMutation.mutate({
+        characterId: selectedCharacterId,
+        payload: { prompt: nextPrompt },
+        promptId: editingPrompt.hiddenPromptId,
+      });
+      return;
+    }
+
+    createHiddenPromptMutation.mutate({
+      characterId: selectedCharacterId,
+      payload: { prompt: nextPrompt },
+    });
+  };
+
+  const deletePrompt = (promptId: number) => {
+    if (!selectedCharacterId) {
+      return;
+    }
+
+    deleteHiddenPromptMutation.mutate({
+      characterId: selectedCharacterId,
+      promptId,
+    });
+  };
 
   const openDeleteConfirm = () => {
     setCharacterDeleteErrorMessage('');
@@ -288,13 +472,17 @@ function CharacterCollectionScreen({
         <PlazaMainScreen
           characters={characters}
           isError={selectedProfileQuery.isError || charactersQuery.isError}
-          isLoading={selectedProfileQuery.isLoading || charactersQuery.isLoading}
+          isLoading={
+            selectedProfileQuery.isLoading || charactersQuery.isLoading
+          }
           onInventoryPress={() => setViewMode('inventory')}
         />
       ) : (
         <CharacterInventoryScreen
           characters={characters}
-          friendCount={friendCount}
+          editingPrompt={editingPrompt}
+          hiddenPromptLimit={HIDDEN_PROMPT_LIMIT}
+          hiddenPromptMaxLength={HIDDEN_PROMPT_MAX_LENGTH}
           isCharactersError={charactersQuery.isError}
           isCharactersLoading={charactersQuery.isLoading}
           isProfileError={selectedProfileQuery.isError}
@@ -304,11 +492,35 @@ function CharacterCollectionScreen({
             selectInventoryCharacter(character, minutes)
           }
           isDetailLoading={selectedCharacterQuery.isLoading}
+          isHiddenPromptActionPending={deleteHiddenPromptMutation.isPending}
+          isHiddenPromptEditorVisible={isPromptEditorVisible}
+          isHiddenPromptSaving={
+            createHiddenPromptMutation.isPending ||
+            updateHiddenPromptMutation.isPending
+          }
+          isParentMode={isInventoryParentMode}
           isStartingConversation={startConversationMutation.isPending}
+          onBackToCharacterPress={() => {
+            setIsInventoryParentMode(false);
+            closePromptEditor();
+          }}
+          onCancelPromptEdit={closePromptEditor}
+          onChangePromptDraft={setPromptDraft}
           onDeleteCharacterPress={openDeleteConfirm}
+          onDeletePrompt={deletePrompt}
+          onEditPrompt={openPromptEditor}
+          onNewPromptPress={() => openPromptEditor()}
+          onParentModePress={openParentMode}
+          onSavePrompt={savePrompt}
           onStartConversationPress={() => startConversationMutation.mutate()}
           onTimerPress={() => setIsTimerModalVisible(true)}
           profileName={profileName}
+          promptActionErrorMessage={promptActionErrorMessage}
+          promptDraft={promptDraft}
+          promptErrorMessage={promptErrorMessage}
+          prompts={hiddenPromptsQuery.data?.prompts ?? []}
+          promptsError={hiddenPromptsQuery.isError}
+          promptsLoading={hiddenPromptsQuery.isLoading}
           selectedCharacter={selectedCharacter}
           selectedCharacterId={selectedCharacterId}
           selectedProfileId={selectedProfileId}
@@ -349,6 +561,18 @@ function CharacterCollectionScreen({
         }}
         onSubmit={(name) => updateCharacterNameMutation.mutate(name)}
         visible={isNameSetupModalVisible}
+      />
+      <PinVerifyModal
+        errorMessage={pinErrorMessage}
+        isVerifying={verifyPinMutation.isPending}
+        onChangePin={(value) => {
+          setPin(value.replace(/[^0-9]/g, ''));
+          setPinErrorMessage('');
+        }}
+        onClose={closePinVerifyModal}
+        onSubmit={verifyParentPin}
+        pin={pin}
+        visible={isPinVerifyModalVisible}
       />
       <TimerModal
         minutes={timerMinutes}

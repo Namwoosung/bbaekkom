@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Text, useWindowDimensions, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import type {
   CharacterDetail,
+  HiddenPrompt,
   CharacterSummary,
 } from '../../types/character';
 import CharacterInventoryDetailPanel from './CharacterInventoryDetailPanel';
@@ -14,59 +14,94 @@ import EmptyCharacterState from './EmptyCharacterState';
 
 function CharacterInventoryScreen({
   characters,
-  friendCount,
+  editingPrompt,
+  hiddenPromptLimit,
+  hiddenPromptMaxLength,
   isCharactersError,
   isCharactersLoading,
   isDetailLoading,
+  isHiddenPromptActionPending,
+  isHiddenPromptEditorVisible,
+  isHiddenPromptSaving,
   isProfileError,
   isProfileLoading,
+  isParentMode,
   isStartingConversation,
   onBackToPlaza,
+  onBackToCharacterPress,
+  onCancelPromptEdit,
+  onChangePromptDraft,
   onCharacterPress,
+  onDeletePrompt,
   onDeleteCharacterPress,
+  onEditPrompt,
+  onNewPromptPress,
+  onParentModePress,
+  onSavePrompt,
   onStartConversationPress,
   onTimerPress,
   profileName,
+  promptActionErrorMessage,
+  promptDraft,
+  promptErrorMessage,
+  prompts,
+  promptsError,
+  promptsLoading,
   selectedCharacter,
   selectedCharacterId,
   selectedProfileId,
   timerMinutes,
 }: {
   characters: CharacterSummary[];
-  friendCount: number;
+  editingPrompt: HiddenPrompt | null;
+  hiddenPromptLimit: number;
+  hiddenPromptMaxLength: number;
   isCharactersError: boolean;
   isCharactersLoading: boolean;
   isDetailLoading: boolean;
+  isHiddenPromptActionPending: boolean;
+  isHiddenPromptEditorVisible: boolean;
+  isHiddenPromptSaving: boolean;
   isProfileError: boolean;
   isProfileLoading: boolean;
+  isParentMode: boolean;
   isStartingConversation: boolean;
   onBackToPlaza: () => void;
-  onCharacterPress: (character: CharacterSummary, minutes?: number | null) => void;
+  onBackToCharacterPress: () => void;
+  onCancelPromptEdit: () => void;
+  onChangePromptDraft: (draft: string) => void;
+  onCharacterPress: (
+    character: CharacterSummary,
+    minutes?: number | null,
+  ) => void;
+  onDeletePrompt: (promptId: number) => void;
   onDeleteCharacterPress: () => void;
+  onEditPrompt: (prompt: HiddenPrompt) => void;
+  onNewPromptPress: () => void;
+  onParentModePress: () => void;
+  onSavePrompt: () => void;
   onStartConversationPress: () => void;
   onTimerPress: () => void;
   profileName: string;
+  promptActionErrorMessage: string;
+  promptDraft: string;
+  promptErrorMessage: string;
+  prompts: HiddenPrompt[];
+  promptsError: boolean;
+  promptsLoading: boolean;
   selectedCharacter?: CharacterDetail | CharacterSummary;
   selectedCharacterId: number | null;
   selectedProfileId: number | null;
   timerMinutes: number;
 }) {
-  const { height } = useWindowDimensions();
-  const [isParentMode, setIsParentMode] = useState(false);
-  const detailPanelHeight = Math.max(300, Math.min(404, height - 326));
-
-  useEffect(() => {
-    setIsParentMode(false);
-  }, [selectedCharacterId]);
-
   const hasCharacters = characters.length > 0;
 
   return (
-    <View className="flex-1 bg-background-base px-5 pb-4 pt-12">
+    <View className="flex-1 bg-background-base px-5 pb-2 pt-12">
       <View className="flex-row items-center justify-between">
-        <View className="rounded-full bg-white px-4 py-2 shadow-sm">
-          <Text className="font-cafe text-sm text-black">
-            {friendCount}명
+        <View className="flex-1 pr-3">
+          <Text className="font-cafe text-xl text-black" numberOfLines={1}>
+            {profileName}의 친구들
           </Text>
         </View>
         <CollectionViewToggle
@@ -103,27 +138,35 @@ function CharacterInventoryScreen({
         ) : isCharactersLoading ? (
           <CharacterLoadingState />
         ) : hasCharacters ? (
-          <View className="flex-1">
-            <View className="mb-2">
-              <Text className="font-cafe text-xl text-black">
-                {profileName}의 친구들
-              </Text>
-              <Text className="mt-0.5 font-cafeAir text-sm text-black/55">
-                아래 카드에서 보고 싶은 친구를 골라보세요.
-              </Text>
-            </View>
-
+          <View className="flex-1 justify-between pt-8">
             <CharacterInventoryDetailPanel
               character={selectedCharacter ?? characters[0]}
-              height={detailPanelHeight}
+              editingPrompt={editingPrompt}
+              hiddenPromptLimit={hiddenPromptLimit}
+              hiddenPromptMaxLength={hiddenPromptMaxLength}
               isParentMode={isParentMode}
               isLoading={isDetailLoading}
+              isHiddenPromptActionPending={isHiddenPromptActionPending}
+              isHiddenPromptEditorVisible={isHiddenPromptEditorVisible}
+              isHiddenPromptSaving={isHiddenPromptSaving}
               isStartingConversation={isStartingConversation}
-              onBackToCharacterPress={() => setIsParentMode(false)}
+              onBackToCharacterPress={onBackToCharacterPress}
+              onCancelPromptEdit={onCancelPromptEdit}
+              onChangePromptDraft={onChangePromptDraft}
               onDeleteCharacterPress={onDeleteCharacterPress}
-              onParentModePress={() => setIsParentMode(true)}
+              onDeletePrompt={onDeletePrompt}
+              onEditPrompt={onEditPrompt}
+              onNewPromptPress={onNewPromptPress}
+              onParentModePress={onParentModePress}
+              onSavePrompt={onSavePrompt}
               onStartConversationPress={onStartConversationPress}
               onTimerPress={onTimerPress}
+              promptActionErrorMessage={promptActionErrorMessage}
+              promptDraft={promptDraft}
+              promptErrorMessage={promptErrorMessage}
+              prompts={prompts}
+              promptsError={promptsError}
+              promptsLoading={promptsLoading}
               timerMinutes={timerMinutes}
             />
 

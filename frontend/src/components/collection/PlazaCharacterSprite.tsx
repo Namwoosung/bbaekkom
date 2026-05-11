@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, {
   Easing,
@@ -9,6 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { usePlazaCharacterIdleAnimation } from '../../hooks/collection/usePlazaCharacterIdleAnimation';
+import type { PlazaMotionTarget } from '../../hooks/collection/usePlazaCrowdController';
 import { usePlazaSpecialActionCycle } from '../../hooks/collection/usePlazaSpecialActionCycle';
 import type { CharacterSummary } from '../../types/character';
 import {
@@ -22,6 +23,8 @@ import SpeechBubble from './SpeechBubble';
 import GreetingHandAnimation from '../conversation/GreetingHandAnimation';
 import HappyJumpAnimation from '../conversation/HappyJumpAnimation';
 import LaughRollAnimation from '../conversation/LaughRollAnimation';
+
+const GATHER_REACTION_HEARTS = ['❤️', '🧡', '💛', '💚', '💙'];
 
 export type PlazaCharacterLayout = {
   bubbleAlign: 'center' | 'left' | 'right';
@@ -39,25 +42,16 @@ export type PlazaCharacterLayout = {
   zIndex: number;
 };
 
-export type PlazaGatherTarget = {
-  commandId: number;
-  delayMs: number;
-  x: number;
-  y: number;
-};
-
 function PlazaCharacterSprite({
   character,
-  gatherTarget,
   layout,
-  nearbyLayouts,
+  motionTarget,
   onPress,
   speechBubbleMessage,
 }: {
   character: CharacterSummary;
-  gatherTarget: PlazaGatherTarget | null;
   layout: PlazaCharacterLayout;
-  nearbyLayouts: PlazaCharacterLayout[];
+  motionTarget: PlazaMotionTarget | null;
   onPress: () => void;
   speechBubbleMessage: string | null;
 }) {
@@ -67,17 +61,14 @@ function PlazaCharacterSprite({
     baseScale: layout.scale,
     baseZIndex: layout.zIndex,
     bounds: layout.bounds,
-    collisionPoints: nearbyLayouts.map((nearbyLayout) => ({
-      x: nearbyLayout.centerX - layout.centerX,
-      y: nearbyLayout.centerY - layout.centerY,
-    })),
-    delay: layout.zIndex * 18,
-    gatherTarget: gatherTarget
+    motionTarget: motionTarget
       ? {
-          commandId: gatherTarget.commandId,
-          delayMs: gatherTarget.delayMs,
-          x: gatherTarget.x - layout.centerX,
-          y: gatherTarget.y - layout.centerY,
+          commandId: motionTarget.commandId,
+          delayMs: motionTarget.delayMs,
+          durationScale: motionTarget.durationScale,
+          hopCount: motionTarget.hopCount,
+          x: motionTarget.x - layout.centerX,
+          y: motionTarget.y - layout.centerY,
         }
       : null,
     hopHeight: 9 + (layout.zIndex % 3) * 3,
@@ -85,6 +76,13 @@ function PlazaCharacterSprite({
   });
   const specialAction = usePlazaSpecialActionCycle(character.characterId);
   const [isGatherBubbleVisible, setIsGatherBubbleVisible] = useState(false);
+  const [gatherBubbleHeart, setGatherBubbleHeart] = useState(
+    GATHER_REACTION_HEARTS[0],
+  );
+  const lastGatherBubbleCommandIdRef = useRef<number | null>(null);
+  const motionCommandId = motionTarget?.commandId;
+  const motionDelayMs = motionTarget?.delayMs;
+  const shouldShowReaction = motionTarget?.showReaction === true;
   const revealStyle = useAnimatedStyle(() => ({
     opacity: revealOpacity.value,
   }));
@@ -116,22 +114,29 @@ function PlazaCharacterSprite({
   }, [character.characterId, revealHopY, revealOpacity]);
 
   useEffect(() => {
-    if (!gatherTarget) {
+    if (
+      motionCommandId === undefined ||
+      motionDelayMs === undefined ||
+      !shouldShowReaction ||
+      lastGatherBubbleCommandIdRef.current === motionCommandId
+    ) {
       return;
     }
 
+    lastGatherBubbleCommandIdRef.current = motionCommandId;
     const showTimeoutId = setTimeout(() => {
+      setGatherBubbleHeart(getRandomGatherReactionHeart());
       setIsGatherBubbleVisible(true);
-    }, gatherTarget.delayMs);
+    }, motionDelayMs);
     const hideTimeoutId = setTimeout(() => {
       setIsGatherBubbleVisible(false);
-    }, gatherTarget.delayMs + 500);
+    }, motionDelayMs + 500);
 
     return () => {
       clearTimeout(showTimeoutId);
       clearTimeout(hideTimeoutId);
     };
-  }, [gatherTarget]);
+  }, [motionCommandId, motionDelayMs, shouldShowReaction]);
 
   return (
     <Animated.View
@@ -140,7 +145,10 @@ function PlazaCharacterSprite({
     >
       <Animated.View style={revealHopStyle}>
         {isGatherBubbleVisible ? (
-          <GatherReactionBubble align={layout.bubbleAlign} />
+          <GatherReactionBubble
+            align={layout.bubbleAlign}
+            heart={gatherBubbleHeart}
+          />
         ) : (
           <SpeechBubble
             align={layout.bubbleAlign}
@@ -207,8 +215,10 @@ function PlazaCharacterSprite({
 
 function GatherReactionBubble({
   align,
+  heart,
 }: {
   align: 'center' | 'left' | 'right';
+  heart: string;
 }) {
   return (
     <View
@@ -220,11 +230,17 @@ function GatherReactionBubble({
     >
       <View className="rounded-full border border-white/70 bg-white/95 px-3 py-1.5 shadow-sm">
         <Text className="text-center text-base font-extrabold leading-5 text-[#3F5F2C]">
-          !
+          {heart}
         </Text>
       </View>
     </View>
   );
+}
+
+function getRandomGatherReactionHeart() {
+  return GATHER_REACTION_HEARTS[
+    Math.floor(Math.random() * GATHER_REACTION_HEARTS.length)
+  ];
 }
 
 function getBubbleWrapperClassName(align: 'center' | 'left' | 'right') {

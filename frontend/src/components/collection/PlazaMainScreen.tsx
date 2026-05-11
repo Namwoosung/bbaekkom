@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  type GestureResponderEvent,
   ImageBackground,
   Pressable,
   Text,
@@ -8,6 +7,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
+import { usePlazaCrowdController } from '../../hooks/collection/usePlazaCrowdController';
 import { usePlazaSpeechBubbleCycle } from '../../hooks/collection/usePlazaSpeechBubbleCycle';
 import type { CharacterSummary } from '../../types/character';
 import { getCharacterMinutes } from '../../utils/collection/characterDisplay';
@@ -19,8 +19,6 @@ import PlazaCharacterSprite, {
 const plazaBackground = require('../../assets/images/collection/backgound.png');
 const MAX_PLAZA_CHARACTER_COUNT = 8;
 const CHARACTER_REVEAL_INTERVAL_MS = 500;
-const GATHER_CHARACTER_MIN_DELAY_MS = 100;
-const GATHER_CHARACTER_MAX_DELAY_MS = 500;
 
 function PlazaMainScreen({
   characters,
@@ -46,17 +44,6 @@ function PlazaMainScreen({
     [characters],
   );
   const [visibleCharacterCount, setVisibleCharacterCount] = useState(0);
-  const [gatherTarget, setGatherTarget] = useState<{
-    commandId: number;
-    targets: Record<
-      number,
-      {
-        delayMs: number;
-        x: number;
-        y: number;
-      }
-    >;
-  } | null>(null);
   const visiblePlazaCharacters = useMemo(
     () => plazaCharacters.slice(0, visibleCharacterCount),
     [plazaCharacters, visibleCharacterCount],
@@ -69,6 +56,10 @@ function PlazaMainScreen({
     () => createPlazaCharacterLayouts(width, height),
     [height, width],
   );
+  const { handlePlazaPress, motionTargets } = usePlazaCrowdController({
+    characterIds: visibleCharacterIds,
+    layouts,
+  });
   const activeBubble = usePlazaSpeechBubbleCycle(visibleCharacterIds);
 
   useEffect(() => {
@@ -92,42 +83,6 @@ function PlazaMainScreen({
     return () => clearInterval(intervalId);
   }, [isError, isLoading, plazaCharacters]);
 
-  const handlePlazaPress = (event: GestureResponderEvent) => {
-    const { locationX, locationY } = event.nativeEvent;
-    const shuffledCharacterIds = shuffle(
-      visiblePlazaCharacters.map((character) => character.characterId),
-    );
-
-    setGatherTarget({
-      commandId: Date.now(),
-      targets: shuffledCharacterIds.reduce<{
-        nextDelayMs: number;
-        targets: NonNullable<typeof gatherTarget>['targets'];
-      }>(
-        (result, characterId, index) => {
-          const delayMs =
-            index === 0
-              ? 0
-              : result.nextDelayMs +
-                randomInt(
-                  GATHER_CHARACTER_MIN_DELAY_MS,
-                  GATHER_CHARACTER_MAX_DELAY_MS,
-                );
-
-          result.nextDelayMs = delayMs;
-          result.targets[characterId] = {
-            delayMs,
-            x: locationX,
-            y: locationY,
-          };
-
-          return result;
-        },
-        { nextDelayMs: 0, targets: {} },
-      ).targets,
-    });
-  };
-
   return (
     <ImageBackground
       className="flex-1"
@@ -138,7 +93,11 @@ function PlazaMainScreen({
         <Pressable
           accessible={false}
           className="absolute inset-0"
-          onPress={handlePlazaPress}
+          onPress={(event) => {
+            const { locationX, locationY } = event.nativeEvent;
+
+            handlePlazaPress(locationX, locationY);
+          }}
         />
         <View className="items-end">
           <View className="flex-row items-center gap-3 rounded-full bg-white/85 px-4 py-3 shadow-sm">
@@ -177,20 +136,8 @@ function PlazaMainScreen({
             <PlazaCharacterSprite
               key={character.characterId}
               character={character}
-              gatherTarget={
-                gatherTarget?.targets[character.characterId]
-                  ? {
-                      commandId: gatherTarget.commandId,
-                      ...gatherTarget.targets[character.characterId],
-                    }
-                  : null
-              }
               layout={layouts[index]}
-              nearbyLayouts={layouts.filter(
-                (_, layoutIndex) =>
-                  layoutIndex !== index &&
-                  layoutIndex < visiblePlazaCharacters.length,
-              )}
+              motionTarget={motionTargets[character.characterId] ?? null}
               speechBubbleMessage={
                 activeBubble?.characterId === character.characterId
                   ? activeBubble.message
@@ -205,24 +152,6 @@ function PlazaMainScreen({
       </View>
     </ImageBackground>
   );
-}
-
-function shuffle<T>(items: T[]) {
-  const shuffledItems = [...items];
-
-  for (let index = shuffledItems.length - 1; index > 0; index -= 1) {
-    const targetIndex = Math.floor(Math.random() * (index + 1));
-    [shuffledItems[index], shuffledItems[targetIndex]] = [
-      shuffledItems[targetIndex],
-      shuffledItems[index],
-    ];
-  }
-
-  return shuffledItems;
-}
-
-function randomInt(min: number, max: number) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
 function createPlazaCharacterLayouts(width: number, height: number) {

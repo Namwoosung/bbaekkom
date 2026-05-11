@@ -44,12 +44,12 @@ export function usePlazaSpeechBubbleCycle(characterIds: number[]) {
           }
 
           clearBubble();
-          scheduleNextBubble(randomBetween(7000, 15000));
-        }, randomBetween(1700, 2600));
+          scheduleNextBubble(randomBetween(4500, 9500));
+        }, randomBetween(1900, 3000));
       }, delay);
     };
 
-    scheduleNextBubble(randomBetween(3500, 7500));
+    scheduleNextBubble(randomBetween(2500, 5200));
 
     return () => {
       isMounted = false;

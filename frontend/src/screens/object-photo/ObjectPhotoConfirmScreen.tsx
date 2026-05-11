@@ -5,6 +5,7 @@ import {
   Image,
   type LayoutChangeEvent,
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   View,
@@ -20,7 +21,11 @@ import CompositedCharacterArtwork from '../../components/character/CompositedCha
 import DetailHeader from '../../components/common/DetailHeader';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useObjectPhotoStore } from '../../store/useObjectPhotoStore';
-import type { CharacterPage, ObjectCandidate } from '../../types/character';
+import type {
+  CharacterPage,
+  CreateCharacterResult,
+  ObjectCandidate,
+} from '../../types/character';
 import type { ScreenName } from '../../types/navigation';
 import CharacterCreationLoadingScreen from './CharacterCreationLoadingScreen';
 
@@ -259,6 +264,21 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
     return <CharacterCreationLoadingScreen imageUri={displayImageUri} />;
   }
 
+  if (createdCharacter) {
+    return (
+      <CharacterCreationResultView
+        canSaveName={canSaveName}
+        character={createdCharacter}
+        characterName={characterName}
+        isSavingName={isSavingName}
+        onBackHome={handleBackHomePress}
+        onChangeName={setCharacterName}
+        onSaveName={() => nameMutation.mutate()}
+        trimmedNameLength={trimmedName.length}
+      />
+    );
+  }
+
   return (
     <View className="flex-1 bg-background-base">
       <DetailHeader title="캐릭터 생성" onBack={handleBackHomePress} />
@@ -271,25 +291,11 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
               style={HARD_SHADOW_OFFSET}
             />
             <View className="flex-1 overflow-hidden rounded-[28px] bg-white p-3">
-              {createdCharacter ? (
-                <View className="h-full w-full items-center justify-center rounded-3xl bg-background-base">
-                  <CompositedCharacterArtwork
-                    baseImageUrl={
-                      createdCharacter.baseImage?.imageUrl ??
-                      createdCharacter.characterImageUrl
-                    }
-                    faceAssets={createdCharacter.faceAssets}
-                    facePosition={createdCharacter.facePosition}
-                    size={320}
-                  />
-                </View>
-              ) : (
-                <ObjectCandidatePreview
-                  candidate={selectedImage?.uri ? candidate : null}
-                  imageUri={displayImageUri}
-                  isCheckingCandidate={isCheckingCandidate}
-                />
-              )}
+              <ObjectCandidatePreview
+                candidate={selectedImage?.uri ? candidate : null}
+                imageUri={displayImageUri}
+                isCheckingCandidate={isCheckingCandidate}
+              />
             </View>
           </View>
         </View>
@@ -315,66 +321,169 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
               </Text>
             ) : null}
 
-            {createdCharacter ? (
-              <View className="mt-5 rounded-xl bg-primary/20 px-4 py-5">
-                <TextInput
-                  accessibilityLabel="캐릭터 이름"
-                  className="rounded-2xl border-2 border-zinc-300 bg-white px-4 py-4 text-center font-extrabold text-xl text-black"
-                  editable={!isSavingName}
-                  maxLength={MAX_CHARACTER_NAME_LENGTH}
-                  onChangeText={setCharacterName}
-                  placeholder="이름을 지어주세요"
-                  placeholderTextColor="rgba(0,0,0,0.35)"
-                  returnKeyType="done"
-                  value={characterName}
-                />
-                <Text className="mt-2 text-right font-bold text-xs text-black/35">
-                  {trimmedName.length}/{MAX_CHARACTER_NAME_LENGTH}
-                </Text>
-              </View>
-            ) : null}
-
             <View className="mt-8 w-full items-stretch gap-4">
-              {hasCreatedCharacter ? (
+              {hasCandidate ? (
                 <ConfirmActionButton
-                  disabled={!canSaveName}
-                  label={isSavingName ? '이름 저장 중...' : '이름 정하기'}
-                  onPress={() => nameMutation.mutate()}
+                  disabled={isBusy}
+                  label={
+                    isCreatingCharacter
+                      ? '캐릭터 생성 중...'
+                      : '이 사물로 만들기'
+                  }
+                  onPress={handleConfirmPress}
                   variant="primary"
                 />
               ) : (
-                <>
-                  {hasCandidate ? (
-                    <ConfirmActionButton
-                      disabled={isBusy}
-                      label={
-                        isCreatingCharacter
-                          ? '캐릭터 생성 중...'
-                          : '이 사물로 만들기'
-                      }
-                      onPress={handleConfirmPress}
-                      variant="primary"
-                    />
-                  ) : (
-                    <ConfirmActionButton
-                      disabled={isBusy}
-                      label={isCheckingCandidate ? '확인 중...' : '홈으로'}
-                      onPress={handleBackHomePress}
-                      variant="primary"
-                    />
-                  )}
-                  <ConfirmActionButton
-                    disabled={isBusy}
-                    label="다시 촬영하기"
-                    onPress={handleRetakePress}
-                    variant="secondary"
-                  />
-                </>
+                <ConfirmActionButton
+                  disabled={isBusy}
+                  label={isCheckingCandidate ? '확인 중...' : '홈으로'}
+                  onPress={handleBackHomePress}
+                  variant="primary"
+                />
               )}
+              <ConfirmActionButton
+                disabled={isBusy}
+                label="다시 촬영하기"
+                onPress={handleRetakePress}
+                variant="secondary"
+              />
             </View>
           </View>
         </View>
       </View>
+    </View>
+  );
+}
+
+function CharacterCreationResultView({
+  canSaveName,
+  character,
+  characterName,
+  isSavingName,
+  onBackHome,
+  onChangeName,
+  onSaveName,
+  trimmedNameLength,
+}: {
+  canSaveName: boolean;
+  character: CreateCharacterResult;
+  characterName: string;
+  isSavingName: boolean;
+  onBackHome: () => void;
+  onChangeName: (name: string) => void;
+  onSaveName: () => void;
+  trimmedNameLength: number;
+}) {
+  return (
+    <View className="flex-1 bg-background-base">
+      <DetailHeader title="새 친구 완성" onBack={onBackHome} />
+
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingBottom: 34,
+          paddingHorizontal: 24,
+          paddingTop: 28,
+        }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View className="items-center">
+          <View className="rounded-full bg-primary/30 px-5 py-2">
+            <Text className="font-extrabold text-sm text-black/70">
+              새 친구가 깨어났어요
+            </Text>
+          </View>
+
+          <Text className="mt-5 text-center font-extrabold text-[28px] leading-9 text-black">
+            이제 이름을 불러줄 차례예요
+          </Text>
+          <Text className="mt-3 text-center font-bold text-sm leading-6 text-black/45">
+            사진 속 사물이 아이와 대화할 수 있는 캐릭터가 되었어요.
+          </Text>
+        </View>
+
+        <View className="relative mt-8">
+          <View
+            className="absolute inset-0 rounded-[32px]"
+            style={HARD_SHADOW_OFFSET}
+          />
+          <View className="overflow-hidden rounded-[32px] bg-white px-5 pb-7 pt-8">
+            <View className="items-center">
+              <View className="absolute top-8 h-64 w-64 rounded-full bg-primary/20" />
+              <View className="absolute top-16 h-44 w-44 rounded-full bg-[#CFF8FF]" />
+              <CompositedCharacterArtwork
+                baseImageUrl={
+                  character.baseImage?.imageUrl ?? character.characterImageUrl
+                }
+                faceAssets={character.faceAssets}
+                facePosition={character.facePosition}
+                size={286}
+              />
+            </View>
+
+            <View className="mt-5 flex-row flex-wrap justify-center gap-2">
+              <CharacterResultChip
+                label={character.objectName ?? '새 사물'}
+                prefix="기반"
+              />
+              <CharacterResultChip
+                label={character.personality.personalityName}
+                prefix="성격"
+              />
+            </View>
+            <Text className="mt-4 text-center font-bold text-sm leading-6 text-black/45">
+              {character.speakingStyle}
+            </Text>
+          </View>
+        </View>
+
+        <View className="mt-7 rounded-[28px] bg-white px-6 py-6">
+          <Text className="text-center font-extrabold text-lg text-black">
+            이 친구를 뭐라고 부를까요?
+          </Text>
+          <TextInput
+            accessibilityLabel="캐릭터 이름"
+            className="mt-5 rounded-2xl border-2 border-primary bg-background-base px-4 py-4 text-center font-extrabold text-xl text-black"
+            editable={!isSavingName}
+            maxLength={MAX_CHARACTER_NAME_LENGTH}
+            onChangeText={onChangeName}
+            placeholder="이름을 지어주세요"
+            placeholderTextColor="rgba(0,0,0,0.35)"
+            returnKeyType="done"
+            value={characterName}
+          />
+          <Text className="mt-2 text-right font-bold text-xs text-black/35">
+            {trimmedNameLength}/{MAX_CHARACTER_NAME_LENGTH}
+          </Text>
+
+          <View className="mt-6">
+            <ConfirmActionButton
+              disabled={!canSaveName}
+              label={isSavingName ? '이름 저장 중...' : '이름 정하고 만나기'}
+              onPress={onSaveName}
+              variant="primary"
+            />
+          </View>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+function CharacterResultChip({
+  label,
+  prefix,
+}: {
+  label: string;
+  prefix: string;
+}) {
+  return (
+    <View className="rounded-full bg-background-base px-4 py-2">
+      <Text className="font-extrabold text-sm text-black/65">
+        {prefix} · {label}
+      </Text>
     </View>
   );
 }

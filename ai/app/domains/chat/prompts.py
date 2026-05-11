@@ -95,7 +95,7 @@ text는 그대로 음성으로 읽힌다.
 
 - text: 아이에게 실제로 들려줄 자연스러운 한국어 문장
 - emotion: {allowed_emotions} 중 하나
-- animation: BOUNCE, WAVE, NOD, SHAKE, NONE 중 하나
+- animation: {allowed_animations} 중 하나
 
 emotion과 animation은 화면 연출용 메타데이터다.
 text 안에서 감정이나 애니메이션을 설명하지 않는다.

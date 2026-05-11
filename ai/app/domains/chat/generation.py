@@ -54,6 +54,15 @@ DEFAULT_OBJECT_NAME = "친구"
 DEFAULT_PERSONALITY = "다정함"
 DEFAULT_SPEAKING_STYLE = "짧고 다정한 말투"
 ALLOWED_EMOTIONS = [Emotion.ANGRY, Emotion.CRY, Emotion.BORING, Emotion.HAPPY, Emotion.LAUGHING]
+ALLOWED_ANIMATIONS = [
+    Animation.BOUNCE,
+    Animation.WAVE,
+    Animation.NOD,
+    Animation.SHAKE,
+    Animation.NONE,
+    Animation.LAUGHROLL,
+    Animation.HAPPYJUMP,
+]
 
 client = AsyncOpenAI(
     api_key=settings.gms_key,
@@ -101,10 +110,7 @@ def _build_chat_generation_response_format() -> dict[str, Any]:
                     },
                     "animation": {
                         "type": "string",
-                        "enum": [
-                            animation.value
-                            for animation in Animation
-                        ],
+                        "enum": [animation.value for animation in ALLOWED_ANIMATIONS],
                         "description": "답변에 가장 잘 어울리는 캐릭터 애니메이션입니다.",
                     },
                 },
@@ -322,6 +328,7 @@ def _build_system_prompt(context: ChatPromptContext) -> str:
         personality=personality,
         speaking_style=speaking_style,
         allowed_emotions=", ".join(emotion.value for emotion in ALLOWED_EMOTIONS),
+        allowed_animations=", ".join(animation.value for animation in ALLOWED_ANIMATIONS),
     )
 
 
@@ -360,7 +367,8 @@ def _build_user_prompt(context: ChatPromptContext) -> str:
             "- retrieved_relevant_messages는 검색된 과거 대화를 최대 5개의 USER/SYSTEM 인접 쌍으로 묶은 참고 대화이며, 같은 pair_index를 가진 USER와 SYSTEM은 하나의 과거 질문-답변 쌍이야.",
             "- 검색된 대화 쌍은 현재 user_text와 직접 관련 있을 때만 참고하고, 그대로 따라 말하지 마.",
             "- text에는 이모지, 괄호 설명, 마크다운, 행동 설명, 노래/춤 표현을 넣지 마.",
-            "- animation은 화면 연출용 메타데이터야. 말과 상황에 확실히 맞는 값이 있으면 그 값을 쓰고, 애매한 경우에도 NONE만 반복하지 말고 BOUNCE, WAVE, NOD, SHAKE, LAUGHROLL, HAPPYJUMP를 자연스럽게 다양하게 사용해.",
+            "- emotion과 animation은 화면 연출용 메타데이터야. JSON Schema에 허용된 값 안에서만, 말과 상황에 가장 잘 어울리는 값을 풍부하고 다양하게 사용해.",
+            "- 애매한 경우에도 HAPPY와 NONE만 반복하지 말고 가능한 옵션 값들을 많이 활용해.",
             "- 최종 출력은 text, emotion, animation만 포함하는 JSON으로 반환해.",
             "",
             "<chat_context>",
@@ -532,9 +540,15 @@ def _read_emotion(source: dict[str, Any]) -> Emotion:
 def _read_animation(source: dict[str, Any]) -> Animation:
     raw_animation = _read_required_string(source, "animation")
     try:
-        return Animation(raw_animation)
+        animation = Animation(raw_animation)
     except ValueError as exc:
         raise LLMException(
             message="LLM 응답의 animation 값이 허용 범위를 벗어났습니다.",
-            data={"animation": raw_animation, "allowed": [animation.value for animation in Animation]},
+            data={"animation": raw_animation, "allowed": [animation.value for animation in ALLOWED_ANIMATIONS]},
         ) from exc
+    if animation not in ALLOWED_ANIMATIONS:
+        raise LLMException(
+            message="LLM 응답의 animation 값이 허용 범위를 벗어났습니다.",
+            data={"animation": raw_animation, "allowed": [animation.value for animation in ALLOWED_ANIMATIONS]},
+        )
+    return animation

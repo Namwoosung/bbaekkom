@@ -224,10 +224,10 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   }, [isVoiceMonitoringEnabled]);
 
   useEffect(() => {
-    if (!isSpeechActive) {
+    if (characterFocusMode === 'free') {
       setIsAtEngagedPosition(false);
     }
-  }, [isSpeechActive]);
+  }, [characterFocusMode]);
 
   useEffect(() => {
     if (

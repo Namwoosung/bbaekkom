@@ -45,7 +45,12 @@ function PlazaMainScreen({
     () => createPlazaCharacterLayouts(width, height),
     [height, width],
   );
-  const { handlePlazaPress, motionTargets } = usePlazaCrowdController({
+  const {
+    characterPositions,
+    handleCharacterDrop,
+    handlePlazaPress,
+    motionTargets,
+  } = usePlazaCrowdController({
     characterIds: visibleCharacterIds,
     layouts,
   });
@@ -117,8 +122,17 @@ function PlazaMainScreen({
             <PlazaCharacterSprite
               key={character.characterId}
               character={character}
+              currentPosition={
+                characterPositions[character.characterId] ?? {
+                  x: layouts[index].centerX,
+                  y: layouts[index].centerY,
+                }
+              }
               layout={layouts[index]}
               motionTarget={motionTargets[character.characterId] ?? null}
+              onDragEnd={(point) =>
+                handleCharacterDrop(character.characterId, point)
+              }
               speechBubbleMessage={
                 activeBubble?.characterId === character.characterId
                   ? activeBubble.message
@@ -147,7 +161,7 @@ function PlazaBackgroundSkeleton() {
 
 function createPlazaCharacterLayouts(width: number, height: number) {
   const plazaTop = height * 0.49;
-  const plazaBottom = height * 0.7;
+  const plazaBottom = height * 0.76;
   const plazaHeight = plazaBottom - plazaTop;
   const spriteSize = 96;
   const maxLeft = Math.max(0, width - spriteSize);

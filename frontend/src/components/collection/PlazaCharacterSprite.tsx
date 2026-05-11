@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { PanResponder, Text, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
+  withRepeat,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
@@ -35,6 +36,9 @@ const PRESS_REACTION_ACTIONS: PlazaSpecialAction[] = [
   'wiggle',
   'surprise',
 ];
+const DRAG_START_THRESHOLD = 6;
+const TAP_RELEASE_THRESHOLD = 8;
+const DRAG_LIFT_OFFSET_Y = -18;
 
 export type PlazaCharacterLayout = {
   bubbleAlign: 'center' | 'left' | 'right';
@@ -54,18 +58,29 @@ export type PlazaCharacterLayout = {
 
 function PlazaCharacterSprite({
   character,
+  currentPosition,
   layout,
   motionTarget,
+  onDragEnd,
   speechBubbleMessage,
 }: {
   character: CharacterSummary;
+  currentPosition: {
+    x: number;
+    y: number;
+  };
   layout: PlazaCharacterLayout;
   motionTarget: PlazaMotionTarget | null;
+  onDragEnd: (point: { x: number; y: number }) => void;
   speechBubbleMessage: string | null;
 }) {
   const revealOpacity = useSharedValue(0.2);
   const revealHopY = useSharedValue(0);
-  const animatedStyle = usePlazaCharacterIdleAnimation({
+  const dragX = useSharedValue(0);
+  const dragY = useSharedValue(0);
+  const dragRotate = useSharedValue(0);
+  const dragScale = useSharedValue(1);
+  const { animatedStyle, snapToTarget } = usePlazaCharacterIdleAnimation({
     baseScale: layout.scale,
     baseZIndex: layout.zIndex,
     bounds: layout.bounds,
@@ -75,6 +90,7 @@ function PlazaCharacterSprite({
           delayMs: motionTarget.delayMs,
           durationScale: motionTarget.durationScale,
           hopCount: motionTarget.hopCount,
+          snap: motionTarget.snap,
           x: motionTarget.x - layout.centerX,
           y: motionTarget.y - layout.centerY,
         }
@@ -92,8 +108,13 @@ function PlazaCharacterSprite({
     GATHER_REACTION_HEARTS[0],
   );
   const lastGatherBubbleCommandIdRef = useRef<number | null>(null);
+  const currentPositionRef = useRef(currentPosition);
+  const layoutCenterRef = useRef({ x: layout.centerX, y: layout.centerY });
+  const onDragEndRef = useRef(onDragEnd);
+  const snapToTargetRef = useRef(snapToTarget);
   const motionCommandId = motionTarget?.commandId;
   const motionDelayMs = motionTarget?.delayMs;
+  const shouldSnapToMotionTarget = motionTarget?.snap === true;
   const shouldShowReaction = motionTarget?.showReaction === true;
   const revealStyle = useAnimatedStyle(() => ({
     opacity: revealOpacity.value,
@@ -101,6 +122,127 @@ function PlazaCharacterSprite({
   const revealHopStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: revealHopY.value }],
   }));
+  const dragStyle = useAnimatedStyle(() => {
+    const rawPerspectiveDragScale = 1 + dragY.value * 0.0038;
+    const perspectiveDragScale = Math.min(
+      Math.max(rawPerspectiveDragScale, 0.82),
+      1.18,
+    );
+
+    return {
+      transform: [
+        { translateX: dragX.value },
+        { translateY: dragY.value },
+        { rotate: `${dragRotate.value}deg` },
+        { scale: dragScale.value * perspectiveDragScale },
+      ],
+    };
+  });
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gestureState) =>
+        Math.abs(gestureState.dx) > DRAG_START_THRESHOLD ||
+        Math.abs(gestureState.dy) > DRAG_START_THRESHOLD,
+      onPanResponderGrant: () => {
+        dragScale.value = withTiming(1.08, {
+          duration: 140,
+          easing: Easing.out(Easing.quad),
+        });
+        dragRotate.value = withRepeat(
+          withSequence(
+            withTiming(-7, {
+              duration: 130,
+              easing: Easing.inOut(Easing.quad),
+            }),
+            withTiming(7, {
+              duration: 130,
+              easing: Easing.inOut(Easing.quad),
+            }),
+          ),
+          -1,
+          true,
+        );
+      },
+      onPanResponderMove: (_, gestureState) => {
+        dragX.value = gestureState.dx;
+        dragY.value = gestureState.dy + DRAG_LIFT_OFFSET_Y;
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        const isTap =
+          Math.abs(gestureState.dx) < TAP_RELEASE_THRESHOLD &&
+          Math.abs(gestureState.dy) < TAP_RELEASE_THRESHOLD;
+
+        if (isTap) {
+          triggerPressReaction();
+          releaseDrag(true);
+        } else {
+          const dropPoint = {
+            x: currentPositionRef.current.x + gestureState.dx,
+            y:
+              currentPositionRef.current.y +
+              gestureState.dy +
+              DRAG_LIFT_OFFSET_Y,
+          };
+
+          snapToTargetRef.current({
+            x: dropPoint.x - layoutCenterRef.current.x,
+            y: dropPoint.y - layoutCenterRef.current.y,
+          });
+          dragX.value = 0;
+          dragY.value = 0;
+          onDragEndRef.current(dropPoint);
+          releaseDrag(false);
+        }
+      },
+      onPanResponderTerminate: () => releaseDrag(true),
+      onStartShouldSetPanResponder: () => true,
+    }),
+  ).current;
+
+  useEffect(() => {
+    currentPositionRef.current = currentPosition;
+    layoutCenterRef.current = { x: layout.centerX, y: layout.centerY };
+    onDragEndRef.current = onDragEnd;
+    snapToTargetRef.current = snapToTarget;
+  }, [currentPosition, layout.centerX, layout.centerY, onDragEnd, snapToTarget]);
+
+  function triggerPressReaction() {
+    setPressReaction((current) => ({
+      action: getRandomPressReactionAction(),
+      triggerKey: current.triggerKey + 1,
+    }));
+  }
+
+  function releaseDrag(resetPosition: boolean) {
+    if (resetPosition) {
+      dragX.value = withTiming(0, {
+        duration: 220,
+        easing: Easing.out(Easing.quad),
+      });
+      dragY.value = withTiming(0, {
+        duration: 220,
+        easing: Easing.out(Easing.quad),
+      });
+    }
+
+    dragRotate.value = withTiming(0, {
+      duration: 180,
+      easing: Easing.out(Easing.quad),
+    });
+    dragScale.value = withTiming(1, {
+      duration: 180,
+      easing: Easing.out(Easing.quad),
+    });
+  }
+
+  useEffect(() => {
+    if (!shouldSnapToMotionTarget) {
+      return;
+    }
+
+    dragX.value = 0;
+    dragY.value = 0;
+  }, [dragX, dragY, motionCommandId, shouldSnapToMotionTarget]);
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {
@@ -168,15 +310,12 @@ function PlazaCharacterSprite({
             visible={speechBubbleMessage !== null}
           />
         )}
-        <Pressable
+        <Animated.View
+          {...panResponder.panHandlers}
+          accessible
           accessibilityLabel={`${getCharacterDisplayName(character)} 반응 보기`}
           accessibilityRole="button"
-          onPress={() =>
-            setPressReaction((current) => ({
-              action: getRandomPressReactionAction(),
-              triggerKey: current.triggerKey + 1,
-            }))
-          }
+          style={dragStyle}
         >
           <View>
             <HappyJumpAnimation
@@ -220,7 +359,7 @@ function PlazaCharacterSprite({
               }
             />
           </View>
-        </Pressable>
+        </Animated.View>
       </Animated.View>
     </Animated.View>
   );

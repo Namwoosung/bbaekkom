@@ -502,7 +502,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
 
       if (isMonitoring) {
         setIsVoiceMonitoringEnabled(false);
-        await stopMonitoring({ commitPendingSpeech: false });
+        await stopMonitoring({ commitPendingSpeech: true });
         return;
       }
 

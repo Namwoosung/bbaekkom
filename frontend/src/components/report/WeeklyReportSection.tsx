@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Image,
@@ -138,6 +138,7 @@ function WeeklyReportSection({
 }: WeeklyReportSectionProps) {
   const { width } = useWindowDimensions();
   const [currentPage, setCurrentPage] = useState(0);
+  const scrollViewRef = useRef<ScrollView>(null);
   const scrollX = useSharedValue(0);
   const pagerWidth = Math.max(width, 1);
   const maxReportHeight =
@@ -176,6 +177,14 @@ function WeeklyReportSection({
   const paginationPositionStyle = useMemo<StyleProp<ViewStyle>>(
     () => ({ top: paginationOffsetTop }),
     [paginationOffsetTop],
+  );
+  const navButtonPositionStyle = useMemo<StyleProp<ViewStyle>>(
+    () => ({
+      left: (pagerWidth - reportCardWidth) / 2 + 16,
+      right: (pagerWidth - reportCardWidth) / 2 + 16,
+      top: carouselOffsetTop + pageHeight - 72,
+    }),
+    [carouselOffsetTop, pageHeight, pagerWidth, reportCardWidth],
   );
   const parentingSummary = getSummaryText(
     report.parentingRecommendation.parentingRecommendationSummary,
@@ -225,11 +234,28 @@ function WeeklyReportSection({
   ) => {
     setCurrentPage(Math.round(event.nativeEvent.contentOffset.x / pagerWidth));
   };
+  const scrollToPage = (page: number) => {
+    const targetPage = Math.max(0, Math.min(page, pages.length - 1));
+
+    setCurrentPage(targetPage);
+    scrollViewRef.current?.scrollTo({
+      animated: true,
+      x: targetPage * pagerWidth,
+      y: 0,
+    });
+  };
+  const handlePreviousPagePress = () => {
+    scrollToPage(currentPage - 1);
+  };
+  const handleNextPagePress = () => {
+    scrollToPage(currentPage + 1);
+  };
 
   return (
     <View className="w-full overflow-hidden" style={sectionSizeStyle}>
       <View className="absolute left-0 right-0" style={carouselPositionStyle}>
         <AnimatedScrollView
+          ref={scrollViewRef}
           horizontal
           pagingEnabled
           bounces={false}
@@ -409,6 +435,25 @@ function WeeklyReportSection({
           />
         ))}
       </View>
+
+      <View
+        className="absolute flex-row items-center justify-between"
+        style={navButtonPositionStyle}
+      >
+        {currentPage > 0 ? (
+          <ReportPageNavButton
+            direction="previous"
+            onPress={handlePreviousPagePress}
+          />
+        ) : (
+          <View className="h-14 w-14" />
+        )}
+        {currentPage < pages.length - 1 ? (
+          <ReportPageNavButton direction="next" onPress={handleNextPagePress} />
+        ) : (
+          <View className="h-14 w-14" />
+        )}
+      </View>
     </View>
   );
 }
@@ -463,8 +508,6 @@ function WeeklyReportCover({
           variant="time"
         />
       </View>
-
-      <CoverNextArrow />
     </ImageBackground>
   );
 }
@@ -496,22 +539,38 @@ function CoverStatItem({
   );
 }
 
-function CoverNextArrow() {
+function ReportPageNavButton({
+  direction,
+  onPress,
+}: {
+  direction: 'previous' | 'next';
+  onPress: () => void;
+}) {
+  const isPrevious = direction === 'previous';
+
   return (
-    <View className="mt-5 items-end">
-      <View className="h-14 w-14 items-center justify-center rounded-full bg-white shadow-sm">
-        <Svg width={30} height={18} viewBox="0 0 30 18">
-          <Path
-            d="M2 9 H25 M18 2 L25 9 L18 16"
-            stroke="#7EA7D7"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </Svg>
-      </View>
-    </View>
+    <Pressable
+      accessibilityLabel="다음 리포트 페이지"
+      accessibilityRole="button"
+      className="h-14 w-14 items-center justify-center rounded-full bg-white shadow-sm"
+      hitSlop={8}
+      onPress={onPress}
+    >
+      <Svg width={30} height={18} viewBox="0 0 30 18">
+        <Path
+          d={
+            isPrevious
+              ? 'M28 9 H5 M12 2 L5 9 L12 16'
+              : 'M2 9 H25 M18 2 L25 9 L18 16'
+          }
+          stroke="#7EA7D7"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </Svg>
+    </Pressable>
   );
 }
 

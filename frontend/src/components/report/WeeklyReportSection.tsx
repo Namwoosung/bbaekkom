@@ -39,17 +39,13 @@ const AnimatedScrollView = Animated.createAnimatedComponent(ScrollView);
 const TEACHER_MASCOT_CARD_IMAGE = require('../../assets/images/mascot/mascot-teacher-card.webp');
 const REPORT_COVER_BACKGROUND_IMAGE = require('../../assets/images/report/background.webp');
 const REPORT_COVER_HIGHLIGHT_IMAGE = require('../../assets/images/report/highlights.webp');
+const REPORT_CHAT_COUNT_CARD_IMAGE = require('../../assets/images/report/chat-count-card.webp');
+const REPORT_CHAT_TIME_CARD_IMAGE = require('../../assets/images/report/chat-time-card.webp');
 
 const REPORT_COVER_TITLE_FONT = Platform.select({
   ios: 'Cafe24 Ssurround OTF Bold',
   android: 'Cafe24Ssurround',
   default: 'Cafe24Ssurround',
-});
-
-const REPORT_COVER_ROUND_FONT = Platform.select({
-  ios: 'NanumSquareRoundOTF ExtraBold',
-  android: 'NanumSquareRoundOTFEB',
-  default: 'NanumSquareRoundOTFEB',
 });
 
 const COVER_TITLE_HIGHLIGHT_STYLE = {
@@ -73,13 +69,25 @@ const COVER_TITLE_TEXT_STYLE = {
   textShadowRadius: 0,
 } as const;
 
-const COVER_STAT_LABEL_TEXT_STYLE = {
-  fontFamily: REPORT_COVER_ROUND_FONT,
-} as const;
-
 const COVER_STAT_VALUE_TEXT_STYLE = {
   fontFamily: REPORT_COVER_TITLE_FONT,
   lineHeight: 33,
+} as const;
+
+const COVER_STAT_VALUE_POSITION_BY_VARIANT = {
+  chat: {
+    left: 16,
+    top: 47,
+  },
+  time: {
+    left: 16,
+    top: 47,
+  },
+} as const;
+
+const COVER_STAT_IMAGE_BY_VARIANT = {
+  chat: REPORT_CHAT_COUNT_CARD_IMAGE,
+  time: REPORT_CHAT_TIME_CARD_IMAGE,
 } as const;
 
 const EMOTION_COLORS = ['#FFD21E', '#66D4FF', '#FF859F', '#A9E241'];
@@ -347,13 +355,8 @@ function WeeklyReportCover({ report }: { report: WeeklyReportDetail }) {
       </View>
 
       <View className="mt-7 flex-row gap-3">
+        <CoverStatItem value={`${report.totalChatSessions}회`} variant="chat" />
         <CoverStatItem
-          label="대화"
-          value={`${report.totalChatSessions}회`}
-          variant="chat"
-        />
-        <CoverStatItem
-          label="대화 시간"
           value={formatReportDurationSeconds(report.totalChatDurationSeconds)}
           variant="time"
         />
@@ -365,173 +368,28 @@ function WeeklyReportCover({ report }: { report: WeeklyReportDetail }) {
 }
 
 function CoverStatItem({
-  label,
   value,
   variant,
 }: {
-  label: string;
   value: string;
   variant: 'chat' | 'time';
 }) {
   return (
-    <View className="relative flex-1 overflow-hidden rounded-2xl bg-white px-4 pb-6 pt-3 shadow-sm">
-      <View className="flex-row items-center">
-        <CoverStatIcon variant={variant} />
-        <Text
-          className="ml-2 text-sm text-black/40"
-          style={COVER_STAT_LABEL_TEXT_STYLE}
-        >
-          {label}
-        </Text>
-      </View>
+    <View className="relative h-28 flex-1 overflow-visible">
+      <Image
+        source={COVER_STAT_IMAGE_BY_VARIANT[variant]}
+        className="absolute h-full w-full"
+        resizeMode="stretch"
+      />
       <Text
-        className="mt-1 text-2xl text-[#111128]"
-        style={COVER_STAT_VALUE_TEXT_STYLE}
+        className="absolute text-2xl text-black"
+        style={[
+          COVER_STAT_VALUE_TEXT_STYLE,
+          COVER_STAT_VALUE_POSITION_BY_VARIANT[variant],
+        ]}
       >
         {value}
       </Text>
-      <CoverStatDecoration variant={variant} />
-    </View>
-  );
-}
-
-function CoverStatIcon({ variant }: { variant: 'chat' | 'time' }) {
-  if (variant === 'time') {
-    return (
-      <Svg width={34} height={34} viewBox="0 0 30 30">
-        <Circle cx="15" cy="15" r="13" fill="#EAF6FF" />
-        <Circle
-          cx="15"
-          cy="15"
-          r="10"
-          fill="none"
-          stroke="#9DCDF4"
-          strokeWidth="3"
-        />
-        <Path
-          d="M15 9 V16 L20 19"
-          stroke="#9DCDF4"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-      </Svg>
-    );
-  }
-
-  return (
-    <Svg width={34} height={34} viewBox="0 0 30 30">
-      <Path
-        d="M4 7.5 C4 4.7 6.2 2.8 9.2 2.8 H20.8 C23.8 2.8 26 4.7 26 7.5 V14.7 C26 17.6 23.8 19.5 20.8 19.5 H12.2 L7 24 V19.1 C5.1 18.4 4 16.9 4 14.7 Z"
-        fill="#DFF0FF"
-      />
-      <Circle cx="10.4" cy="11.2" r="2" fill="#7EA7D7" />
-      <Circle cx="15" cy="11.2" r="2" fill="#7EA7D7" />
-      <Circle cx="19.6" cy="11.2" r="2" fill="#7EA7D7" />
-    </Svg>
-  );
-}
-
-function CoverStatDecoration({ variant }: { variant: 'chat' | 'time' }) {
-  return (
-    <View className="absolute bottom-0 right-0">
-      <Svg width={96} height={42} viewBox="0 0 96 42" fill="none">
-        {variant === 'chat' ? (
-          <>
-            {/* 메인 잔디 */}
-            <Path
-              d="M30 42
-                 C34 34 42 31 49 34
-                 C52 24 64 23 69 32
-                 C76 28 87 32 92 42
-                 Z"
-              fill="#A8CD63"
-            />
-
-            {/* 앞쪽 잔디 */}
-            <Path
-              d="M14 42
-                 C18 37 25 35 30 38
-                 C33 33 39 33 42 38
-                 C48 35 54 37 57 42
-                 Z"
-              fill="#B8D975"
-            />
-
-            {/* 꽃 줄기 */}
-            <Path
-              d="M61 20V35"
-              stroke="#A8CD63"
-              strokeWidth="2.8"
-              strokeLinecap="round"
-            />
-
-            {/* 꽃잎 */}
-            <Circle cx="61" cy="15" r="3.8" fill="#F2D655" />
-            <Circle cx="61" cy="23" r="3.8" fill="#F2D655" />
-            <Circle cx="53" cy="19" r="3.8" fill="#F2D655" />
-            <Circle cx="69" cy="19" r="3.8" fill="#F2D655" />
-
-            {/* 꽃 중심 */}
-            <Circle cx="61" cy="19" r="3.2" fill="#FFFDF7" />
-          </>
-        ) : (
-          <>
-            {/* 뒤 메인 잔디 */}
-            <Path
-              d="M26 42
-                 C31 34 42 32 49 37
-                 C54 23 69 21 75 34
-                 C82 30 89 33 92 42
-                 Z"
-              fill="#A8CD63"
-            />
-
-            {/* 앞 잔디 */}
-            <Path
-              d="M0 42
-                 C5 38 12 36 18 39
-                 C21 35 27 35 30 39
-                 C35 37 40 38 44 42
-                 Z"
-              fill="#B8D975"
-            />
-
-            {/* 작은 새싹 */}
-            <Path
-              d="M66 41V24"
-              stroke="#A8CD63"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-            />
-
-            {/* 왼쪽 잎 */}
-            <Path
-              d="M66 31
-                 C58 29 54 25 52 20
-                 C60 19 65 23 66 31Z"
-              fill="#D6EE93"
-            />
-
-            {/* 오른쪽 잎 */}
-            <Path
-              d="M66 27
-                 C73 25 78 21 80 16
-                 C72 15 67 19 66 27Z"
-              fill="#D6EE93"
-            />
-
-            {/* 위 새싹 */}
-            <Path
-              d="M66 20
-                 C63 16 63 12 66 9
-                 C69 12 69 16 66 20Z"
-              fill="#D6EE93"
-            />
-          </>
-        )}
-      </Svg>
     </View>
   );
 }

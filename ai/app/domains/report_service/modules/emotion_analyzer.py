@@ -47,8 +47,17 @@ class TopEmotion(BaseModel):
 
 
 class EmotionScores(BaseModel):
-    emotion_scores: list[TopEmotion]  # 상위 3개 감정 + 백분율
-    emotion_summary: str              # LLM 코멘트
+    emotion_scores: list[TopEmotion]  # 상위 3개 감정
+    emotion_summary: str              # '\n' 구분 3문장
+
+
+def validate_emotion_summary(summary: str) -> str:
+    lines = summary.split("\n")
+    if len(lines) != 3:
+        raise ValueError(f"emotion_summary 문장 수 불일치: {len(lines)}개")
+    if any(line.strip() == "" for line in lines):
+        raise ValueError("emotion_summary 빈 문장 포함")
+    return summary
 
 
 def _format_conversation(conversation: list[dict]) -> str:
@@ -82,6 +91,15 @@ async def _call_llm_analysis(conversation: list[dict]) -> EmotionScores:
                 data={"raw": content[:200]},
             )
 
+        try:
+            validate_emotion_summary(parsed.summary_comment)
+        except ValueError as e:
+            logger.warning(f"emotion_summary 검증 실패 (1차): {e}")
+            raise LLMException(
+                message=f"emotion_summary 검증 실패: {e}",
+                data={"detail": str(e)},
+            )
+
         return EmotionScores(
             emotion_scores=[
                 TopEmotion(emotion_name=item.emotion, score=item.score)
@@ -110,4 +128,8 @@ async def analyze_emotion_state(conversation: list[dict]) -> EmotionScores:
     Returns:
         EmotionScores
     """
-    return await _call_llm_analysis(conversation)
+    try:
+        return await _call_llm_analysis(conversation)
+    except LLMException as e:
+        logger.warning(f"감정 분석 1차 호출 실패, 재호출: {e}")
+        return await _call_llm_analysis(conversation)

@@ -1,4 +1,4 @@
-﻿import json
+import json
 import logging
 import time
 from dataclasses import dataclass
@@ -47,8 +47,8 @@ RELEVANT_MESSAGE_RECENCY_BOOST_WEIGHT = 0.08
 RELEVANT_MESSAGE_RECENCY_HALF_LIFE_DAYS = 7.0
 RECENT_SESSION_LIMIT = 3
 CHAT_GENERATION_MAX_COMPLETION_TOKENS = 1000
-CHAT_GENERATION_REASONING_EFFORT = "minimal"
-CHAT_GENERATION_VERBOSITY = "low"
+CHAT_GENERATION_PROVIDER = "openai"
+CHAT_GENERATION_MODEL = "gpt-4o"
 
 DEFAULT_OBJECT_NAME = "친구"
 DEFAULT_PERSONALITY = "다정함"
@@ -67,6 +67,18 @@ class ChatPromptBuildResult:
     embedding_latency_ms: int
     rag_search_latency_ms: int
     rag_result_count: int
+
+
+@dataclass(frozen=True)
+class StructuredLLMResponse:
+    raw_content: str
+    result: dict[str, Any]
+    latency_ms: int
+    prompt_tokens: int
+    completion_tokens: int
+    model: str
+    provider: str
+    finish_reason: str | None = None
 
 
 def _build_chat_generation_response_format() -> dict[str, Any]:
@@ -103,6 +115,38 @@ def _build_chat_generation_response_format() -> dict[str, Any]:
     }
 
 
+async def generate_structured_chat_completion(
+    messages: list[dict[str, str]],
+) -> StructuredLLMResponse:
+    return await _generate_openai_structured_completion(messages)
+
+
+async def _generate_openai_structured_completion(
+    messages: list[dict[str, str]],
+) -> StructuredLLMResponse:
+    request_body: dict[str, Any] = {
+        "model": CHAT_GENERATION_MODEL,
+        "messages": messages,
+        "response_format": _build_chat_generation_response_format(),
+        "max_completion_tokens": CHAT_GENERATION_MAX_COMPLETION_TOKENS,
+        "temperature": 0.0,
+    }
+
+    started_at = time.perf_counter()
+    response = await client.chat.completions.create(**request_body)
+    raw_content = (response.choices[0].message.content or "").strip()
+    return StructuredLLMResponse(
+        raw_content=raw_content,
+        result=_parse_llm_json(raw_content),
+        latency_ms=_elapsed_ms(started_at),
+        prompt_tokens=response.usage.prompt_tokens if response.usage else 0,
+        completion_tokens=response.usage.completion_tokens if response.usage else 0,
+        model=CHAT_GENERATION_MODEL,
+        provider=CHAT_GENERATION_PROVIDER,
+        finish_reason=response.choices[0].finish_reason,
+    )
+
+
 async def generate_chat_reply(
     db: AsyncSession,
     redis_client: Redis,
@@ -127,34 +171,25 @@ async def generate_chat_reply(
     )
 
     try:
-        llm_start_time = time.perf_counter()
-        response = await client.chat.completions.create(
-            model=settings.gms_model,
-            messages=messages,
-            response_format=_build_chat_generation_response_format(),
-            max_completion_tokens=CHAT_GENERATION_MAX_COMPLETION_TOKENS,
-            reasoning_effort=CHAT_GENERATION_REASONING_EFFORT,
-            verbosity=CHAT_GENERATION_VERBOSITY,
-        )
-        llm_latency_ms = _elapsed_ms(llm_start_time)
-        llm_content = response.choices[0].message.content
-        llm_content = llm_content.strip() if llm_content else ""
+        response = await generate_structured_chat_completion(messages)
+        llm_latency_ms = response.latency_ms
+        llm_content = response.raw_content.strip() if response.raw_content else ""
         if not llm_content:
             raise LLMException(
                 message="LLM 응답이 비어있습니다. 프롬프트나 모델 설정을 확인해주세요.",
-                data={"finish_reason": response.choices[0].finish_reason},
+                data={"finish_reason": response.finish_reason, "model": response.model},
             )
 
-        llm_json = _parse_llm_json(llm_content)
+        llm_json = response.result
         result = ChatGenerationResult(
             text=_read_required_string(llm_json, "text"),
             emotion=_read_emotion(llm_json),
             animation=_read_animation(llm_json),
             metrics=ChatGenerationMetrics(
                 latency_ms=llm_latency_ms,
-                prompt_tokens=response.usage.prompt_tokens if response.usage else 0,
-                completion_tokens=response.usage.completion_tokens if response.usage else 0,
-                model=settings.gms_model,
+                prompt_tokens=response.prompt_tokens,
+                completion_tokens=response.completion_tokens,
+                model=response.model,
             ),
         )
         total_text_latency_ms = _elapsed_ms(text_generation_start_time)
@@ -169,16 +204,17 @@ async def generate_chat_reply(
                         "emotion": result.emotion.value,
                         "animation": result.animation.value,
                     },
-                    "finish_reason": response.choices[0].finish_reason,
+                    "finish_reason": response.finish_reason,
                     "metrics": {
                         "embedding_ms": prompt_build_result.embedding_latency_ms,
                         "rag_search_ms": prompt_build_result.rag_search_latency_ms,
                         "rag_result_count": prompt_build_result.rag_result_count,
                         "llm_ms": llm_latency_ms,
                         "total_text_ms": total_text_latency_ms,
-                        "prompt_tokens": response.usage.prompt_tokens if response.usage else 0,
-                        "completion_tokens": response.usage.completion_tokens if response.usage else 0,
-                        "model": settings.gms_model,
+                        "prompt_tokens": response.prompt_tokens,
+                        "completion_tokens": response.completion_tokens,
+                        "model": response.model,
+                        "provider": response.provider,
                     },
                 },
                 ensure_ascii=False,

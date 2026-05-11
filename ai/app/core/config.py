@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     # API Keys: .env 파일의 GMS_KEY 값을 자동으로 읽어옵니다.
     gms_key: str = ""
     gms_base_url: str = "https://gms.ssafy.io/gmsapi/api.openai.com/v1"
-    gms_model: str = "gpt-5-mini"
+    gms_model: str = "gpt-4o"
     gms_gemini_base_url: str = "https://gms.ssafy.io/gmsapi/generativelanguage.googleapis.com/v1beta/models"
     qwen3_asr_model: str = "Qwen/Qwen3-ASR-1.7B"
     qwen3_asr_require_cuda: bool = False

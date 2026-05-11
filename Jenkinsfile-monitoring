@@ -30,8 +30,7 @@ pipeline {
             steps {
                 echo "🛠️ 프로메테우스 설정 파일에 백엔드 서버 IP를 주입합니다..."
                 script {
-                    // prometheus.yml 파일 내의 가짜 글자(BACKEND_SERVER_IP)를 젠킨스 변수인 실제 IP로 치환
-                    // 추후 SSL 적용하여 BACKEND_SERVER_IP가 없어지면 실행 안 됨 혹은 포트만 수정
+                    // prometheus.yml 파일 내의 글자(BACKEND_SERVER_IP)를 젠킨스 변수인 실제 IP로 치환
                     sh """
                         sed -i "s/BACKEND_SERVER_IP/\${BACKEND_SERVER_IP}/g" infra/monitoring/prometheus/prometheus.yml
                     """
@@ -48,7 +47,7 @@ pipeline {
             }
             steps {
                 echo "============================================="
-                echo "🚀 [Monitoring Deploy] 모니터링 서버(t2) 배포 시작"
+                echo "🚀 [Monitoring Deploy] 모니터링 서버 배포 시작"
                 echo "============================================="
 
                 withCredentials([
@@ -56,7 +55,7 @@ pipeline {
                 ]) {
                     sshagent(credentials: [MONITORING_SSH_CREDENTIAL_ID]) {
                         sh """
-                        # 1. 원격 서버(t2)에 배포 폴더 구조 생성
+                        # 1. 원격 서버에 배포 폴더 구조 생성
                         ssh -o StrictHostKeyChecking=no ${MONITORING_SERVER_USER}@${MONITORING_SERVER_IP} 'mkdir -p ${DEPLOY_PATH}/infra/monitoring'
 
                         # 2. 환경변수 파일 전송

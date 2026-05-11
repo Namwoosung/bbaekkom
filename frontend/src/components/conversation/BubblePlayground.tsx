@@ -27,6 +27,8 @@ type Bubble = {
 
 type BubblePlaygroundProps = {
   enabled: boolean;
+  fieldTopRatio?: number;
+  fieldBottomRatio?: number;
   onTargetChange: (target: BubbleTarget | null) => void;
   poppedBubbleId: number | null;
 };
@@ -44,6 +46,8 @@ const BUBBLE_IMAGE = require('../../assets/conversation/bubble.png');
 
 function BubblePlayground({
   enabled,
+  fieldTopRatio = 0,
+  fieldBottomRatio = 1,
   onTargetChange,
   poppedBubbleId,
 }: BubblePlaygroundProps) {
@@ -103,6 +107,9 @@ function BubblePlayground({
   }
 
   function createBubbleAt(rawX: number, rawY: number) {
+    // 비눗방울 생성 가능 Y 범위를 캐릭터 이동 범위와 동일하게 제한
+    const fieldTop = layout.height * fieldTopRatio;
+    const fieldBottom = layout.height * fieldBottomRatio;
     const depth = clamp(rawY / Math.max(layout.height, 1), 0, 1);
     const perspectiveDepth = depth * depth;
     const perspectiveScale =
@@ -112,7 +119,7 @@ function BubblePlayground({
     const size = (DEFAULT_BUBBLE_SIZE + Math.random() * 18) * perspectiveScale;
     const halfSize = size / 2;
     const x = clamp(rawX, halfSize, layout.width - halfSize);
-    const y = clamp(rawY, halfSize, layout.height - halfSize);
+    const y = clamp(rawY, Math.max(fieldTop, halfSize), Math.min(fieldBottom, layout.height - halfSize));
     const id = nextBubbleIdRef.current;
     nextBubbleIdRef.current += 1;
 

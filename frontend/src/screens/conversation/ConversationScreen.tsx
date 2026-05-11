@@ -35,7 +35,10 @@ import BubblePlayground, {
   type BubbleTarget,
 } from '../../components/conversation/BubblePlayground';
 import ConversationStage from '../../components/conversation/ConversationStage';
-import useCharacterStageMotion from '../../components/conversation/useCharacterStageMotion';
+import useCharacterStageMotion, {
+  DEFAULT_FIELD_TOP_RATIO,
+  DEFAULT_FIELD_BOTTOM_RATIO,
+} from '../../components/conversation/useCharacterStageMotion';
 import { useVerifyPin } from '../../hooks/mypage/useVerifyPin';
 import { useVADRecorder } from '../../hooks/useVADRecorder';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -622,9 +625,43 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         </View>
       ) : null}
 
-      <View className="relative flex-1" pointerEvents="box-none">
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} pointerEvents="box-none">
+        {/* 캐릭터 이동 범위 경계선 (확인 때만 주석 해제해서 확인) */}
+        {/* <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+          <View style={{
+            position: 'absolute',
+            top: '40%',
+            left: 0,
+            right: 0,
+            height: 2,
+            backgroundColor: 'red',
+            opacity: 0.7,
+          }}>
+            <Text style={{ color: 'red', fontSize: 10, position: 'absolute', right: 8, top: 3 }}>
+              ↑ 최상단 (40%)
+            </Text>
+          </View>
+
+          <View style={{
+            position: 'absolute',
+            top: '80%',
+            left: 0,
+            right: 0,
+            height: 2,
+            backgroundColor: 'blue',
+            opacity: 0.7,
+          }}>
+            <Text style={{ color: 'blue', fontSize: 10, position: 'absolute', right: 8, top: 3 }}>
+              ↓ 최하단 (80%)
+            </Text>
+          </View>
+        </View> */}
+        {/* 여기까지가 임시 경계선 */}
+        
         <BubblePlayground
           enabled={isBubbleModeEnabled}
+          fieldTopRatio={DEFAULT_FIELD_TOP_RATIO}
+          fieldBottomRatio={DEFAULT_FIELD_BOTTOM_RATIO}
           onTargetChange={setBubbleTarget}
           poppedBubbleId={poppedBubbleId}
         />
@@ -642,6 +679,9 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           />
         </Animated.View>
       </View>
+      
+      {/* 레이아웃 공간 확보를 위한 투명 flex-1 뷰 */}
+      <View className="flex-1" pointerEvents="none" />
 
       {isAwaitingAiResponse ? (
         <Text className="mb-3 text-center font-bold text-sm text-black/45">
@@ -674,6 +714,8 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
             )}
           </View>
         </Pressable>
+
+
 
         <Pressable
           accessibilityLabel={isMonitoring ? '음소거' : '녹음 시작'}

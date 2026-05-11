@@ -109,7 +109,26 @@ function CharacterInventoryDetailPanel({
         ) : (
           <View />
         )}
-        {!isParentMode ? (
+        {isParentMode ? (
+          <View className="flex-row items-center gap-2">
+            <Pressable
+              accessibilityRole="button"
+              className="rounded-full bg-error/10 px-3 py-2"
+              onPress={onDeleteCharacterPress}
+            >
+              <Text className="font-cafe text-xs text-error">캐릭터 삭제</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              className="rounded-full bg-profile-yellow/70 px-4 py-2"
+              onPress={onBackToCharacterPress}
+            >
+              <Text className="font-cafe text-xs text-black/70">
+                캐릭터 보기
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="설정"
@@ -122,7 +141,7 @@ function CharacterInventoryDetailPanel({
               source={settingsIcon}
             />
           </Pressable>
-        ) : null}
+        )}
       </View>
 
       {isParentMode ? (
@@ -136,7 +155,6 @@ function CharacterInventoryDetailPanel({
           isHiddenPromptSaving={isHiddenPromptSaving}
           onCancelPromptEdit={onCancelPromptEdit}
           onChangePromptDraft={onChangePromptDraft}
-          onDeleteCharacterPress={onDeleteCharacterPress}
           onDeletePrompt={onDeletePrompt}
           onEditPrompt={onEditPrompt}
           onNewPromptPress={onNewPromptPress}
@@ -147,7 +165,6 @@ function CharacterInventoryDetailPanel({
           prompts={prompts}
           promptsError={promptsError}
           promptsLoading={promptsLoading}
-          onBackToCharacterPress={onBackToCharacterPress}
         />
       ) : (
         <CharacterModePanel
@@ -287,7 +304,6 @@ function ParentModePanel({
   isHiddenPromptSaving,
   onCancelPromptEdit,
   onChangePromptDraft,
-  onDeleteCharacterPress,
   onDeletePrompt,
   onEditPrompt,
   onNewPromptPress,
@@ -298,7 +314,6 @@ function ParentModePanel({
   prompts,
   promptsError,
   promptsLoading,
-  onBackToCharacterPress,
 }: {
   character: CharacterDetail | CharacterSummary;
   editingPrompt: HiddenPrompt | null;
@@ -309,7 +324,6 @@ function ParentModePanel({
   isHiddenPromptSaving: boolean;
   onCancelPromptEdit: () => void;
   onChangePromptDraft: (draft: string) => void;
-  onDeleteCharacterPress: () => void;
   onDeletePrompt: (promptId: number) => void;
   onEditPrompt: (prompt: HiddenPrompt) => void;
   onNewPromptPress: () => void;
@@ -320,26 +334,9 @@ function ParentModePanel({
   prompts: HiddenPrompt[];
   promptsError: boolean;
   promptsLoading: boolean;
-  onBackToCharacterPress: () => void;
 }) {
   return (
     <View className="mt-4 flex-1">
-      <View className="mb-3 flex-row justify-end gap-2">
-        <Pressable
-          accessibilityRole="button"
-          className="rounded-full bg-error/10 px-3 py-2"
-          onPress={onDeleteCharacterPress}
-        >
-          <Text className="font-cafe text-xs text-error">캐릭터 삭제</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          className="rounded-full bg-profile-yellow/70 px-4 py-2"
-          onPress={onBackToCharacterPress}
-        >
-          <Text className="font-cafe text-xs text-black/70">캐릭터 보기</Text>
-        </Pressable>
-      </View>
       <InlineHiddenPromptSection
         canAddPrompt={prompts.length < hiddenPromptLimit}
         editingPrompt={editingPrompt}

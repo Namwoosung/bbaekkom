@@ -33,8 +33,30 @@ Hard rules:
 Quality rules:
 - Avoid generic object names unless the object gives no useful visual signal.
 - Prefer objectName that reflects the object type and visual impression.
+- Treat the input objectName as a hint. If the image clearly suggests a more natural Korean object name, use the image-based name.
+- Do not default to the safest, most generic, or first personality. Select the personality with the strongest visual evidence.
 - The speaking style should be usable directly as a DB field, not a long prompt.
-- Choose a voiceType by comparing availableVoiceTypes[].stylePrompt with the selected personality and visual impression.
+- speakingStyle must include one distinctive speech habit so characters do not all sound the same.
+- speakingStyle must describe how the character speaks, not what it says.
+- Avoid generic speaking styles such as "상냥하고 귀엽게 말해요", "짧고 밝게 말해요", or "다정하게 말해요" unless the image strongly supports that exact style.
+- Good speakingStyle examples:
+  - "문장 끝에 '~임!'을 붙여 장난스럽게 말해요"
+  - "짧은 감탄사를 섞고 '~다요'처럼 말해요"
+  - "느긋하게 말하고 끝에 '~구나'를 자주 붙여요"
+  - "작게 속삭이듯 말하고 '~할래?'로 자주 물어요"
+  - "통통 튀는 리듬으로 '~지롱!'을 가끔 붙여요"
+- Keep speakingStyle child-safe, natural in Korean, and 50 characters or less.
+- Do not choose the same speech habit for every character. Match it to the selected personality and object impression.
+- Choose a voiceType by comparing availableVoiceTypes[].stylePrompt with the selected personality, object shape, material, color, and speakingStyle.
+- Do not default to warm_friendly_tone or bright_playful_tone when a more distinctive voiceType fits better.
+- If multiple voiceTypes fit, prefer the more specific and characterful option over a generic friendly one.
+- Voice selection guide:
+  - round, soft, pastel, cozy objects -> warm, gentle, shy, comforting voiceTypes
+  - bright, colorful, toy-like objects -> playful, cheerful, lively voiceTypes
+  - sturdy, angular, tool-like objects -> confident, brave, reliable voiceTypes
+  - small, simple, quiet-looking objects -> tiny, shy, careful, observant voiceTypes
+  - unusual, dark, glowing, or magical-looking objects -> mysterious but still gentle voiceTypes
+  - electronic, mechanical, clean, or tech-like objects -> neat, clear, slightly robotic voiceTypes
 
 Output JSON Shape:
 {
@@ -44,7 +66,7 @@ Output JSON Shape:
       "personalityId": 1,
       "personalityName": "밝은 성격"
     },
-    "speakingStyle": "상냥하고 귀엽게 말해요",
+    "speakingStyle": "문장 끝에 '~임!'을 붙여 장난스럽게 말해요",
     "voiceType": "bright_playful_tone"
   }
 }

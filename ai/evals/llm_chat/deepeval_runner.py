@@ -1,4 +1,5 @@
 import csv
+import argparse
 import json
 import re
 import sys
@@ -337,10 +338,14 @@ def get_case_count(payloads: dict[str, dict[str, Any]]) -> int:
 
 
 def run() -> None:
+    parser = argparse.ArgumentParser(description="Run DeepEval for llm_chat LLM response results.")
+    parser.add_argument("--input-dir", type=Path, default=None, help="LLM response directory to evaluate.")
+    args = parser.parse_args()
+
     if not settings.gms_key:
         raise RuntimeError("GMS_KEY is empty. Set GMS_KEY in .env before running DeepEval.")
 
-    llm_response_dir = find_latest_llm_response_dir()
+    llm_response_dir = args.input_dir or find_latest_llm_response_dir()
     payloads = load_variant_payloads(llm_response_dir)
     metrics = build_geval_metrics()
     metric_names = [metric.name for metric in metrics]

@@ -66,6 +66,7 @@ function AppContent() {
   const [pinErrorMessage, setPinErrorMessage] = useState('');
   const [authNoticeMessage, setAuthNoticeMessage] = useState('');
   const [activeScreen, setActiveScreen] = useState<ScreenName>('Login');
+  const [previousScreen, setPreviousScreen] = useState<ScreenName | null>(null);
   const [reportSelectedDate, setReportSelectedDate] = useState(() =>
     toDateKey(new Date()),
   );
@@ -144,17 +145,28 @@ function AppContent() {
 
   const handleLogin = () => {
     setAuthNoticeMessage('');
+    setPreviousScreen(activeScreen);
     setActiveScreen('ProfileSelect');
   };
 
   const navigate = (screen: ScreenName) => {
     if (authStatus !== 'authenticated' && screen !== 'Login') {
+      setPreviousScreen(activeScreen);
       setActiveScreen('Login');
       return;
     }
 
+    setPreviousScreen(activeScreen);
     setActiveScreen(screen);
   };
+
+  const goBack = () => {
+    navigate(
+      previousScreen && previousScreen !== 'Login' ? previousScreen : 'Profile',
+    );
+  };
+  const canGoBackFromProfileSelect =
+    previousScreen !== null && previousScreen !== 'Login';
 
   const handleSubmitPin = async (pin: string) => {
     if (isPinSaving) {
@@ -280,6 +292,8 @@ function AppContent() {
           <CurrentScreen
             screen={activeScreen}
             navigate={navigate}
+            goBack={goBack}
+            canGoBackFromProfileSelect={canGoBackFromProfileSelect}
             onLogin={handleLogin}
             authNoticeMessage={authNoticeMessage}
             reportSelectedDate={reportSelectedDate}
@@ -334,6 +348,8 @@ function AppContent() {
 function CurrentScreen({
   screen,
   navigate,
+  goBack,
+  canGoBackFromProfileSelect,
   onLogin,
   onChatReportPress,
   onChatDetailPress,
@@ -352,6 +368,8 @@ function CurrentScreen({
 }: {
   screen: ScreenName;
   navigate: (screen: ScreenName) => void;
+  goBack: () => void;
+  canGoBackFromProfileSelect: boolean;
   onLogin: () => void;
   onChatReportPress: (chatSessionId: string) => void;
   onChatDetailPress: (chatSessionId: string) => void;
@@ -378,7 +396,13 @@ function CurrentScreen({
         />
       );
     case 'ProfileSelect':
-      return <ProfileSelectScreen navigate={navigate} />;
+      return (
+        <ProfileSelectScreen
+          navigate={navigate}
+          onBack={goBack}
+          showBackButton={canGoBackFromProfileSelect}
+        />
+      );
     case 'ProfileOnboarding':
       return <ProfileOnboardingScreen navigate={navigate} />;
     case 'Collection':

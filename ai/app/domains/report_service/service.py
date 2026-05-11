@@ -2,7 +2,7 @@ import logging
 
 from app.core.exceptions import ValidationException
 from app.domains.report_service.modules.emotion_analyzer import analyze_emotion_state
-from app.domains.report_service.modules.guide_generator import generate_guide
+from app.domains.report_service.modules.parenting_guide_generator import generate_parenting_guide
 from app.domains.report_service.modules.word_frequency_analyzer import analyze_word_frequency
 from app.domains.report_service.modules.development_analyzer import analyze_development_status
 from app.domains.report_service.schemas import (
@@ -36,7 +36,7 @@ async def _analyze_keywords(request: ReportRequest) -> Keywords:
 
 
 async def _analyze_guide(request: ReportRequest):
-    return await generate_guide(request)
+    return await generate_parenting_guide(request)
 
 
 async def _analyze_emotions(request: ReportRequest) -> EmotionState:
@@ -61,9 +61,10 @@ async def _analyze_development(request: ReportRequest) -> DevelopmentStatus:
         for session in request.chat_history
         for msg in session.messages
     ]
-    result = await analyze_development_status(conversation)
+    result = await analyze_development_status(conversation, request.birth_date)
     return DevelopmentStatus(
         mlu_score=result.mlu_score,
+        mlu_peer_avg_score=result.mlu_peer_avg_score,
         sentence_completeness_pct=result.sentence_completeness_pct,
         context_understanding_score=result.context_understanding_score,
         development_summary=result.development_summary,

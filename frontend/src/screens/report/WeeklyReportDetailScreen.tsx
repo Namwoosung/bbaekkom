@@ -1,4 +1,6 @@
-import { ScrollView, View } from 'react-native';
+import { useState } from 'react';
+import { View } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
 import DetailHeader from '../../components/common/DetailHeader';
 import { WeeklyReportLoadingSkeleton } from '../../components/report/ReportLoadingSkeleton';
 import ReportStateCard from '../../components/report/ReportStateCard';
@@ -15,6 +17,7 @@ function WeeklyReportDetailScreen({
   reportId,
   onBack,
 }: WeeklyReportDetailScreenProps) {
+  const [contentHeight, setContentHeight] = useState(0);
   const selectedProfileQuery = useSelectedProfile();
   const profileId = selectedProfileQuery.selectedProfileId;
   const weeklyQuery = useWeeklyReport({
@@ -25,15 +28,18 @@ function WeeklyReportDetailScreen({
   const childName =
     report?.name || selectedProfileQuery.selectedProfile?.name || '우리 아이';
 
+  const handleContentLayout = (event: LayoutChangeEvent) => {
+    setContentHeight(event.nativeEvent.layout.height);
+  };
+
   return (
     <View className="flex-1 bg-background-base">
       <DetailHeader title={`${childName}의 성장노트`} onBack={onBack} />
-      <ScrollView
-        className="flex-1"
-        contentContainerClassName="flex-grow"
-        showsVerticalScrollIndicator={false}
+      <View
+        className="flex-1 items-center justify-center"
+        onLayout={handleContentLayout}
       >
-        <View className="px-6 pb-8 pt-6">
+        <View className="w-full">
           {selectedProfileQuery.isLoading ? (
             <WeeklyReportLoadingSkeleton />
           ) : selectedProfileQuery.isError ? (
@@ -63,7 +69,10 @@ function WeeklyReportDetailScreen({
               tone="error"
             />
           ) : report ? (
-            <WeeklyReportSection report={report} />
+            <WeeklyReportSection
+              availableHeight={contentHeight}
+              report={report}
+            />
           ) : (
             <ReportStateCard
               title="주간 리포트가 없어요"
@@ -71,7 +80,7 @@ function WeeklyReportDetailScreen({
             />
           )}
         </View>
-      </ScrollView>
+      </View>
     </View>
   );
 }

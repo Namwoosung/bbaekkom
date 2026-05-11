@@ -42,6 +42,8 @@ import WordCloud from './WordCloud';
 const AnimatedScrollView = Animated.createAnimatedComponent(ScrollView);
 
 const REPORT_PAGE_HEIGHT_RATIO = 1.96;
+const REPORT_HORIZONTAL_MARGIN = 48;
+const REPORT_PAGINATION_SPACE = 36;
 
 const TEACHER_MASCOT_CARD_IMAGE = require('../../assets/images/mascot/mascot-teacher-card.webp');
 const REPORT_COVER_BACKGROUND_IMAGE = require('../../assets/images/report/background.webp');
@@ -130,15 +132,50 @@ function SummaryLines({
   );
 }
 
-function WeeklyReportSection({ report }: WeeklyReportSectionProps) {
+function WeeklyReportSection({
+  availableHeight = 0,
+  report,
+}: WeeklyReportSectionProps) {
   const { width } = useWindowDimensions();
   const [currentPage, setCurrentPage] = useState(0);
   const scrollX = useSharedValue(0);
-  const pageWidth = Math.max(width - 48, 1);
-  const pageHeight = Math.round(pageWidth * REPORT_PAGE_HEIGHT_RATIO);
+  const pagerWidth = Math.max(width, 1);
+  const maxReportHeight =
+    availableHeight > REPORT_PAGINATION_SPACE
+      ? availableHeight - REPORT_PAGINATION_SPACE
+      : Number.POSITIVE_INFINITY;
+  const maxReportWidthByHeight = Math.floor(
+    maxReportHeight / REPORT_PAGE_HEIGHT_RATIO,
+  );
+  const reportCardWidth = Math.max(
+    Math.min(width - REPORT_HORIZONTAL_MARGIN, maxReportWidthByHeight),
+    1,
+  );
+  const pageHeight = Math.round(reportCardWidth * REPORT_PAGE_HEIGHT_RATIO);
+  const sectionHeight =
+    availableHeight > 0
+      ? availableHeight
+      : pageHeight + REPORT_PAGINATION_SPACE;
+  const carouselOffsetTop = Math.max(
+    Math.round((sectionHeight - pageHeight) / 2),
+    0,
+  );
+  const paginationOffsetTop = carouselOffsetTop + pageHeight + 12;
   const pageSizeStyle = useMemo<StyleProp<ViewStyle>>(
     () => ({ height: pageHeight }),
     [pageHeight],
+  );
+  const sectionSizeStyle = useMemo<StyleProp<ViewStyle>>(
+    () => ({ height: sectionHeight }),
+    [sectionHeight],
+  );
+  const carouselPositionStyle = useMemo<StyleProp<ViewStyle>>(
+    () => ({ height: pageHeight, top: carouselOffsetTop }),
+    [carouselOffsetTop, pageHeight],
+  );
+  const paginationPositionStyle = useMemo<StyleProp<ViewStyle>>(
+    () => ({ top: paginationOffsetTop }),
+    [paginationOffsetTop],
   );
   const parentingSummary = getSummaryText(
     report.parentingRecommendation.parentingRecommendationSummary,
@@ -186,163 +223,183 @@ function WeeklyReportSection({ report }: WeeklyReportSectionProps) {
   const handleMomentumEnd = (
     event: NativeSyntheticEvent<NativeScrollEvent>,
   ) => {
-    setCurrentPage(Math.round(event.nativeEvent.contentOffset.x / pageWidth));
+    setCurrentPage(Math.round(event.nativeEvent.contentOffset.x / pagerWidth));
   };
 
   return (
-    <View>
-      <AnimatedScrollView
-        horizontal
-        pagingEnabled
-        bounces={false}
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onScroll={onScroll}
-        onMomentumScrollEnd={handleMomentumEnd}
-      >
-        <WeeklyReportPage
-          index={0}
-          pageHeight={pageHeight}
-          pageSizeStyle={pageSizeStyle}
-          pageWidth={pageWidth}
-          scrollX={scrollX}
+    <View className="w-full overflow-hidden" style={sectionSizeStyle}>
+      <View className="absolute left-0 right-0" style={carouselPositionStyle}>
+        <AnimatedScrollView
+          horizontal
+          pagingEnabled
+          bounces={false}
+          className="w-full"
+          contentContainerStyle={pageSizeStyle}
+          decelerationRate="fast"
+          disableIntervalMomentum
+          overScrollMode="never"
+          showsHorizontalScrollIndicator={false}
+          snapToAlignment="start"
+          snapToInterval={pagerWidth}
+          scrollEventThrottle={16}
+          onScroll={onScroll}
+          onMomentumScrollEnd={handleMomentumEnd}
         >
-          <WeeklyReportCover pageSizeStyle={pageSizeStyle} report={report} />
-        </WeeklyReportPage>
+          <WeeklyReportPage
+            index={0}
+            pageHeight={pageHeight}
+            pageSizeStyle={pageSizeStyle}
+            pagerWidth={pagerWidth}
+            reportCardWidth={reportCardWidth}
+            scrollX={scrollX}
+          >
+            <WeeklyReportCover pageSizeStyle={pageSizeStyle} report={report} />
+          </WeeklyReportPage>
 
-        <WeeklyReportPage
-          index={1}
-          pageHeight={pageHeight}
-          pageSizeStyle={pageSizeStyle}
-          pageWidth={pageWidth}
-          scrollX={scrollX}
-        >
-          <ReportPageShell pageSizeStyle={pageSizeStyle} title="이번 주 단어">
-            <View className="mt-5 min-h-48">
-              <WordCloud
-                words={
-                  Array.isArray(report.keywords.topWords)
-                    ? report.keywords.topWords
-                    : []
-                }
-              />
-            </View>
-            <Text className="mt-4 text-center text-sm font-bold text-black/50">
-              이번 주 총 {report.keywords.totalWordSpoken}개의 단어를 사용했어요
-            </Text>
-          </ReportPageShell>
-        </WeeklyReportPage>
+          <WeeklyReportPage
+            index={1}
+            pageHeight={pageHeight}
+            pageSizeStyle={pageSizeStyle}
+            pagerWidth={pagerWidth}
+            reportCardWidth={reportCardWidth}
+            scrollX={scrollX}
+          >
+            <ReportPageShell pageSizeStyle={pageSizeStyle} title="이번 주 단어">
+              <View className="mt-5 min-h-48">
+                <WordCloud
+                  words={
+                    Array.isArray(report.keywords.topWords)
+                      ? report.keywords.topWords
+                      : []
+                  }
+                />
+              </View>
+              <Text className="mt-4 text-center text-sm font-bold text-black/50">
+                이번 주 총 {report.keywords.totalWordSpoken}개의 단어를
+                사용했어요
+              </Text>
+            </ReportPageShell>
+          </WeeklyReportPage>
 
-        <WeeklyReportPage
-          index={2}
-          pageHeight={pageHeight}
-          pageSizeStyle={pageSizeStyle}
-          pageWidth={pageWidth}
-          scrollX={scrollX}
-        >
-          <ReportPageShell pageSizeStyle={pageSizeStyle} title="감정 흐름">
-            <Text className="mt-1 text-sm font-bold text-black/50">
-              모든 발화를 분석한 감정 점수예요
-            </Text>
-            <View className="mt-5 flex-row items-center">
-              <EmotionDonut scores={emotionScores} />
-              <View className="ml-5 flex-1 gap-3">
-                {emotionScores.map((emotion, index) => (
-                  <View key={emotion.emotionName}>
-                    <View className="mb-1 flex-row items-center">
+          <WeeklyReportPage
+            index={2}
+            pageHeight={pageHeight}
+            pageSizeStyle={pageSizeStyle}
+            pagerWidth={pagerWidth}
+            reportCardWidth={reportCardWidth}
+            scrollX={scrollX}
+          >
+            <ReportPageShell pageSizeStyle={pageSizeStyle} title="감정 흐름">
+              <Text className="mt-1 text-sm font-bold text-black/50">
+                모든 발화를 분석한 감정 점수예요
+              </Text>
+              <View className="mt-5 flex-row items-center">
+                <EmotionDonut scores={emotionScores} />
+                <View className="ml-5 flex-1 gap-3">
+                  {emotionScores.map((emotion, index) => (
+                    <View key={emotion.emotionName}>
+                      <View className="mb-1 flex-row items-center">
+                        <View className="flex-row items-center">
+                          <View
+                            className={`mr-2 h-3 w-3 rounded-full ${
+                              EMOTION_COLOR_CLASSES[
+                                index % EMOTION_COLOR_CLASSES.length
+                              ]
+                            }`}
+                          />
+                          <Text className="text-sm font-bold text-black">
+                            {formatEmotionName(emotion.emotionName)}
+                          </Text>
+                        </View>
+                      </View>
                       <View className="flex-row items-center">
-                        <View
-                          className={`mr-2 h-3 w-3 rounded-full ${
-                            EMOTION_COLOR_CLASSES[
-                              index % EMOTION_COLOR_CLASSES.length
-                            ]
-                          }`}
-                        />
-                        <Text className="text-sm font-bold text-black">
-                          {formatEmotionName(emotion.emotionName)}
+                        <View className="flex-1">
+                          <EmotionBar
+                            color={
+                              EMOTION_COLORS[index % EMOTION_COLORS.length]
+                            }
+                            score={emotion.score}
+                          />
+                        </View>
+                        <Text className="ml-3 min-w-10 -translate-x-2 text-right text-sm font-bold text-black/50">
+                          {formatEmotionPercent(emotion.score)}
                         </Text>
                       </View>
                     </View>
-                    <View className="flex-row items-center">
-                      <View className="flex-1">
-                        <EmotionBar
-                          color={EMOTION_COLORS[index % EMOTION_COLORS.length]}
-                          score={emotion.score}
-                        />
-                      </View>
-                      <Text className="ml-3 min-w-10 -translate-x-2 text-right text-sm font-bold text-black/50">
-                        {formatEmotionPercent(emotion.score)}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
+                  ))}
+                </View>
               </View>
-            </View>
-            <View className="mt-8 rounded-2xl bg-background-base px-4 py-4">
-              <SummaryLines
-                lines={getSummaryLines(report.emotionState.emotionSummary)}
-              />
-            </View>
-          </ReportPageShell>
-        </WeeklyReportPage>
-
-        <WeeklyReportPage
-          index={3}
-          pageHeight={pageHeight}
-          pageSizeStyle={pageSizeStyle}
-          pageWidth={pageWidth}
-          scrollX={scrollX}
-        >
-          <ReportPageShell pageSizeStyle={pageSizeStyle} title="발달 기록">
-            <Text className="mt-1 text-sm font-bold text-black/50">
-              전문적인 언어 발달 지표를 기준으로 측정했어요
-            </Text>
-            <DevelopmentBars report={report} />
-            <View className="mt-6 rounded-2xl bg-background-base px-4 py-4">
-              <SummaryLines
-                lines={getSummaryLines(
-                  report.developmentStatus.developmentSummary,
-                )}
-              />
-            </View>
-          </ReportPageShell>
-        </WeeklyReportPage>
-
-        {guidePages.map((page, pageIndex) => (
-          <WeeklyReportPage
-            key={page.key}
-            index={pageIndex + 4}
-            pageHeight={pageHeight}
-            pageSizeStyle={pageSizeStyle}
-            pageWidth={pageWidth}
-            scrollX={scrollX}
-          >
-            <ReportPageShell pageSizeStyle={pageSizeStyle} title={page.title}>
-              <Text className="mt-1 text-sm font-bold text-black/50">
-                {page.subtitle}
-              </Text>
-              {pageIndex === 0 && parentingSummary ? (
-                <View className="mt-5 rounded-2xl bg-background-base px-4 py-4">
-                  <View className="mb-2 flex-row items-center gap-1.5">
-                    <View className="h-1.5 w-1.5 rounded-full bg-primary" />
-                    <Text className="text-xs font-extrabold text-black/40">
-                      가이드 요약
-                    </Text>
-                  </View>
-                  <SummaryLines lines={getSummaryLines(parentingSummary)} />
-                </View>
-              ) : null}
-              {page.guide ? (
-                <View className="mt-5">
-                  <ParentingGuideCard guide={page.guide} />
-                </View>
-              ) : null}
+              <View className="mt-8 rounded-2xl bg-background-base px-4 py-4">
+                <SummaryLines
+                  lines={getSummaryLines(report.emotionState.emotionSummary)}
+                />
+              </View>
             </ReportPageShell>
           </WeeklyReportPage>
-        ))}
-      </AnimatedScrollView>
 
-      <View className="mt-4 flex-row items-center justify-center gap-2">
+          <WeeklyReportPage
+            index={3}
+            pageHeight={pageHeight}
+            pageSizeStyle={pageSizeStyle}
+            pagerWidth={pagerWidth}
+            reportCardWidth={reportCardWidth}
+            scrollX={scrollX}
+          >
+            <ReportPageShell pageSizeStyle={pageSizeStyle} title="발달 기록">
+              <Text className="mt-1 text-sm font-bold text-black/50">
+                전문적인 언어 발달 지표를 기준으로 측정했어요
+              </Text>
+              <DevelopmentBars report={report} />
+              <View className="mt-6 rounded-2xl bg-background-base px-4 py-4">
+                <SummaryLines
+                  lines={getSummaryLines(
+                    report.developmentStatus.developmentSummary,
+                  )}
+                />
+              </View>
+            </ReportPageShell>
+          </WeeklyReportPage>
+
+          {guidePages.map((page, pageIndex) => (
+            <WeeklyReportPage
+              key={page.key}
+              index={pageIndex + 4}
+              pageHeight={pageHeight}
+              pageSizeStyle={pageSizeStyle}
+              pagerWidth={pagerWidth}
+              reportCardWidth={reportCardWidth}
+              scrollX={scrollX}
+            >
+              <ReportPageShell pageSizeStyle={pageSizeStyle} title={page.title}>
+                <Text className="mt-1 text-sm font-bold text-black/50">
+                  {page.subtitle}
+                </Text>
+                {pageIndex === 0 && parentingSummary ? (
+                  <View className="mt-5 rounded-2xl bg-background-base px-4 py-4">
+                    <View className="mb-2 flex-row items-center gap-1.5">
+                      <View className="h-1.5 w-1.5 rounded-full bg-primary" />
+                      <Text className="text-xs font-extrabold text-black/40">
+                        가이드 요약
+                      </Text>
+                    </View>
+                    <SummaryLines lines={getSummaryLines(parentingSummary)} />
+                  </View>
+                ) : null}
+                {page.guide ? (
+                  <View className="mt-5">
+                    <ParentingGuideCard guide={page.guide} />
+                  </View>
+                ) : null}
+              </ReportPageShell>
+            </WeeklyReportPage>
+          ))}
+        </AnimatedScrollView>
+      </View>
+
+      <View
+        className="absolute left-0 right-0 flex-row items-center justify-center gap-2"
+        style={paginationPositionStyle}
+      >
         {pages.map((page, index) => (
           <View
             key={page.key}
@@ -463,61 +520,43 @@ function WeeklyReportPage({
   index,
   pageHeight,
   pageSizeStyle,
-  pageWidth,
+  pagerWidth,
+  reportCardWidth,
   scrollX,
 }: {
   children: ReactNode;
   index: number;
   pageHeight: number;
   pageSizeStyle: StyleProp<ViewStyle>;
-  pageWidth: number;
+  pagerWidth: number;
+  reportCardWidth: number;
   scrollX: SharedValue<number>;
 }) {
   const animatedStyle = useAnimatedStyle(() => {
-    const progress = scrollX.value / pageWidth - index;
+    const progress = scrollX.value / pagerWidth - index;
 
     return {
       height: pageHeight,
-      width: pageWidth,
+      width: pagerWidth,
       opacity: interpolate(
         progress,
         [-1, 0, 1],
-        [0.78, 1, 0.78],
+        [0, 1, 0],
         Extrapolation.CLAMP,
       ),
-      transform: [
-        { perspective: 1200 },
-        {
-          translateX: interpolate(
-            progress,
-            [-1, 0, 1],
-            [-12, 0, 12],
-            Extrapolation.CLAMP,
-          ),
-        },
-        {
-          rotateY: `${interpolate(
-            progress,
-            [-1, 0, 1],
-            [8, 0, -8],
-            Extrapolation.CLAMP,
-          )}deg`,
-        },
-        {
-          scale: interpolate(
-            progress,
-            [-1, 0, 1],
-            [0.96, 1, 0.96],
-            Extrapolation.CLAMP,
-          ),
-        },
-      ],
     };
   });
+  const reportCardStyle = useMemo<StyleProp<ViewStyle>>(
+    () => [{ width: reportCardWidth }, pageSizeStyle],
+    [pageSizeStyle, reportCardWidth],
+  );
 
   return (
-    <Animated.View className="px-1" style={[pageSizeStyle, animatedStyle]}>
-      {children}
+    <Animated.View
+      className="items-center overflow-hidden"
+      style={[pageSizeStyle, animatedStyle]}
+    >
+      <View style={reportCardStyle}>{children}</View>
     </Animated.View>
   );
 }

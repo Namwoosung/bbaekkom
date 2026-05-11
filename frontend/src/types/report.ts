@@ -280,6 +280,7 @@ export type WeeklyReportDetailScreenProps = {
 };
 
 export type WeeklyReportSectionProps = {
+  availableHeight?: number;
   report: WeeklyReportDetail;
 };
 

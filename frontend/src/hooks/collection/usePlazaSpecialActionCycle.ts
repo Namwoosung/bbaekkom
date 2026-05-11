@@ -15,7 +15,7 @@ const SPECIAL_ACTIONS: PlazaSpecialAction[] = [
   'surprise',
 ];
 
-export function usePlazaSpecialActionCycle(seed: number) {
+export function usePlazaSpecialActionCycle(seed: number, enabled = true) {
   const [action, setAction] = useState<PlazaSpecialAction>('wave');
   const [triggerKey, setTriggerKey] = useState(0);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -26,6 +26,11 @@ export function usePlazaSpecialActionCycle(seed: number) {
     const scheduleNext = (delay: number) => {
       timeoutRef.current = setTimeout(() => {
         if (!isMounted) {
+          return;
+        }
+
+        if (!enabled) {
+          scheduleNext(randomBetween(16000, 34000));
           return;
         }
 
@@ -47,7 +52,7 @@ export function usePlazaSpecialActionCycle(seed: number) {
         clearTimeout(timeoutRef.current);
       }
     };
-  }, [seed]);
+  }, [enabled, seed]);
 
   return { action, triggerKey };
 }

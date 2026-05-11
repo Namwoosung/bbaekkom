@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -93,19 +95,6 @@ function InlineHiddenPromptSection({
         </Text>
       ) : null}
 
-      {isEditorVisible && !isEditingExistingPrompt ? (
-        <SecretRuleEditor
-          hiddenPromptMaxLength={hiddenPromptMaxLength}
-          isSaving={isSaving}
-          onCancelEdit={onCancelEdit}
-          onChangeDraft={onChangeDraft}
-          onSavePrompt={onSavePrompt}
-          promptDraft={promptDraft}
-          promptErrorMessage={promptErrorMessage}
-          submitLabel="저장"
-        />
-      ) : null}
-
       <ScrollView
         className="mt-2 flex-1"
         contentContainerClassName="gap-2 pb-1"
@@ -121,53 +110,38 @@ function InlineHiddenPromptSection({
               key={prompt.hiddenPromptId}
               className="rounded-2xl border border-black/5 bg-background-bubble px-3 py-2.5"
             >
-              {editingPrompt?.hiddenPromptId === prompt.hiddenPromptId ? (
-                <SecretRuleEditor
-                  hiddenPromptMaxLength={hiddenPromptMaxLength}
-                  isSaving={isSaving}
-                  onCancelEdit={onCancelEdit}
-                  onChangeDraft={onChangeDraft}
-                  onSavePrompt={onSavePrompt}
-                  promptDraft={promptDraft}
-                  promptErrorMessage={promptErrorMessage}
-                  submitLabel="수정"
-                />
-              ) : (
-                <View className="flex-row">
-                  <View className="mr-2 mt-0.5 h-5 w-5 items-center justify-center rounded-full bg-white">
-                    <Text className="font-cafe text-[10px] text-black/45">
-                      {prompts.indexOf(prompt) + 1}
-                    </Text>
-                  </View>
-                  <View className="min-w-0 flex-1">
-                    <Text className="font-cafe text-[13px] leading-5 text-black/80">
-                      {prompt.prompt}
-                    </Text>
-                    <View className="mt-2 flex-row justify-end gap-2">
-                      <Pressable
-                        accessibilityRole="button"
-                        className="rounded-full bg-white px-3 py-1.5"
-                        disabled={isActionPending || isEditorVisible}
-                        onPress={() => onEditPrompt(prompt)}
-                      >
-                        <Text className="font-cafe text-xs text-black/60">
-                          수정
-                        </Text>
-                      </Pressable>
-                      <Pressable
-                        accessibilityRole="button"
-                        className="rounded-full bg-error/10 px-3 py-1.5"
-                        disabled={isActionPending || isEditorVisible}
-                        onPress={() => setDeleteTargetPrompt(prompt)}
-                      >
-                        <Text className="font-cafe text-xs text-error">
-                          삭제
-                        </Text>
-                      </Pressable>
-                    </View>
+              <View className="flex-row">
+                <View className="mr-2 mt-0.5 h-5 w-5 items-center justify-center rounded-full bg-white">
+                  <Text className="font-cafe text-[10px] text-black/45">
+                    {prompts.indexOf(prompt) + 1}
+                  </Text>
+                </View>
+                <View className="min-w-0 flex-1">
+                  <Text className="font-cafe text-[13px] leading-5 text-black/80">
+                    {prompt.prompt}
+                  </Text>
+                  <View className="mt-2 flex-row justify-end gap-2">
+                    <Pressable
+                      accessibilityRole="button"
+                      className="rounded-full bg-white px-3 py-1.5"
+                      disabled={isActionPending || isEditorVisible}
+                      onPress={() => onEditPrompt(prompt)}
+                    >
+                      <Text className="font-cafe text-xs text-black/60">
+                        수정
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      className="rounded-full bg-error/10 px-3 py-1.5"
+                      disabled={isActionPending || isEditorVisible}
+                      onPress={() => setDeleteTargetPrompt(prompt)}
+                    >
+                      <Text className="font-cafe text-xs text-error">삭제</Text>
+                    </Pressable>
                   </View>
                 </View>
-              )}
+              </View>
             </View>
           ))
         ) : (
@@ -186,6 +160,43 @@ function InlineHiddenPromptSection({
           </Pressable>
         )}
       </ScrollView>
+
+      <Modal
+        animationType="fade"
+        onRequestClose={onCancelEdit}
+        transparent
+        visible={isEditorVisible}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          className="flex-1 justify-end bg-black/35"
+        >
+          <Pressable className="flex-1" onPress={onCancelEdit} />
+          <View className="rounded-t-[32px] bg-white px-5 pb-6 pt-4 shadow-sm">
+            <View className="mb-5 items-center">
+              <View className="h-1.5 w-12 rounded-full bg-zinc-200" />
+            </View>
+            <Text className="font-cafe text-xl text-black">
+              {isEditingExistingPrompt ? '비밀 규칙 수정' : '비밀 규칙 추가'}
+            </Text>
+            <Text className="mt-1 font-cafeAir text-sm text-black/50">
+              아이와 대화할 때 지켜야 할 내용을 적어주세요.
+            </Text>
+            <View className="mt-4">
+              <SecretRuleEditor
+                hiddenPromptMaxLength={hiddenPromptMaxLength}
+                isSaving={isSaving}
+                onCancelEdit={onCancelEdit}
+                onChangeDraft={onChangeDraft}
+                onSavePrompt={onSavePrompt}
+                promptDraft={promptDraft}
+                promptErrorMessage={promptErrorMessage}
+                submitLabel={isEditingExistingPrompt ? '수정' : '저장'}
+              />
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
       <Modal
         animationType="fade"

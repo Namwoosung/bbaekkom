@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import {
   Easing,
   useAnimatedStyle,
@@ -21,6 +21,12 @@ export type PlazaCharacterIdleAnimationConfig = {
     y: number;
   }>;
   delay: number;
+  gatherTarget?: {
+    commandId: number;
+    delayMs: number;
+    x: number;
+    y: number;
+  } | null;
   hopHeight: number;
   perspectiveStrength: number;
 };
@@ -31,6 +37,7 @@ export function usePlazaCharacterIdleAnimation({
   bounds,
   collisionPoints,
   delay,
+  gatherTarget,
   hopHeight,
   perspectiveStrength,
 }: PlazaCharacterIdleAnimationConfig) {
@@ -39,16 +46,16 @@ export function usePlazaCharacterIdleAnimation({
   const bounce = useSharedValue(0);
   const scale = useSharedValue(baseScale);
   const collisionPointsRef = useRef(collisionPoints);
+  const lastGatherCommandIdRef = useRef<number | null>(null);
+  const scheduleNextHopRef = useRef<((nextDelay: number) => void) | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     collisionPointsRef.current = collisionPoints;
   }, [collisionPoints]);
 
-  useEffect(() => {
-    let isMounted = true;
-
-    const animateHop = (target: { x: number; y: number }, hopCount: number) => {
+  const animateHop = useCallback(
+    (target: { x: number; y: number }, hopCount: number) => {
       const xSteps = createSteps(translateX.value, target.x, hopCount);
       const ySteps = createSteps(translateY.value, target.y, hopCount);
       const hopDurations = Array.from({ length: hopCount }, () =>
@@ -96,7 +103,12 @@ export function usePlazaCharacterIdleAnimation({
       );
 
       return hopDurations.reduce((total, duration) => total + duration, 0);
-    };
+    },
+    [baseScale, bounce, perspectiveStrength, scale, translateX, translateY],
+  );
+
+  useEffect(() => {
+    let isMounted = true;
 
     const scheduleNextHop = (nextDelay: number) => {
       timeoutRef.current = setTimeout(() => {
@@ -122,16 +134,19 @@ export function usePlazaCharacterIdleAnimation({
       }, nextDelay);
     };
 
+    scheduleNextHopRef.current = scheduleNextHop;
     scheduleNextHop(delay + randomBetween(900, 3600));
 
     return () => {
       isMounted = false;
+      scheduleNextHopRef.current = null;
 
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
     };
   }, [
+    animateHop,
     baseScale,
     baseZIndex,
     bounce,
@@ -143,6 +158,33 @@ export function usePlazaCharacterIdleAnimation({
     translateX,
     translateY,
   ]);
+
+  useEffect(() => {
+    if (
+      !gatherTarget ||
+      lastGatherCommandIdRef.current === gatherTarget.commandId
+    ) {
+      return;
+    }
+
+    lastGatherCommandIdRef.current = gatherTarget.commandId;
+
+    const gatherTimeoutId = setTimeout(() => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+
+      const target = {
+        x: clamp(gatherTarget.x, bounds.minX, bounds.maxX),
+        y: clamp(gatherTarget.y, bounds.minY, bounds.maxY),
+      };
+      const totalDuration = animateHop(target, 2);
+
+      scheduleNextHopRef.current?.(totalDuration + randomBetween(2400, 6200));
+    }, gatherTarget.delayMs);
+
+    return () => clearTimeout(gatherTimeoutId);
+  }, [animateHop, bounds, gatherTarget]);
 
   return useAnimatedStyle(() => ({
     zIndex: Math.max(1, Math.round(baseZIndex + translateY.value)),

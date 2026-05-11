@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -39,14 +39,23 @@ export type PlazaCharacterLayout = {
   zIndex: number;
 };
 
+export type PlazaGatherTarget = {
+  commandId: number;
+  delayMs: number;
+  x: number;
+  y: number;
+};
+
 function PlazaCharacterSprite({
   character,
+  gatherTarget,
   layout,
   nearbyLayouts,
   onPress,
   speechBubbleMessage,
 }: {
   character: CharacterSummary;
+  gatherTarget: PlazaGatherTarget | null;
   layout: PlazaCharacterLayout;
   nearbyLayouts: PlazaCharacterLayout[];
   onPress: () => void;
@@ -63,10 +72,19 @@ function PlazaCharacterSprite({
       y: nearbyLayout.centerY - layout.centerY,
     })),
     delay: layout.zIndex * 18,
+    gatherTarget: gatherTarget
+      ? {
+          commandId: gatherTarget.commandId,
+          delayMs: gatherTarget.delayMs,
+          x: gatherTarget.x - layout.centerX,
+          y: gatherTarget.y - layout.centerY,
+        }
+      : null,
     hopHeight: 9 + (layout.zIndex % 3) * 3,
     perspectiveStrength: 0.0065,
   });
   const specialAction = usePlazaSpecialActionCycle(character.characterId);
+  const [isGatherBubbleVisible, setIsGatherBubbleVisible] = useState(false);
   const revealStyle = useAnimatedStyle(() => ({
     opacity: revealOpacity.value,
   }));
@@ -97,17 +115,39 @@ function PlazaCharacterSprite({
     return () => clearTimeout(timeoutId);
   }, [character.characterId, revealHopY, revealOpacity]);
 
+  useEffect(() => {
+    if (!gatherTarget) {
+      return;
+    }
+
+    const showTimeoutId = setTimeout(() => {
+      setIsGatherBubbleVisible(true);
+    }, gatherTarget.delayMs);
+    const hideTimeoutId = setTimeout(() => {
+      setIsGatherBubbleVisible(false);
+    }, gatherTarget.delayMs + 500);
+
+    return () => {
+      clearTimeout(showTimeoutId);
+      clearTimeout(hideTimeoutId);
+    };
+  }, [gatherTarget]);
+
   return (
     <Animated.View
       className="absolute items-center justify-center"
       style={[getContainerStyle(layout), animatedStyle, revealStyle]}
     >
       <Animated.View style={revealHopStyle}>
-        <SpeechBubble
-          align={layout.bubbleAlign}
-          message={speechBubbleMessage ?? ''}
-          visible={speechBubbleMessage !== null}
-        />
+        {isGatherBubbleVisible ? (
+          <GatherReactionBubble align={layout.bubbleAlign} />
+        ) : (
+          <SpeechBubble
+            align={layout.bubbleAlign}
+            message={speechBubbleMessage ?? ''}
+            visible={speechBubbleMessage !== null}
+          />
+        )}
         <Pressable
           accessibilityLabel={`${getCharacterDisplayName(character)} 상세 보기`}
           accessibilityRole="button"
@@ -163,6 +203,40 @@ function PlazaCharacterSprite({
       </Animated.View>
     </Animated.View>
   );
+}
+
+function GatherReactionBubble({
+  align,
+}: {
+  align: 'center' | 'left' | 'right';
+}) {
+  return (
+    <View
+      className={`absolute -top-10 z-50 flex-row ${getBubbleWrapperClassName(
+        align,
+      )}`}
+      pointerEvents="none"
+      style={{ width: 120 }}
+    >
+      <View className="rounded-full border border-white/70 bg-white/95 px-3 py-1.5 shadow-sm">
+        <Text className="text-center text-base font-extrabold leading-5 text-[#3F5F2C]">
+          !
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function getBubbleWrapperClassName(align: 'center' | 'left' | 'right') {
+  if (align === 'left') {
+    return 'left-0 justify-start';
+  }
+
+  if (align === 'right') {
+    return 'right-0 justify-end';
+  }
+
+  return 'self-center justify-center';
 }
 
 function getContainerStyle(layout: PlazaCharacterLayout) {

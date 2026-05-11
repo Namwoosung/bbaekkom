@@ -38,9 +38,12 @@ type VADRecorderState = {
 
 const SAMPLE_RATE = 16000;
 const FRAME_LENGTH = 512;
-const VOICE_THRESHOLD_DB = -45;
+const VOICE_THRESHOLD_DB = -38;
+const NOISE_FLOOR_MARGIN_DB = 12;
+const NOISE_FLOOR_RISE_ALPHA = 0.02;
+const NOISE_FLOOR_FALL_ALPHA = 0.12;
 const PRE_ROLL_DURATION_MS = 500;
-const SILENCE_DURATION_MS = 2600;
+const SILENCE_DURATION_MS = 1500;
 const DEBUG_UPDATE_INTERVAL_MS = 250;
 const RECORDING_WATCHDOG_INTERVAL_MS = 500;
 const PRE_ROLL_MAX_SAMPLES = Math.floor(
@@ -107,6 +110,30 @@ function normalizeFrame(rawFrame: readonly number[]): number[] {
   );
 }
 
+function getAdaptiveVoiceThresholdDb(noiseFloorDb: number | null): number {
+  if (noiseFloorDb === null) {
+    return VOICE_THRESHOLD_DB;
+  }
+
+  return Math.max(VOICE_THRESHOLD_DB, noiseFloorDb + NOISE_FLOOR_MARGIN_DB);
+}
+
+function smoothNoiseFloorDb(
+  previousNoiseFloorDb: number | null,
+  currentDb: number,
+): number {
+  if (previousNoiseFloorDb === null) {
+    return currentDb;
+  }
+
+  const alpha =
+    currentDb > previousNoiseFloorDb
+      ? NOISE_FLOOR_RISE_ALPHA
+      : NOISE_FLOOR_FALL_ALPHA;
+
+  return previousNoiseFloorDb + (currentDb - previousNoiseFloorDb) * alpha;
+}
+
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
     const message = error.message.toLowerCase();
@@ -154,6 +181,7 @@ export function useVADRecorder(): VADRecorderState {
   const isMountedRef = useRef(true);
   const frameCountRef = useRef(0);
   const lastDebugUpdateRef = useRef(0);
+  const noiseFloorDbRef = useRef<number | null>(null);
   const frameListenerRef = useRef<VoiceProcessorFrameListener | null>(null);
   const errorListenerRef = useRef<VoiceProcessorErrorListener | null>(null);
   const finalizeSpeechRef = useRef<() => void>(() => undefined);
@@ -250,8 +278,18 @@ export function useVADRecorder(): VADRecorderState {
       const frame = normalizeFrame(rawFrame);
       recordingBufferRef.current.push(...frame);
       const db = calculateRmsDb(frame);
-      const isVoice = db >= VOICE_THRESHOLD_DB;
+      const voiceThresholdDb = getAdaptiveVoiceThresholdDb(
+        noiseFloorDbRef.current,
+      );
+      const isVoice = db >= voiceThresholdDb;
       frameCountRef.current += 1;
+
+      if (!isVoice && !isSpeechActiveRef.current && Number.isFinite(db)) {
+        noiseFloorDbRef.current = smoothNoiseFloorDb(
+          noiseFloorDbRef.current,
+          db,
+        );
+      }
 
       const now = Date.now();
       if (
@@ -343,6 +381,7 @@ export function useVADRecorder(): VADRecorderState {
     preRollBufferRef.current = [];
     preRollSampleCountRef.current = 0;
     recordingBufferRef.current = [];
+    noiseFloorDbRef.current = null;
     frameCountRef.current = 0;
     lastDebugUpdateRef.current = 0;
     if (isMountedRef.current) {

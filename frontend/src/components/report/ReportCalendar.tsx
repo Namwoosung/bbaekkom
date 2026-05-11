@@ -27,16 +27,16 @@ function ReportCalendar({
           className="h-10 w-10 items-center justify-center rounded-full bg-white"
           onPress={() => onChangeMonth(-1)}
         >
-          <Text className="font-extrabold text-2xl text-black">‹</Text>
+          <Text className="text-2xl font-extrabold text-black">‹</Text>
         </Pressable>
-        <Text className="font-extrabold text-3xl text-black">{month}월</Text>
+        <Text className="text-3xl font-extrabold text-black">{month}월</Text>
         <Pressable
           accessibilityLabel="다음 달"
           accessibilityRole="button"
           className="h-10 w-10 items-center justify-center rounded-full bg-white"
           onPress={() => onChangeMonth(1)}
         >
-          <Text className="font-extrabold text-2xl text-black">›</Text>
+          <Text className="text-2xl font-extrabold text-black">›</Text>
         </Pressable>
       </View>
 
@@ -44,7 +44,7 @@ function ReportCalendar({
         {WEEKDAYS.map((day) => (
           <Text
             key={day}
-            className="flex-1 text-center font-extrabold text-xs text-black/70"
+            className="flex-1 text-center text-xs font-extrabold text-black/70"
           >
             {day}
           </Text>
@@ -76,7 +76,7 @@ function ReportCalendar({
                   }`}
                   onPress={() => onSelectDate(cell.date)}
                 >
-                  <Text className="font-extrabold text-sm text-black">
+                  <Text className="text-sm font-extrabold text-black">
                     {Number(cell.date.slice(-2))}
                   </Text>
                   <View className="mt-1 h-2 flex-row items-center justify-center">
@@ -108,7 +108,7 @@ function LegendDot({ className, label }: ReportCalendarLegendDotProps) {
   return (
     <View className="flex-row items-center">
       <View className={`mr-1.5 h-2 w-2 rounded-full ${className}`} />
-      <Text className="font-bold text-xs text-black/50">{label}</Text>
+      <Text className="text-xs font-bold text-black/50">{label}</Text>
     </View>
   );
 }

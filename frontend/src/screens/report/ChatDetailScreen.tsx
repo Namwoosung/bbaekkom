@@ -107,7 +107,7 @@ function ChatDetailScreen({ chatSessionId, onBack }: ChatDetailScreenProps) {
         <View className="flex-1">
           <View className="flex-row items-center px-6 pb-3 pt-4">
             <View className="h-px flex-1 bg-black/10" />
-            <Text className="mx-3 font-extrabold text-sm text-black/35">
+            <Text className="mx-3 text-sm font-extrabold text-black/35">
               {conversationDateLabel}
             </Text>
             <View className="h-px flex-1 bg-black/10" />
@@ -190,7 +190,7 @@ function AnimatedChatMessage({
         </View>
       </View>
       <Text
-        className={`mt-1.5 font-bold text-xs text-black/35 ${
+        className={`mt-1.5 text-xs font-bold text-black/35 ${
           isUser ? 'mr-1' : 'ml-14'
         }`}
       >

@@ -1,5 +1,24 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import {
+  Image,
+  ImageBackground,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
+import type { SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import type {
   DevelopmentBarsProps,
@@ -8,11 +27,60 @@ import type {
   ParentingGuideCardProps,
   ParentingGuide,
   ParentingGuideStep,
+  WeeklyReportDetail,
   WeeklyReportSectionProps,
 } from '../../types/report';
 import { formatEmotionName } from '../../utils/report/formatEmotionName';
 import { formatReportDurationSeconds } from '../../utils/report/formatReportDuration';
 import WordCloud from './WordCloud';
+
+const AnimatedScrollView = Animated.createAnimatedComponent(ScrollView);
+
+const TEACHER_MASCOT_CARD_IMAGE = require('../../assets/images/mascot/mascot-teacher-card.webp');
+const REPORT_COVER_BACKGROUND_IMAGE = require('../../assets/images/report/background.webp');
+const REPORT_COVER_HIGHLIGHT_IMAGE = require('../../assets/images/report/highlights.webp');
+
+const REPORT_COVER_TITLE_FONT = Platform.select({
+  ios: 'Cafe24 Ssurround OTF Bold',
+  android: 'Cafe24Ssurround',
+  default: 'Cafe24Ssurround',
+});
+
+const REPORT_COVER_ROUND_FONT = Platform.select({
+  ios: 'NanumSquareRoundOTF ExtraBold',
+  android: 'NanumSquareRoundOTFEB',
+  default: 'NanumSquareRoundOTFEB',
+});
+
+const COVER_TITLE_HIGHLIGHT_STYLE = {
+  height: 187,
+  left: -63,
+  top: -23,
+  width: 280,
+} as const;
+
+const COVER_MASCOT_CARD_STYLE = {
+  height: 314,
+  width: 486,
+} as const;
+
+const COVER_TITLE_TEXT_STYLE = {
+  fontFamily: REPORT_COVER_TITLE_FONT,
+  fontSize: 35,
+  lineHeight: 40,
+  textShadowColor: '#000000',
+  textShadowOffset: { width: 0.7, height: 0 },
+  textShadowRadius: 0,
+} as const;
+
+const COVER_STAT_LABEL_TEXT_STYLE = {
+  fontFamily: REPORT_COVER_ROUND_FONT,
+} as const;
+
+const COVER_STAT_VALUE_TEXT_STYLE = {
+  fontFamily: REPORT_COVER_TITLE_FONT,
+  lineHeight: 33,
+} as const;
 
 const EMOTION_COLORS = ['#FFD21E', '#66D4FF', '#FF859F', '#A9E241'];
 const EMOTION_COLOR_CLASSES = [
@@ -48,6 +116,10 @@ function SummaryLines({
 }
 
 function WeeklyReportSection({ report }: WeeklyReportSectionProps) {
+  const { width } = useWindowDimensions();
+  const [currentPage, setCurrentPage] = useState(0);
+  const scrollX = useSharedValue(0);
+  const pageWidth = Math.max(width - 48, 1);
   const parentingSummary = getSummaryText(
     report.parentingRecommendation.parentingRecommendationSummary,
   );
@@ -59,156 +131,503 @@ function WeeklyReportSection({ report }: WeeklyReportSectionProps) {
   const emotionScores = Array.isArray(report.emotionState.emotionScores)
     ? report.emotionState.emotionScores
     : [];
+  const guidePages = parentingGuides.length
+    ? parentingGuides.map((guide, index) => ({
+        key: `${guide.category}-${index}`,
+        title: `${getGuideLabel(guide.category)} 가이드`,
+        subtitle:
+          guide.category === 'EDUCATION'
+            ? '관심과 배움을 넓혀주는 놀이를 모았어요'
+            : '아이와 더 편하게 이야기하는 방법이에요',
+        guide,
+      }))
+    : [
+        {
+          key: 'guide-empty',
+          title: '육아 가이드',
+          subtitle: '우리 아이를 위한 맞춤 가이드예요',
+          guide: null,
+        },
+      ];
+  const pages = [
+    { key: 'cover', title: '표지' },
+    { key: 'keywords', title: '이번 주 단어' },
+    { key: 'emotion', title: '감정 흐름' },
+    { key: 'development', title: '발달 기록' },
+    ...guidePages,
+  ];
+
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollX.value = event.contentOffset.x;
+    },
+  });
+
+  const handleMomentumEnd = (
+    event: NativeSyntheticEvent<NativeScrollEvent>,
+  ) => {
+    setCurrentPage(Math.round(event.nativeEvent.contentOffset.x / pageWidth));
+  };
 
   return (
-    <View className="gap-5">
-      <View className="items-center px-2">
-        <Text className="text-lg font-bold text-black/50">
-          {formatPeriod(report.periodStartDate, report.periodEndDate)}
-        </Text>
-      </View>
+    <View>
+      <AnimatedScrollView
+        horizontal
+        pagingEnabled
+        bounces={false}
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={onScroll}
+        onMomentumScrollEnd={handleMomentumEnd}
+      >
+        <WeeklyReportPage index={0} pageWidth={pageWidth} scrollX={scrollX}>
+          <WeeklyReportCover report={report} />
+        </WeeklyReportPage>
 
-      <View className="rounded-3xl bg-white px-2 py-5 shadow-sm">
-        <View className="flex-row flex-wrap">
-          <View className="w-1/2 items-center border-b border-r border-black/5 pb-5 pt-2">
-            <Text className="text-sm font-bold text-black/40">대화 횟수</Text>
-            <Text className="mt-1 text-xl font-extrabold text-black">
-              {report.totalChatSessions}회
+        <WeeklyReportPage index={1} pageWidth={pageWidth} scrollX={scrollX}>
+          <ReportPageShell title="이번 주 단어">
+            <View className="mt-5 min-h-48">
+              <WordCloud
+                words={
+                  Array.isArray(report.keywords.topWords)
+                    ? report.keywords.topWords
+                    : []
+                }
+              />
+            </View>
+            <Text className="mt-4 text-center text-sm font-bold text-black/50">
+              이번 주 총 {report.keywords.totalWordSpoken}개의 단어를 사용했어요
             </Text>
-          </View>
-          <View className="w-1/2 items-center border-b border-black/5 pb-5 pt-2">
-            <Text className="text-sm font-bold text-black/40">대화 시간</Text>
-            <Text className="mt-1 text-xl font-extrabold text-black">
-              {formatReportDurationSeconds(report.totalChatDurationSeconds)}
-            </Text>
-          </View>
-          <View className="w-1/2 items-center border-r border-black/5 pb-2 pt-5">
-            <Text className="text-sm font-bold text-black/40">
-              우리 아이 생후
-            </Text>
-            <Text className="mt-1 text-xl font-extrabold text-black">
-              {Math.floor(report.daysAfterBirth / 30.4375)}개월
-            </Text>
-          </View>
-          <View className="w-1/2 items-center pb-2 pt-5">
-            <Text className="text-sm font-bold text-black/40">
-              당시 발달 단계
-            </Text>
-            <Text className="mt-1 text-xl font-extrabold text-black">
-              {report.developmentLevelSnapshot}단계
-            </Text>
-          </View>
-        </View>
-      </View>
+          </ReportPageShell>
+        </WeeklyReportPage>
 
-      <View className="rounded-3xl bg-white px-5 py-5 shadow-sm">
-        <Text className="text-lg font-extrabold text-black">
-          자주 사용하는 단어
-        </Text>
-        <View className="mt-4 min-h-48">
-          <WordCloud
-            words={
-              Array.isArray(report.keywords.topWords)
-                ? report.keywords.topWords
-                : []
-            }
-          />
-        </View>
-        <Text className="mt-2 text-center text-sm font-bold text-black/50">
-          이번 주 총 {report.keywords.totalWordSpoken}개의 단어를 사용했어요
-        </Text>
-      </View>
+        <WeeklyReportPage index={2} pageWidth={pageWidth} scrollX={scrollX}>
+          <ReportPageShell title="감정 흐름">
+            <Text className="mt-1 text-sm font-bold text-black/50">
+              모든 발화를 분석한 감정 점수예요
+            </Text>
+            <View className="mt-5 flex-row items-center">
+              <EmotionDonut scores={emotionScores} />
+              <View className="ml-5 flex-1 gap-3">
+                {emotionScores.map((emotion, index) => (
+                  <View key={emotion.emotionName}>
+                    <View className="mb-1 flex-row items-center">
+                      <View className="flex-row items-center">
+                        <View
+                          className={`mr-2 h-3 w-3 rounded-full ${
+                            EMOTION_COLOR_CLASSES[
+                              index % EMOTION_COLOR_CLASSES.length
+                            ]
+                          }`}
+                        />
+                        <Text className="text-sm font-bold text-black">
+                          {formatEmotionName(emotion.emotionName)}
+                        </Text>
+                      </View>
+                    </View>
+                    <View className="flex-row items-center">
+                      <View className="flex-1">
+                        <EmotionBar
+                          color={EMOTION_COLORS[index % EMOTION_COLORS.length]}
+                          score={emotion.score}
+                        />
+                      </View>
+                      <Text className="ml-3 min-w-10 -translate-x-2 text-right text-sm font-bold text-black/50">
+                        {formatEmotionPercent(emotion.score)}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </View>
+            <View className="mt-8 rounded-2xl bg-background-base px-4 py-4">
+              <SummaryLines
+                lines={getSummaryLines(report.emotionState.emotionSummary)}
+              />
+            </View>
+          </ReportPageShell>
+        </WeeklyReportPage>
 
-      <View className="rounded-3xl bg-white px-5 py-5 shadow-sm">
-        <Text className="text-lg font-extrabold text-black">감정 분포</Text>
-        <Text className="mt-1 text-sm font-bold text-black/50">
-          모든 발화를 분석한 감정 점수예요
-        </Text>
-        <View className="mt-4 flex-row items-center">
-          <EmotionDonut scores={emotionScores} />
-          <View className="ml-5 flex-1 gap-3">
-            {emotionScores.map((emotion, index) => (
-              <View key={emotion.emotionName}>
-                <View className="mb-1 flex-row items-center">
-                  <View className="flex-row items-center">
-                    <View
-                      className={`mr-2 h-3 w-3 rounded-full ${
-                        EMOTION_COLOR_CLASSES[
-                          index % EMOTION_COLOR_CLASSES.length
-                        ]
-                      }`}
-                    />
-                    <Text className="text-sm font-bold text-black">
-                      {formatEmotionName(emotion.emotionName)}
+        <WeeklyReportPage index={3} pageWidth={pageWidth} scrollX={scrollX}>
+          <ReportPageShell title="발달 기록">
+            <Text className="mt-1 text-sm font-bold text-black/50">
+              전문적인 언어 발달 지표를 기준으로 측정했어요
+            </Text>
+            <DevelopmentBars report={report} />
+            <View className="mt-6 rounded-2xl bg-background-base px-4 py-4">
+              <SummaryLines
+                lines={getSummaryLines(
+                  report.developmentStatus.developmentSummary,
+                )}
+              />
+            </View>
+          </ReportPageShell>
+        </WeeklyReportPage>
+
+        {guidePages.map((page, pageIndex) => (
+          <WeeklyReportPage
+            key={page.key}
+            index={pageIndex + 4}
+            pageWidth={pageWidth}
+            scrollX={scrollX}
+          >
+            <ReportPageShell title={page.title}>
+              <Text className="mt-1 text-sm font-bold text-black/50">
+                {page.subtitle}
+              </Text>
+              {pageIndex === 0 && parentingSummary ? (
+                <View className="mt-5 rounded-2xl bg-background-base px-4 py-4">
+                  <View className="mb-2 flex-row items-center gap-1.5">
+                    <View className="h-1.5 w-1.5 rounded-full bg-primary" />
+                    <Text className="text-xs font-extrabold text-black/40">
+                      가이드 요약
                     </Text>
                   </View>
+                  <SummaryLines lines={getSummaryLines(parentingSummary)} />
                 </View>
-                <View className="flex-row items-center">
-                  <View className="flex-1">
-                    <EmotionBar
-                      color={EMOTION_COLORS[index % EMOTION_COLORS.length]}
-                      score={emotion.score}
-                    />
-                  </View>
-                  <Text className="ml-3 min-w-10 -translate-x-2 text-right text-sm font-bold text-black/50">
-                    {formatEmotionPercent(emotion.score)}
-                  </Text>
+              ) : null}
+              {page.guide ? (
+                <View className="mt-5">
+                  <ParentingGuideCard guide={page.guide} />
                 </View>
-              </View>
-            ))}
-          </View>
-        </View>
-        <View className="mt-8 rounded-2xl bg-background-base px-4 py-4">
-          <SummaryLines
-            lines={getSummaryLines(report.emotionState.emotionSummary)}
+              ) : null}
+            </ReportPageShell>
+          </WeeklyReportPage>
+        ))}
+      </AnimatedScrollView>
+
+      <View className="mt-4 flex-row items-center justify-center gap-2">
+        {pages.map((page, index) => (
+          <View
+            key={page.key}
+            className={`h-2 rounded-full ${
+              currentPage === index ? 'w-6 bg-primary' : 'w-2 bg-black/15'
+            }`}
           />
-        </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function WeeklyReportCover({ report }: { report: WeeklyReportDetail }) {
+  return (
+    <ImageBackground
+      source={REPORT_COVER_BACKGROUND_IMAGE}
+      className="overflow-hidden rounded-2xl px-6 pb-7 pt-7 shadow-sm"
+      imageClassName="rounded-2xl"
+      resizeMode="stretch"
+    >
+      <View className="items-center">
+        <Image
+          source={TEACHER_MASCOT_CARD_IMAGE}
+          resizeMode="contain"
+          style={COVER_MASCOT_CARD_STYLE}
+        />
       </View>
 
-      <View className="rounded-3xl bg-white px-5 py-5 shadow-sm">
-        <Text className="text-lg font-extrabold text-black">
-          아이 발달 분석
+      <View className="mt-6">
+        <Text className="text-xl font-extrabold text-black/60">
+          {formatPeriod(report.periodStartDate, report.periodEndDate)}
         </Text>
-        <Text className="mt-1 text-sm font-bold text-black/50">
-          전문적인 언어 발달 지표를 기준으로 측정했어요
-        </Text>
-        <DevelopmentBars report={report} />
-        <View className="mt-6 rounded-2xl bg-background-base px-4 py-4">
-          <SummaryLines
-            lines={getSummaryLines(report.developmentStatus.developmentSummary)}
+        <View className="mt-4 h-28 w-full overflow-visible">
+          <Image
+            source={REPORT_COVER_HIGHLIGHT_IMAGE}
+            className="absolute"
+            resizeMode="contain"
+            style={COVER_TITLE_HIGHLIGHT_STYLE}
           />
-        </View>
-      </View>
-
-      <View className="rounded-3xl bg-white px-5 py-5 shadow-sm">
-        <View className="mb-4">
-          <Text className="text-lg font-extrabold text-black">육아 가이드</Text>
-          <Text className="mt-1 text-sm font-bold text-black/50">
-            우리 아이를 위한 맞춤 가이드예요
+          <Text
+            className="absolute left-0 top-0 text-black"
+            style={COVER_TITLE_TEXT_STYLE}
+          >
+            이번 주{'\n'}성장노트
           </Text>
         </View>
-
-        {parentingSummary ? (
-          <View className="mb-6 rounded-2xl bg-background-base px-4 py-4">
-            <View className="mb-2 flex-row items-center gap-1.5">
-              <View className="h-1.5 w-1.5 rounded-full bg-primary" />
-              <Text className="text-xs font-extrabold text-black/40">
-                가이드 요약
-              </Text>
-            </View>
-            <SummaryLines lines={getSummaryLines(parentingSummary)} />
-          </View>
-        ) : null}
-
-        <View className="gap-4">
-          {parentingGuides.map((guide, index) => (
-            <ParentingGuideCard
-              key={`${guide.category}-${index}`}
-              guide={guide}
-            />
-          ))}
-        </View>
       </View>
+
+      <View className="mt-7 flex-row gap-3">
+        <CoverStatItem
+          label="대화"
+          value={`${report.totalChatSessions}회`}
+          variant="chat"
+        />
+        <CoverStatItem
+          label="대화 시간"
+          value={formatReportDurationSeconds(report.totalChatDurationSeconds)}
+          variant="time"
+        />
+      </View>
+
+      <CoverNextArrow />
+    </ImageBackground>
+  );
+}
+
+function CoverStatItem({
+  label,
+  value,
+  variant,
+}: {
+  label: string;
+  value: string;
+  variant: 'chat' | 'time';
+}) {
+  return (
+    <View className="relative flex-1 overflow-hidden rounded-2xl bg-white px-4 pb-6 pt-3 shadow-sm">
+      <View className="flex-row items-center">
+        <CoverStatIcon variant={variant} />
+        <Text
+          className="ml-2 text-sm text-black/40"
+          style={COVER_STAT_LABEL_TEXT_STYLE}
+        >
+          {label}
+        </Text>
+      </View>
+      <Text
+        className="mt-1 text-2xl text-[#111128]"
+        style={COVER_STAT_VALUE_TEXT_STYLE}
+      >
+        {value}
+      </Text>
+      <CoverStatDecoration variant={variant} />
+    </View>
+  );
+}
+
+function CoverStatIcon({ variant }: { variant: 'chat' | 'time' }) {
+  if (variant === 'time') {
+    return (
+      <Svg width={34} height={34} viewBox="0 0 30 30">
+        <Circle cx="15" cy="15" r="13" fill="#EAF6FF" />
+        <Circle
+          cx="15"
+          cy="15"
+          r="10"
+          fill="none"
+          stroke="#9DCDF4"
+          strokeWidth="3"
+        />
+        <Path
+          d="M15 9 V16 L20 19"
+          stroke="#9DCDF4"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </Svg>
+    );
+  }
+
+  return (
+    <Svg width={34} height={34} viewBox="0 0 30 30">
+      <Path
+        d="M4 7.5 C4 4.7 6.2 2.8 9.2 2.8 H20.8 C23.8 2.8 26 4.7 26 7.5 V14.7 C26 17.6 23.8 19.5 20.8 19.5 H12.2 L7 24 V19.1 C5.1 18.4 4 16.9 4 14.7 Z"
+        fill="#DFF0FF"
+      />
+      <Circle cx="10.4" cy="11.2" r="2" fill="#7EA7D7" />
+      <Circle cx="15" cy="11.2" r="2" fill="#7EA7D7" />
+      <Circle cx="19.6" cy="11.2" r="2" fill="#7EA7D7" />
+    </Svg>
+  );
+}
+
+function CoverStatDecoration({ variant }: { variant: 'chat' | 'time' }) {
+  return (
+    <View className="absolute bottom-0 right-0">
+      <Svg width={96} height={42} viewBox="0 0 96 42" fill="none">
+        {variant === 'chat' ? (
+          <>
+            {/* 메인 잔디 */}
+            <Path
+              d="M30 42
+                 C34 34 42 31 49 34
+                 C52 24 64 23 69 32
+                 C76 28 87 32 92 42
+                 Z"
+              fill="#A8CD63"
+            />
+
+            {/* 앞쪽 잔디 */}
+            <Path
+              d="M14 42
+                 C18 37 25 35 30 38
+                 C33 33 39 33 42 38
+                 C48 35 54 37 57 42
+                 Z"
+              fill="#B8D975"
+            />
+
+            {/* 꽃 줄기 */}
+            <Path
+              d="M61 20V35"
+              stroke="#A8CD63"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+            />
+
+            {/* 꽃잎 */}
+            <Circle cx="61" cy="15" r="3.8" fill="#F2D655" />
+            <Circle cx="61" cy="23" r="3.8" fill="#F2D655" />
+            <Circle cx="53" cy="19" r="3.8" fill="#F2D655" />
+            <Circle cx="69" cy="19" r="3.8" fill="#F2D655" />
+
+            {/* 꽃 중심 */}
+            <Circle cx="61" cy="19" r="3.2" fill="#FFFDF7" />
+          </>
+        ) : (
+          <>
+            {/* 뒤 메인 잔디 */}
+            <Path
+              d="M26 42
+                 C31 34 42 32 49 37
+                 C54 23 69 21 75 34
+                 C82 30 89 33 92 42
+                 Z"
+              fill="#A8CD63"
+            />
+
+            {/* 앞 잔디 */}
+            <Path
+              d="M0 42
+                 C5 38 12 36 18 39
+                 C21 35 27 35 30 39
+                 C35 37 40 38 44 42
+                 Z"
+              fill="#B8D975"
+            />
+
+            {/* 작은 새싹 */}
+            <Path
+              d="M66 41V24"
+              stroke="#A8CD63"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            />
+
+            {/* 왼쪽 잎 */}
+            <Path
+              d="M66 31
+                 C58 29 54 25 52 20
+                 C60 19 65 23 66 31Z"
+              fill="#D6EE93"
+            />
+
+            {/* 오른쪽 잎 */}
+            <Path
+              d="M66 27
+                 C73 25 78 21 80 16
+                 C72 15 67 19 66 27Z"
+              fill="#D6EE93"
+            />
+
+            {/* 위 새싹 */}
+            <Path
+              d="M66 20
+                 C63 16 63 12 66 9
+                 C69 12 69 16 66 20Z"
+              fill="#D6EE93"
+            />
+          </>
+        )}
+      </Svg>
+    </View>
+  );
+}
+
+function CoverNextArrow() {
+  return (
+    <View className="mt-5 items-end">
+      <View className="h-14 w-14 items-center justify-center rounded-full bg-white shadow-sm">
+        <Svg width={30} height={18} viewBox="0 0 30 18">
+          <Path
+            d="M2 9 H25 M18 2 L25 9 L18 16"
+            stroke="#7EA7D7"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+        </Svg>
+      </View>
+    </View>
+  );
+}
+
+function WeeklyReportPage({
+  children,
+  index,
+  pageWidth,
+  scrollX,
+}: {
+  children: ReactNode;
+  index: number;
+  pageWidth: number;
+  scrollX: SharedValue<number>;
+}) {
+  const animatedStyle = useAnimatedStyle(() => {
+    const progress = scrollX.value / pageWidth - index;
+
+    return {
+      width: pageWidth,
+      opacity: interpolate(
+        progress,
+        [-1, 0, 1],
+        [0.78, 1, 0.78],
+        Extrapolation.CLAMP,
+      ),
+      transform: [
+        { perspective: 1200 },
+        {
+          translateX: interpolate(
+            progress,
+            [-1, 0, 1],
+            [-12, 0, 12],
+            Extrapolation.CLAMP,
+          ),
+        },
+        {
+          rotateY: `${interpolate(
+            progress,
+            [-1, 0, 1],
+            [8, 0, -8],
+            Extrapolation.CLAMP,
+          )}deg`,
+        },
+        {
+          scale: interpolate(
+            progress,
+            [-1, 0, 1],
+            [0.96, 1, 0.96],
+            Extrapolation.CLAMP,
+          ),
+        },
+      ],
+    };
+  });
+
+  return (
+    <Animated.View className="px-1" style={animatedStyle}>
+      {children}
+    </Animated.View>
+  );
+}
+
+function ReportPageShell({
+  children,
+  title,
+}: {
+  children: ReactNode;
+  title: string;
+}) {
+  return (
+    <View className="rounded-3xl bg-white px-5 py-5 shadow-sm">
+      <View className="mb-5">
+        <Text className="text-xl font-extrabold text-black">{title}</Text>
+      </View>
+
+      <View className="mt-5">{children}</View>
     </View>
   );
 }

@@ -19,8 +19,8 @@ import type {
   ChatReportDetailScreenProps,
 } from '../../types/report';
 
-const BEAR_ICON = require('../../assets/images/report/bear.png');
-const BUBBLE_ICON = require('../../assets/images/report/bubble.png');
+const BEAR_ICON = require('../../assets/images/report/bear.webp');
+const BUBBLE_ICON = require('../../assets/images/report/bubble.webp');
 
 const AnimatedScrollView = Animated.createAnimatedComponent(ScrollView);
 
@@ -116,7 +116,7 @@ function ChatReportDetailScreen({
                     <CupCharacter size={176} />
                   )}
                 </View>
-                <Text className="mt-4 font-extrabold text-2xl text-black">
+                <Text className="mt-4 text-2xl font-extrabold text-black">
                   {report.character.characterName || '이름 없음'}
                 </Text>
                 <Text className="mt-1 text-base font-medium text-black/80">
@@ -140,7 +140,7 @@ function ChatReportDetailScreen({
                     source={BEAR_ICON}
                   />
                 </View>
-                <Text className="ml-3 font-extrabold text-2xl text-black">
+                <Text className="ml-3 text-2xl font-extrabold text-black">
                   오늘의 이야기
                 </Text>
               </View>
@@ -165,11 +165,11 @@ function ChatReportDetailScreen({
                       source={BUBBLE_ICON}
                     />
                   </View>
-                  <Text className="ml-3 font-extrabold text-2xl text-black">
+                  <Text className="ml-3 text-2xl font-extrabold text-black">
                     대화 다시보기
                   </Text>
                 </View>
-                <Text className="font-extrabold text-2xl text-black/30">›</Text>
+                <Text className="text-2xl font-extrabold text-black/30">›</Text>
               </Pressable>
 
               <View className="mt-5 pb-8" />

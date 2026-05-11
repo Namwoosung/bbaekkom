@@ -22,10 +22,12 @@ function WeeklyReportDetailScreen({
     reportId,
   });
   const report = normalizeWeeklyReport(weeklyQuery.data);
+  const childName =
+    report?.name || selectedProfileQuery.selectedProfile?.name || '우리 아이';
 
   return (
     <View className="flex-1 bg-background-base">
-      <DetailHeader title="주간 리포트" onBack={onBack} />
+      <DetailHeader title={`${childName}의 성장노트`} onBack={onBack} />
       <ScrollView
         className="flex-1"
         contentContainerClassName="flex-grow"
@@ -122,6 +124,7 @@ function normalizeWeeklyReport(
     developmentStatus: {
       ...report.developmentStatus,
       mluScore: report.developmentStatus?.mluScore ?? 0,
+      mluPeerAvgScore: report.developmentStatus?.mluPeerAvgScore ?? null,
       sentenceCompletenessPct:
         report.developmentStatus?.sentenceCompletenessPct ?? 0,
       contextUnderstandingScore:

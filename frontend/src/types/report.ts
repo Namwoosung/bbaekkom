@@ -51,8 +51,8 @@ export type ReportKeyword = {
 export type ParentingGuideStep = {
   step: number;
   title: string;
-  timing: string;
-  description: string;
+  action: string;
+  details: string[];
 };
 
 export type ParentingGuideContent = {
@@ -97,6 +97,7 @@ export type WeeklyReportDetail = {
   };
   developmentStatus: {
     mluScore: number;
+    mluPeerAvgScore: number | null;
     sentenceCompletenessPct: number;
     contextUnderstandingScore: number;
     developmentSummary: string;

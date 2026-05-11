@@ -38,10 +38,65 @@ export function usePlazaCharacterIdleAnimation({
   const translateY = useSharedValue(0);
   const bounce = useSharedValue(0);
   const scale = useSharedValue(baseScale);
+  const collisionPointsRef = useRef(collisionPoints);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    collisionPointsRef.current = collisionPoints;
+  }, [collisionPoints]);
+
+  useEffect(() => {
     let isMounted = true;
+
+    const animateHop = (target: { x: number; y: number }, hopCount: number) => {
+      const xSteps = createSteps(translateX.value, target.x, hopCount);
+      const ySteps = createSteps(translateY.value, target.y, hopCount);
+      const hopDurations = Array.from({ length: hopCount }, () =>
+        randomBetween(180, 320),
+      );
+
+      translateX.value = withSequence(
+        ...xSteps.map((stepX, index) =>
+          withTiming(stepX, {
+            duration: hopDurations[index],
+            easing: Easing.out(Easing.quad),
+          }),
+        ),
+      );
+      translateY.value = withSequence(
+        ...ySteps.map((stepY, index) =>
+          withTiming(stepY, {
+            duration: hopDurations[index],
+            easing: Easing.out(Easing.quad),
+          }),
+        ),
+      );
+      scale.value = withSequence(
+        ...ySteps.map((stepY, index) =>
+          withTiming(
+            clamp(baseScale + stepY * perspectiveStrength, 0.48, 1.14),
+            {
+              duration: hopDurations[index],
+              easing: Easing.out(Easing.quad),
+            },
+          ),
+        ),
+      );
+      bounce.value = withSequence(
+        ...hopDurations.flatMap((duration) => [
+          withTiming(1, {
+            duration: duration * 0.42,
+            easing: Easing.out(Easing.quad),
+          }),
+          withTiming(0, {
+            duration: duration * 0.58,
+            easing: Easing.in(Easing.quad),
+          }),
+        ]),
+      );
+
+      return hopDurations.reduce((total, duration) => total + duration, 0);
+    };
 
     const scheduleNextHop = (nextDelay: number) => {
       timeoutRef.current = setTimeout(() => {
@@ -59,58 +114,10 @@ export function usePlazaCharacterIdleAnimation({
           translateX.value,
           translateY.value,
           bounds,
-          collisionPoints,
+          collisionPointsRef.current,
         );
-        const xSteps = createSteps(translateX.value, target.x, hopCount);
-        const ySteps = createSteps(translateY.value, target.y, hopCount);
-        const hopDurations = Array.from({ length: hopCount }, () =>
-          randomBetween(180, 320),
-        );
+        const totalDuration = animateHop(target, hopCount);
 
-        translateX.value = withSequence(
-          ...xSteps.map((stepX, index) =>
-            withTiming(stepX, {
-              duration: hopDurations[index],
-              easing: Easing.out(Easing.quad),
-            }),
-          ),
-        );
-        translateY.value = withSequence(
-          ...ySteps.map((stepY, index) =>
-            withTiming(stepY, {
-              duration: hopDurations[index],
-              easing: Easing.out(Easing.quad),
-            }),
-          ),
-        );
-        scale.value = withSequence(
-          ...ySteps.map((stepY, index) =>
-            withTiming(
-              clamp(baseScale + stepY * perspectiveStrength, 0.48, 1.14),
-              {
-                duration: hopDurations[index],
-                easing: Easing.out(Easing.quad),
-              },
-            ),
-          ),
-        );
-        bounce.value = withSequence(
-          ...hopDurations.flatMap((duration) => [
-            withTiming(1, {
-              duration: duration * 0.42,
-              easing: Easing.out(Easing.quad),
-            }),
-            withTiming(0, {
-              duration: duration * 0.58,
-              easing: Easing.in(Easing.quad),
-            }),
-          ]),
-        );
-
-        const totalDuration = hopDurations.reduce(
-          (total, duration) => total + duration,
-          0,
-        );
         scheduleNextHop(totalDuration + randomBetween(2400, 6200));
       }, nextDelay);
     };
@@ -129,7 +136,6 @@ export function usePlazaCharacterIdleAnimation({
     baseZIndex,
     bounce,
     bounds,
-    collisionPoints,
     delay,
     hopHeight,
     perspectiveStrength,
@@ -178,13 +184,9 @@ function canCollide(
   return collisionPoints.some((point) => {
     const distanceX = Math.abs(target.x - point.x);
     const distanceY = Math.abs(target.y - point.y);
-    const normalizedDistance =
-      distanceX / 62 + distanceY / 44;
+    const normalizedDistance = distanceX / 62 + distanceY / 44;
 
-    return (
-      (distanceX < 66 && distanceY < 46) ||
-      normalizedDistance < 1.35
-    );
+    return (distanceX < 66 && distanceY < 46) || normalizedDistance < 1.35;
   });
 }
 

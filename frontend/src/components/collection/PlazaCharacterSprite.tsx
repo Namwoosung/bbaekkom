@@ -1,5 +1,12 @@
+import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { usePlazaCharacterIdleAnimation } from '../../hooks/collection/usePlazaCharacterIdleAnimation';
 import { usePlazaSpecialActionCycle } from '../../hooks/collection/usePlazaSpecialActionCycle';
@@ -45,6 +52,8 @@ function PlazaCharacterSprite({
   onPress: () => void;
   speechBubbleMessage: string | null;
 }) {
+  const revealOpacity = useSharedValue(0.2);
+  const revealHopY = useSharedValue(0);
   const animatedStyle = usePlazaCharacterIdleAnimation({
     baseScale: layout.scale,
     baseZIndex: layout.zIndex,
@@ -58,24 +67,54 @@ function PlazaCharacterSprite({
     perspectiveStrength: 0.0065,
   });
   const specialAction = usePlazaSpecialActionCycle(character.characterId);
+  const revealStyle = useAnimatedStyle(() => ({
+    opacity: revealOpacity.value,
+  }));
+  const revealHopStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: revealHopY.value }],
+  }));
+
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      revealHopY.value = withSequence(
+        withTiming(-10, {
+          duration: 140,
+          easing: Easing.out(Easing.quad),
+        }),
+        withTiming(0, {
+          duration: 180,
+          easing: Easing.in(Easing.quad),
+        }),
+      );
+    }, 100);
+
+    revealOpacity.value = 0.2;
+    revealOpacity.value = withTiming(1, {
+      duration: 650,
+      easing: Easing.out(Easing.quad),
+    });
+
+    return () => clearTimeout(timeoutId);
+  }, [character.characterId, revealHopY, revealOpacity]);
 
   return (
     <Animated.View
       className="absolute items-center justify-center"
-      style={[getContainerStyle(layout), animatedStyle]}
+      style={[getContainerStyle(layout), animatedStyle, revealStyle]}
     >
-      <SpeechBubble
-        align={layout.bubbleAlign}
-        message={speechBubbleMessage ?? ''}
-        visible={speechBubbleMessage !== null}
-      />
-      <Pressable
-        accessibilityLabel={`${getCharacterDisplayName(character)} 상세 보기`}
-        accessibilityRole="button"
-        onPress={() => setTimeout(onPress, 0)}
-      >
-        <View>
-          <HappyJumpAnimation
+      <Animated.View style={revealHopStyle}>
+        <SpeechBubble
+          align={layout.bubbleAlign}
+          message={speechBubbleMessage ?? ''}
+          visible={speechBubbleMessage !== null}
+        />
+        <Pressable
+          accessibilityLabel={`${getCharacterDisplayName(character)} 상세 보기`}
+          accessibilityRole="button"
+          onPress={() => setTimeout(onPress, 0)}
+        >
+          <View>
+            <HappyJumpAnimation
               triggerKey={
                 specialAction.action === 'happyJump'
                   ? specialAction.triggerKey
@@ -120,7 +159,8 @@ function PlazaCharacterSprite({
               }
             />
           </View>
-      </Pressable>
+        </Pressable>
+      </Animated.View>
     </Animated.View>
   );
 }

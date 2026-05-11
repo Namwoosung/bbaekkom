@@ -1,4 +1,11 @@
-import { ImageBackground, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ImageBackground,
+  Pressable,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 
 import { usePlazaSpeechBubbleCycle } from '../../hooks/collection/usePlazaSpeechBubbleCycle';
 import type { CharacterSummary } from '../../types/character';
@@ -9,6 +16,8 @@ import PlazaCharacterSprite, {
 } from './PlazaCharacterSprite';
 
 const plazaBackground = require('../../assets/images/collection/backgound.png');
+const MAX_PLAZA_CHARACTER_COUNT = 8;
+const CHARACTER_REVEAL_INTERVAL_MS = 500;
 
 function PlazaMainScreen({
   characters,
@@ -22,15 +31,52 @@ function PlazaMainScreen({
   friendCount: number;
   isError: boolean;
   isLoading: boolean;
-  onCharacterPress: (character: CharacterSummary, minutes?: number | null) => void;
+  onCharacterPress: (
+    character: CharacterSummary,
+    minutes?: number | null,
+  ) => void;
   onInventoryPress: () => void;
 }) {
   const { height, width } = useWindowDimensions();
-  const plazaCharacters = characters.slice(0, 8);
-  const layouts = createPlazaCharacterLayouts(width, height);
-  const activeBubble = usePlazaSpeechBubbleCycle(
-    plazaCharacters.map((character) => character.characterId),
+  const plazaCharacters = useMemo(
+    () => characters.slice(0, MAX_PLAZA_CHARACTER_COUNT),
+    [characters],
   );
+  const [visibleCharacterCount, setVisibleCharacterCount] = useState(0);
+  const visiblePlazaCharacters = useMemo(
+    () => plazaCharacters.slice(0, visibleCharacterCount),
+    [plazaCharacters, visibleCharacterCount],
+  );
+  const visibleCharacterIds = useMemo(
+    () => visiblePlazaCharacters.map((character) => character.characterId),
+    [visiblePlazaCharacters],
+  );
+  const layouts = useMemo(
+    () => createPlazaCharacterLayouts(width, height),
+    [height, width],
+  );
+  const activeBubble = usePlazaSpeechBubbleCycle(visibleCharacterIds);
+
+  useEffect(() => {
+    if (isLoading || isError || plazaCharacters.length === 0) {
+      setVisibleCharacterCount(0);
+      return;
+    }
+
+    setVisibleCharacterCount(1);
+    const intervalId = setInterval(() => {
+      setVisibleCharacterCount((count) => {
+        if (count >= plazaCharacters.length) {
+          clearInterval(intervalId);
+          return count;
+        }
+
+        return count + 1;
+      });
+    }, CHARACTER_REVEAL_INTERVAL_MS);
+
+    return () => clearInterval(intervalId);
+  }, [isError, isLoading, plazaCharacters]);
 
   return (
     <ImageBackground
@@ -41,7 +87,7 @@ function PlazaMainScreen({
       <View className="flex-1 px-6 pt-12">
         <View className="items-end">
           <View className="flex-row items-center gap-3 rounded-full bg-white/85 px-4 py-3 shadow-sm">
-            <Text className="font-extrabold text-sm text-[#2F6B2F]">
+            <Text className="text-sm font-extrabold text-[#2F6B2F]">
               {friendCount}명의 친구
             </Text>
             <Pressable
@@ -49,7 +95,7 @@ function PlazaMainScreen({
               className="rounded-full bg-primary px-4 py-2"
               onPress={onInventoryPress}
             >
-              <Text className="font-extrabold text-sm text-black">
+              <Text className="text-sm font-extrabold text-black">
                 모든 친구 보기
               </Text>
             </Pressable>
@@ -71,13 +117,17 @@ function PlazaMainScreen({
               tone="error"
             />
           </View>
-        ) : plazaCharacters.length > 0 ? (
-          plazaCharacters.map((character, index) => (
+        ) : visiblePlazaCharacters.length > 0 ? (
+          visiblePlazaCharacters.map((character, index) => (
             <PlazaCharacterSprite
               key={character.characterId}
               character={character}
               layout={layouts[index]}
-              nearbyLayouts={layouts.filter((_, layoutIndex) => layoutIndex !== index)}
+              nearbyLayouts={layouts.filter(
+                (_, layoutIndex) =>
+                  layoutIndex !== index &&
+                  layoutIndex < visiblePlazaCharacters.length,
+              )}
               speechBubbleMessage={
                 activeBubble?.characterId === character.characterId
                   ? activeBubble.message
@@ -95,20 +145,20 @@ function PlazaMainScreen({
 }
 
 function createPlazaCharacterLayouts(width: number, height: number) {
-  const plazaTop = height * 0.46;
-  const plazaBottom = height * 0.67;
+  const plazaTop = height * 0.49;
+  const plazaBottom = height * 0.7;
   const plazaHeight = plazaBottom - plazaTop;
   const spriteSize = 96;
   const maxLeft = Math.max(0, width - spriteSize);
   const points = [
-    { x: 0.5, y: 0.02 },
-    { x: 0.22, y: 0.16 },
-    { x: 0.78, y: 0.24 },
-    { x: 0.38, y: 0.38 },
-    { x: 0.64, y: 0.5 },
-    { x: 0.12, y: 0.62 },
-    { x: 0.86, y: 0.76 },
     { x: 0.5, y: 0.9 },
+    { x: 0.86, y: 0.76 },
+    { x: 0.12, y: 0.62 },
+    { x: 0.64, y: 0.5 },
+    { x: 0.38, y: 0.38 },
+    { x: 0.78, y: 0.24 },
+    { x: 0.22, y: 0.16 },
+    { x: 0.5, y: 0.02 },
   ];
 
   return points.map((point) => {

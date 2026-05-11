@@ -49,7 +49,7 @@ function ToggleButton({
       onPress={onPress}
     >
       <Text
-        className={`text-center text-sm font-extrabold ${
+        className={`text-center font-cafe text-sm ${
           active ? 'text-black' : 'text-black/45'
         }`}
       >

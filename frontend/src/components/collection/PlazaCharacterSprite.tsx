@@ -415,7 +415,7 @@ function GatherReactionBubble({
       style={{ width: 120 }}
     >
       <View className="rounded-full border border-white/70 bg-white/95 px-3 py-1.5 shadow-sm">
-        <Text className="text-center text-base font-extrabold leading-5 text-[#3F5F2C]">
+        <Text className="text-center font-cafe text-base leading-5 text-[#3F5F2C]">
           {heart}
         </Text>
       </View>

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { useEffect, useMemo, useState } from 'react';
 import {
   ImageBackground,
@@ -8,6 +9,11 @@ import {
 } from 'react-native';
 
 import { usePlazaCrowdController } from '../../hooks/collection/usePlazaCrowdController';
+=======
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+
+import SkeletonImageBackground from '../common/SkeletonImageBackground';
+>>>>>>> develop
 import { usePlazaSpeechBubbleCycle } from '../../hooks/collection/usePlazaSpeechBubbleCycle';
 import type { CharacterSummary } from '../../types/character';
 import { getCharacterMinutes } from '../../utils/collection/characterDisplay';
@@ -16,9 +22,13 @@ import PlazaCharacterSprite, {
   type PlazaCharacterLayout,
 } from './PlazaCharacterSprite';
 
+<<<<<<< HEAD
 const plazaBackground = require('../../assets/images/collection/backgound.png');
 const MAX_PLAZA_CHARACTER_COUNT = 8;
 const CHARACTER_REVEAL_INTERVAL_MS = 500;
+=======
+const plazaBackground = require('../../assets/images/webp/collection/backgound.webp');
+>>>>>>> develop
 
 function PlazaMainScreen({
   characters,
@@ -84,8 +94,9 @@ function PlazaMainScreen({
   }, [isError, isLoading, plazaCharacters]);
 
   return (
-    <ImageBackground
+    <SkeletonImageBackground
       className="flex-1"
+      placeholder={<PlazaBackgroundSkeleton />}
       resizeMode="cover"
       source={plazaBackground}
     >
@@ -150,7 +161,20 @@ function PlazaMainScreen({
           ))
         ) : null}
       </View>
-    </ImageBackground>
+    </SkeletonImageBackground>
+  );
+}
+
+function PlazaBackgroundSkeleton() {
+  return (
+    <View className="flex-1 bg-[#DDF6C8]">
+      <View className="absolute left-0 right-0 top-0 h-[44%] bg-[#BFE9FF]" />
+      <View className="absolute -left-16 top-[34%] h-48 w-48 rounded-full bg-[#7CCB6D]/50" />
+      <View className="absolute -right-14 top-[38%] h-56 w-56 rounded-full bg-[#87D978]/55" />
+      <View className="absolute bottom-0 left-0 right-0 h-[50%] bg-[#9BDD78]" />
+      <View className="absolute bottom-[25%] left-[12%] h-12 w-28 rounded-full bg-white/45" />
+      <View className="absolute bottom-[18%] right-[18%] h-10 w-24 rounded-full bg-white/35" />
+    </View>
   );
 }
 

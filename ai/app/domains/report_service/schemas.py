@@ -54,29 +54,29 @@ class Keywords(BaseModel):
 
 
 # 육아 가이드
-class GuideStep(BaseModel):
+class Guide(BaseModel):
     step: int = Field(description="가이드 단계 번호")
     title: str = Field(description="단계 제목")
-    timing: str = Field(description="실천 시점 - 형식 고민중")
-    description: str = Field(description="단계별 구체적인 실천 방법")
+    action: str = Field(description="핵심 행동 한 줄 요약")
+    details: List[str] = Field(description="'레이블: 내용' 형식의 세부 실천 항목 4개")
 
 
-class GuideContent(BaseModel):
-    observation: str = Field(description="아이 행동에 대한 관찰 내용")
-    guides: List[GuideStep] = Field(description="단계별 실천 가이드 목록")
+class CategoryContent(BaseModel):
+    observation: str = Field(description="아이 행동 관찰 2문장 (\\n 구분)")
+    guides: List[Guide] = Field(description="단계별 가이드 2개")
 
 
 class ParentingGuide(BaseModel):
     category: Category = Field(description="가이드 카테고리 (COMMUNICATION / EDUCATION)")
-    content: GuideContent = Field(description="관찰 내용 및 단계별 가이드")
+    content: CategoryContent = Field(description="관찰 및 단계별 가이드")
 
 
 class ParentingRecommendation(BaseModel):
-    parenting_guides: List[ParentingGuide] = Field(
-        default=[], description="카테고리별 육아 가이드 목록"
-    )
     parenting_recommendation_summary: str = Field(
-        description="육아 가이드 전체 요약"
+        description="육아 가이드 전체 요약 3문장 (\\n 구분)"
+    )
+    parenting_guides: List[ParentingGuide] = Field(
+        description="COMMUNICATION, EDUCATION 순서의 가이드 2개"
     )
 
 
@@ -94,7 +94,7 @@ class EmotionState(BaseModel):
 # 언어 발달 지표
 class DevelopmentStatus(BaseModel):
     mlu_score: float = Field(description="형태소 기준 평균 발화 길이 (MLU-m), Max 10.0. 10.0 이상은 10.0으로 저장되며 UI에서 '10.0+'로 표시")
-    mlu_peer_avg_score: Optional[float] = Field(default=None, description="또래 평균 MLU-m. 72개월 이상은 10.0(UI: '10+'), 24개월 미만은 null")
+    mlu_peer_avg_score: float = Field(description="또래 평균 MLU-m. 24개월 미만은 0.0, 72개월 이상은 10.0(UI: '10+')")
     sentence_completeness_pct: float = Field(description="완전한 문장 사용 비율 (%)")
     context_understanding_score: float = Field(description="문맥 이해 점수 (0.0 ~ 100.0)")
     development_summary: str = Field(description="이번 주 언어 발달 상태 요약")

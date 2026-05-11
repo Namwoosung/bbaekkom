@@ -22,6 +22,7 @@ type CharacterStageMotionOptions = {
   interactionReachDistance?: number;
   isPaused?: boolean;
   onInteractionTargetReached?: () => void;
+  onEngagedReached?: () => void;
 };
 
 const DEFAULT_CHARACTER_SIZE = 224;
@@ -47,6 +48,7 @@ function useCharacterStageMotion({
   interactionReachDistance = 0,
   isPaused = false,
   onInteractionTargetReached,
+  onEngagedReached,
 }: CharacterStageMotionOptions) {
   const [stageSize, setStageSize] = useState<CharacterStageSize>({
     height: 0,
@@ -225,7 +227,7 @@ function useCharacterStageMotion({
       };
     }
 
-    approachToPoint(nearUserPoint);
+    approachToPoint(nearUserPoint, onEngagedReached);
 
     return () => {
       clearMoveTimeout(moveTimeoutRef);
@@ -364,6 +366,7 @@ function useCharacterStageMotion({
     isEngaged,
     nearUserPoint,
     onInteractionTargetReached,
+    onEngagedReached,
     scale,
     stageSize.height,
     stageSize.width,

@@ -1,4 +1,10 @@
+import { useEffect } from 'react';
 import { Text, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import CompositedCharacterArtwork from '../character/CompositedCharacterArtwork';
 import type { CharacterDetail } from '../../types/character';
@@ -6,6 +12,8 @@ import BubblePopReactionAnimation from './BubblePopReactionAnimation';
 import GreetingHandAnimation from './GreetingHandAnimation';
 import HappyJumpAnimation from './HappyJumpAnimation';
 import LaughRollAnimation from './LaughRollAnimation';
+import ListeningEarAnimation from './ListeningEarAnimation';
+import ThinkingAnimation from './ThinkingAnimation';
 
 type AnimatedCharacterPreviewProps = {
   character: CharacterDetail | null;
@@ -17,6 +25,8 @@ type AnimatedCharacterPreviewProps = {
   greetingAnimationKey?: number;
   happyJumpAnimationKey?: number;
   laughAnimationKey?: number;
+  isListening?: boolean;
+  isThinking?: boolean;
 };
 
 function AnimatedCharacterPreview({
@@ -29,10 +39,26 @@ function AnimatedCharacterPreview({
   greetingAnimationKey = 0,
   happyJumpAnimationKey = 0,
   laughAnimationKey = 0,
+  isListening = false,
+  isThinking = false,
 }: AnimatedCharacterPreviewProps) {
+  // listening 시 캐릭터에 원근감 적용 — 오른쪽이 살짝 앞으로 나오는 효과
+  const characterRotateY = useSharedValue(0);
+
+  useEffect(() => {
+    characterRotateY.value = withTiming(isListening ? -40 : 0, { duration: 400 });
+  }, [isListening, characterRotateY]);
+
+  const characterPerspectiveStyle = useAnimatedStyle(() => ({
+    transform: [
+      { perspective: 600 },
+      { rotateY: `${characterRotateY.value}deg` },
+    ],
+  }));
+
   if (frameless) {
     return (
-      <View className="items-center justify-center">
+      <Animated.View className="items-center justify-center" style={characterPerspectiveStyle}>
         <BubblePopReactionAnimation
           direction={bubblePopReactionDirection}
           onComplete={onBubblePopReactionComplete}
@@ -53,11 +79,13 @@ function AnimatedCharacterPreview({
                   size={288}
                 />
                 <GreetingHandAnimation triggerKey={greetingAnimationKey} />
+                <ListeningEarAnimation isListening={isListening} />
+                <ThinkingAnimation isThinking={isThinking} />
               </View>
             </LaughRollAnimation>
           </HappyJumpAnimation>
         </BubblePopReactionAnimation>
-      </View>
+      </Animated.View>
     );
   }
 

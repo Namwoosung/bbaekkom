@@ -116,7 +116,7 @@ public class CharacterService {
     private Character findCharacterByIdAndValidateOwnership(Long userId, Long profileId, Long characterId) {
         ownershipValidator.validateProfileOwner(profileId, userId);
 
-        Character character = characterRepository.findById(characterId)
+        Character character = characterRepository.findByIdWithProfile(characterId)
                 .orElseThrow(() -> new BbaekkomException(ErrorCode.CHARACTER_NOT_FOUND));
 
         if (!character.getProfile().getId().equals(profileId)) {

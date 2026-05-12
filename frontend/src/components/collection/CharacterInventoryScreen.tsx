@@ -1,119 +1,187 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import type { CharacterSummary } from '../../types/character';
-import { getCharacterMinutes } from '../../utils/collection/characterDisplay';
-import CharacterCard from './CharacterCard';
+import type {
+  CharacterDetail,
+  HiddenPrompt,
+  CharacterSummary,
+} from '../../types/character';
+import CharacterInventoryDetailPanel from './CharacterInventoryDetailPanel';
+import CharacterInventoryRail from './CharacterInventoryRail';
 import CharacterLoadingState from './CharacterLoadingState';
 import CharacterStateCard from './CharacterStateCard';
+import CollectionViewToggle from './CollectionViewToggle';
 import EmptyCharacterState from './EmptyCharacterState';
 
 function CharacterInventoryScreen({
   characters,
-  friendCount,
+  editingPrompt,
+  hiddenPromptLimit,
+  hiddenPromptMaxLength,
   isCharactersError,
   isCharactersLoading,
+  isDetailLoading,
+  isHiddenPromptActionPending,
+  isHiddenPromptEditorVisible,
+  isHiddenPromptSaving,
   isProfileError,
   isProfileLoading,
+  isParentMode,
+  isStartingConversation,
   onBackToPlaza,
+  onBackToCharacterPress,
+  onCancelPromptEdit,
+  onChangePromptDraft,
   onCharacterPress,
+  onDeletePrompt,
+  onDeleteCharacterPress,
+  onEditPrompt,
+  onNewPromptPress,
+  onParentModePress,
+  onSavePrompt,
+  onStartConversationPress,
+  onTimerPress,
   profileName,
+  promptActionErrorMessage,
+  promptDraft,
+  promptErrorMessage,
+  prompts,
+  promptsError,
+  promptsLoading,
+  selectedCharacter,
+  selectedCharacterId,
   selectedProfileId,
+  timerMinutes,
 }: {
   characters: CharacterSummary[];
-  friendCount: number;
+  editingPrompt: HiddenPrompt | null;
+  hiddenPromptLimit: number;
+  hiddenPromptMaxLength: number;
   isCharactersError: boolean;
   isCharactersLoading: boolean;
+  isDetailLoading: boolean;
+  isHiddenPromptActionPending: boolean;
+  isHiddenPromptEditorVisible: boolean;
+  isHiddenPromptSaving: boolean;
   isProfileError: boolean;
   isProfileLoading: boolean;
+  isParentMode: boolean;
+  isStartingConversation: boolean;
   onBackToPlaza: () => void;
-  onCharacterPress: (character: CharacterSummary, minutes?: number | null) => void;
+  onBackToCharacterPress: () => void;
+  onCancelPromptEdit: () => void;
+  onChangePromptDraft: (draft: string) => void;
+  onCharacterPress: (
+    character: CharacterSummary,
+    minutes?: number | null,
+  ) => void;
+  onDeletePrompt: (promptId: number) => void;
+  onDeleteCharacterPress: () => void;
+  onEditPrompt: (prompt: HiddenPrompt) => void;
+  onNewPromptPress: () => void;
+  onParentModePress: () => void;
+  onSavePrompt: () => void;
+  onStartConversationPress: () => void;
+  onTimerPress: () => void;
   profileName: string;
+  promptActionErrorMessage: string;
+  promptDraft: string;
+  promptErrorMessage: string;
+  prompts: HiddenPrompt[];
+  promptsError: boolean;
+  promptsLoading: boolean;
+  selectedCharacter?: CharacterDetail | CharacterSummary;
+  selectedCharacterId: number | null;
   selectedProfileId: number | null;
+  timerMinutes: number;
 }) {
+  const hasCharacters = characters.length > 0;
+
   return (
-    <View className="flex-1 bg-background-base px-6 pt-12">
+    <View className="flex-1 bg-background-base px-5 pb-2 pt-12">
       <View className="flex-row items-center justify-between">
-        <Pressable
-          accessibilityRole="button"
-          className="rounded-full bg-white px-4 py-2 shadow-sm"
-          onPress={onBackToPlaza}
-        >
-          <Text className="font-extrabold text-sm" style={styles.backButtonText}>
-            광장으로
-          </Text>
-        </Pressable>
-        <View className="rounded-full bg-white px-4 py-2 shadow-sm">
-          <Text className="font-extrabold text-sm text-black">
-            {friendCount}명
+        <View className="flex-1 pr-3">
+          <Text className="font-cafe text-xl text-black" numberOfLines={1}>
+            {profileName}의 친구들
           </Text>
         </View>
+        <CollectionViewToggle
+          activeView="inventory"
+          onInventoryPress={() => {}}
+          onPlazaPress={onBackToPlaza}
+        />
       </View>
 
-      <ScrollView
-        className="mt-6 flex-1"
-        contentContainerClassName="pb-8"
-        showsVerticalScrollIndicator={false}
-      >
-        <View className="mb-4 mt-1 items-center px-1">
-          <View className="items-center">
-            <Text className="text-center font-extrabold text-2xl text-black">
-              {profileName}의 사물 친구들
-            </Text>
-            <Text className="mt-2 text-center font-bold text-base text-black/45">
-              같이 놀 친구를 골라보세요.
-            </Text>
-          </View>
-        </View>
-
+      <View className="mt-3 flex-1">
         {isProfileLoading ? (
           <CharacterStateCard
-            description="선택된 아이 프로필을 확인하고 있어요."
+            description="아이 프로필을 확인하고 있어요."
             title="프로필 정보를 불러오는 중이에요"
           />
         ) : isProfileError ? (
           <CharacterStateCard
-            description="잠시 후 다시 시도해주세요."
+            description="잠시 뒤 다시 시도해 주세요."
             title="프로필을 불러오지 못했어요."
             tone="error"
           />
         ) : !selectedProfileId ? (
           <CharacterStateCard
-            description="아이 프로필을 먼저 선택한 뒤 사물 친구들을 확인해 주세요."
+            description="아이 프로필을 먼저 선택하면 친구들을 확인할 수 있어요."
             title="선택된 프로필이 없어요."
             tone="error"
           />
         ) : isCharactersError ? (
           <CharacterStateCard
-            description="잠시 후 다시 시도해주세요."
+            description="잠시 뒤 다시 시도해 주세요."
             title="캐릭터를 불러오지 못했어요."
             tone="error"
           />
         ) : isCharactersLoading ? (
           <CharacterLoadingState />
-        ) : characters.length > 0 ? (
-          <View className="flex-row flex-wrap justify-between gap-y-5">
-            {characters.map((character) => (
-              <CharacterCard
-                key={character.characterId}
-                character={character}
-                onPress={() =>
-                  onCharacterPress(character, getCharacterMinutes(character))
-                }
-              />
-            ))}
+        ) : hasCharacters ? (
+          <View className="flex-1 justify-between pt-8">
+            <CharacterInventoryDetailPanel
+              character={selectedCharacter ?? characters[0]}
+              editingPrompt={editingPrompt}
+              hiddenPromptLimit={hiddenPromptLimit}
+              hiddenPromptMaxLength={hiddenPromptMaxLength}
+              isParentMode={isParentMode}
+              isLoading={isDetailLoading}
+              isHiddenPromptActionPending={isHiddenPromptActionPending}
+              isHiddenPromptEditorVisible={isHiddenPromptEditorVisible}
+              isHiddenPromptSaving={isHiddenPromptSaving}
+              isStartingConversation={isStartingConversation}
+              onBackToCharacterPress={onBackToCharacterPress}
+              onCancelPromptEdit={onCancelPromptEdit}
+              onChangePromptDraft={onChangePromptDraft}
+              onDeleteCharacterPress={onDeleteCharacterPress}
+              onDeletePrompt={onDeletePrompt}
+              onEditPrompt={onEditPrompt}
+              onNewPromptPress={onNewPromptPress}
+              onParentModePress={onParentModePress}
+              onSavePrompt={onSavePrompt}
+              onStartConversationPress={onStartConversationPress}
+              onTimerPress={onTimerPress}
+              promptActionErrorMessage={promptActionErrorMessage}
+              promptDraft={promptDraft}
+              promptErrorMessage={promptErrorMessage}
+              prompts={prompts}
+              promptsError={promptsError}
+              promptsLoading={promptsLoading}
+              timerMinutes={timerMinutes}
+            />
+
+            <CharacterInventoryRail
+              characters={characters}
+              onCharacterPress={onCharacterPress}
+              selectedCharacterId={selectedCharacterId}
+            />
           </View>
         ) : (
           <EmptyCharacterState />
         )}
-      </ScrollView>
+      </View>
     </View>
   );
 }
 
 export default CharacterInventoryScreen;
-
-const styles = StyleSheet.create({
-  backButtonText: {
-    color: '#6EAA74',
-  },
-});

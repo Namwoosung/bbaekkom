@@ -72,10 +72,17 @@ class _DevelopmentLLMResponse(BaseModel):
 
 class DevelopmentStatusResult(BaseModel):
     mlu_score: float
-    mlu_peer_avg_score: float | None
+    mlu_peer_avg_score: float
     sentence_completeness_pct: float
     context_understanding_score: float
     development_summary: str
+
+    @field_validator("mlu_peer_avg_score")
+    @classmethod
+    def check_mlu_peer_avg_range(cls, v: float) -> float:
+        if not (0.0 <= v <= 10.0):
+            raise ValueError(f"mlu_peer_avg_score 범위 초과: {v}")
+        return v
 
 
 def _calc_age_months(birth_date: date) -> int:
@@ -83,16 +90,16 @@ def _calc_age_months(birth_date: date) -> int:
     return (today.year - birth_date.year) * 12 + (today.month - birth_date.month)
 
 
-def _get_mlu_peer_avg(birth_date: date) -> float | None:
+def _get_mlu_peer_avg(birth_date: date) -> float:
     age_months = _calc_age_months(birth_date)
     if age_months < 24:
-        return None
+        return 0.0
     if age_months >= 72:
         return 10.0
     for (start, end), avg in _MLU_NORMS:
         if start <= age_months <= end:
             return avg
-    return None
+    return 0.0
 
 
 def _extract_utterances(conversation: list[dict]) -> list[str]:

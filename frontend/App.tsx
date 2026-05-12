@@ -78,8 +78,7 @@ function AppContent() {
   const [selectedChatSessionId, setSelectedChatSessionId] = useState<
     string | null
   >(null);
-  const [cameraBackScreen, setCameraBackScreen] =
-    useState<ScreenName>('Home');
+  const [cameraBackScreen, setCameraBackScreen] = useState<ScreenName>('Home');
   const authStatus = useAuthStore((state) => state.authStatus);
   const unauthenticatedReason = useAuthStore(
     (state) => state.unauthenticatedReason,
@@ -277,7 +276,7 @@ function AppContent() {
         edges={['top', 'bottom']}
       >
         <View className="flex-1 items-center justify-center px-6">
-          <Text className="text-center font-bold text-base text-zinc-600">
+          <Text className="text-center text-base font-bold text-zinc-600">
             로그인 정보를 확인하고 있어요...
           </Text>
         </View>

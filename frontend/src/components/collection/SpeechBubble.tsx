@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Text, View } from 'react-native';
+import { Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -16,6 +16,9 @@ function SpeechBubble({
   visible: boolean;
 }) {
   const progress = useSharedValue(0);
+  const { width } = useWindowDimensions();
+  const bubbleWidth = clamp(width * 0.72, 220, 286);
+  const bubbleMaxWidth = bubbleWidth - 10;
 
   useEffect(() => {
     progress.value = withTiming(visible ? 1 : 0, { duration: 260 });
@@ -32,15 +35,18 @@ function SpeechBubble({
 
   return (
     <Animated.View
-      className={`absolute -top-12 z-50 flex-row ${getWrapperClassName(
+      className={`absolute -top-14 z-50 flex-row ${getWrapperClassName(
         align,
       )}`}
       pointerEvents="none"
-      style={[animatedStyle, { width: 260 }]}
+      style={[animatedStyle, { width: bubbleWidth }]}
     >
-      <View className="max-w-[250px] rounded-3xl border border-white/70 bg-white/95 px-3 py-2 shadow-sm">
+      <View
+        className="rounded-3xl border border-white/70 bg-white/95 px-4 py-2.5 shadow-sm"
+        style={{ maxWidth: bubbleMaxWidth }}
+      >
         <Text
-          className="text-center font-extrabold text-xs leading-4 text-[#3F5F2C]"
+          className="text-center font-cafe text-sm leading-5 text-[#3F5F2C]"
           numberOfLines={2}
         >
           {message}
@@ -61,6 +67,10 @@ function getWrapperClassName(align: 'center' | 'left' | 'right') {
   }
 
   return 'self-center justify-center';
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
 }
 
 export default SpeechBubble;

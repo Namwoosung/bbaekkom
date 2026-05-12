@@ -57,6 +57,11 @@ function PinVerifyModal({
   }, [opacity, translateY, visible]);
 
   useEffect(() => {
+    if (pin.length > PIN_LENGTH) {
+      onChangePin(pin.slice(0, PIN_LENGTH));
+      return;
+    }
+
     if (pin.length !== PIN_LENGTH || didAutoSubmitRef.current || isVerifying) {
       return;
     }
@@ -65,7 +70,7 @@ function PinVerifyModal({
     const timeoutId = setTimeout(onSubmit, 120);
 
     return () => clearTimeout(timeoutId);
-  }, [isVerifying, onSubmit, pin.length]);
+  }, [isVerifying, onChangePin, onSubmit, pin]);
 
   useEffect(() => {
     if (pin.length < PIN_LENGTH) {
@@ -116,10 +121,10 @@ function PinVerifyModal({
           </View>
 
           <View className="items-center">
-            <Text className="text-center font-extrabold text-2xl text-black">
+            <Text className="text-center font-cafe text-2xl text-black">
               현재 PIN을 입력해주세요
             </Text>
-            <Text className="mt-3 text-center font-bold text-base text-black/40">
+            <Text className="mt-3 text-center font-cafeAir text-base text-black/45">
               보호자 확인을 위해 4자리 PIN 번호를 입력해주세요.
             </Text>
 
@@ -135,7 +140,7 @@ function PinVerifyModal({
             </View>
 
             {hasError ? (
-              <Text className="mt-5 text-center font-bold text-sm text-error">
+              <Text className="mt-5 text-center font-cafeAir text-sm text-error">
                 {errorMessage}
               </Text>
             ) : (
@@ -167,7 +172,7 @@ function PinVerifyModal({
                           : () => handlePressNumber(keyValue)
                       }
                     >
-                      <Text className="font-light text-4xl text-black">
+                      <Text className="font-cafeAir text-4xl text-black">
                         {isBackspace ? '⌫' : keyValue}
                       </Text>
                     </Pressable>

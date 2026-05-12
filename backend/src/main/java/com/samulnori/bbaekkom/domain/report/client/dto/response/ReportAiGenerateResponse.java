@@ -91,6 +91,7 @@ public class ReportAiGenerateResponse {
     @NoArgsConstructor(access = AccessLevel.PROTECTED)
     public static class DevelopmentStatusResponse {
         private BigDecimal mluScore;
+        private BigDecimal mluPeerAvgScore;
         private BigDecimal sentenceCompletenessPct;
         private BigDecimal contextUnderstandingScore;
         private String developmentSummary;

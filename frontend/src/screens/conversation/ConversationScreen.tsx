@@ -35,7 +35,10 @@ import BubblePlayground, {
   type BubbleTarget,
 } from '../../components/conversation/BubblePlayground';
 import ConversationStage from '../../components/conversation/ConversationStage';
-import useCharacterStageMotion from '../../components/conversation/useCharacterStageMotion';
+import useCharacterStageMotion, {
+  DEFAULT_FIELD_TOP_RATIO,
+  DEFAULT_FIELD_BOTTOM_RATIO,
+} from '../../hooks/conversation/useCharacterStageMotion';
 import { useVerifyPin } from '../../hooks/mypage/useVerifyPin';
 import { useVADRecorder } from '../../hooks/useVADRecorder';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -99,6 +102,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   );
   const recorder = useVADRecorder();
   const {
+    discardPendingSpeech,
     error: recorderError,
     getLastUtteranceWavBytes,
     isMonitoring,
@@ -240,8 +244,6 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       !profileId ||
       !chatSessionId ||
       !isVoiceMonitoringEnabled ||
-      isAwaitingAiResponse ||
-      isCharacterSpeaking ||
       isEndingConversation ||
       isSendingVoice ||
       isMonitoring
@@ -253,8 +255,6 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     startMonitoring().catch(() => undefined);
   }, [
     chatSessionId,
-    isAwaitingAiResponse,
-    isCharacterSpeaking,
     isMonitoring,
     isEndingConversation,
     isSendingVoice,
@@ -263,16 +263,6 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     setErrorMessage,
     startMonitoring,
   ]);
-
-  useEffect(() => {
-    if (!isAwaitingAiResponse && !isCharacterSpeaking) {
-      return;
-    }
-
-    if (isMonitoring) {
-      stopMonitoring({ commitPendingSpeech: false }).catch(() => undefined);
-    }
-  }, [isAwaitingAiResponse, isCharacterSpeaking, isMonitoring, stopMonitoring]);
 
   useEffect(() => {
     if (
@@ -315,10 +305,6 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           lastUtteranceDurationMs < MIN_VOICE_MESSAGE_DURATION_MS
         ) {
           return;
-        }
-
-        if (isMonitoring) {
-          await stopMonitoring({ commitPendingSpeech: false });
         }
 
         tempWavPath = await writeTempWavFile(wavBytes);
@@ -452,6 +438,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         if (isHappyJumpAnimation(completedEvent.system.animation)) {
           setHappyJumpAnimationKey((key) => key + 1);
         }
+        discardPendingSpeech();
         setIsCharacterSpeaking(true);
         setIsAwaitingAiResponse(false);
         playConversationTts(completedEvent.system.tts)
@@ -459,6 +446,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
             setErrorMessage('음성 재생에 실패했습니다.');
           })
           .finally(() => {
+            discardPendingSpeech();
             setIsCharacterSpeaking(false);
             if (
               isVoiceMonitoringEnabledRef.current &&
@@ -497,6 +485,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     addConversationPair,
     addConversationMessages,
     chatSessionId,
+    discardPendingSpeech,
     profileId,
     setConnectionStatus,
     setConversationCharacter,
@@ -520,7 +509,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
 
       if (isMonitoring) {
         setIsVoiceMonitoringEnabled(false);
-        await stopMonitoring({ commitPendingSpeech: false });
+        await stopMonitoring({ commitPendingSpeech: true });
         return;
       }
 
@@ -654,9 +643,43 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         </View>
       ) : null}
 
-      <View className="relative flex-1" pointerEvents="box-none">
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} pointerEvents="box-none">
+        {/* 캐릭터 이동 범위 경계선 (확인 때만 주석 해제해서 확인) */}
+        {/* <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+          <View style={{
+            position: 'absolute',
+            top: '40%',
+            left: 0,
+            right: 0,
+            height: 2,
+            backgroundColor: 'red',
+            opacity: 0.7,
+          }}>
+            <Text style={{ color: 'red', fontSize: 10, position: 'absolute', right: 8, top: 3 }}>
+              ↑ 최상단 (40%)
+            </Text>
+          </View>
+
+          <View style={{
+            position: 'absolute',
+            top: '80%',
+            left: 0,
+            right: 0,
+            height: 2,
+            backgroundColor: 'blue',
+            opacity: 0.7,
+          }}>
+            <Text style={{ color: 'blue', fontSize: 10, position: 'absolute', right: 8, top: 3 }}>
+              ↓ 최하단 (80%)
+            </Text>
+          </View>
+        </View> */}
+        {/* 여기까지가 임시 경계선 */}
+        
         <BubblePlayground
           enabled={isBubbleModeEnabled}
+          fieldTopRatio={DEFAULT_FIELD_TOP_RATIO}
+          fieldBottomRatio={DEFAULT_FIELD_BOTTOM_RATIO}
           onTargetChange={setBubbleTarget}
           poppedBubbleId={poppedBubbleId}
         />
@@ -676,6 +699,9 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           />
         </Animated.View>
       </View>
+      
+      {/* 레이아웃 공간 확보를 위한 투명 flex-1 뷰 */}
+      <View className="flex-1" pointerEvents="none" />
 
       {isAwaitingAiResponse ? (
         <Text className="mb-3 text-center font-bold text-sm text-black/45">
@@ -708,6 +734,8 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
             )}
           </View>
         </Pressable>
+
+
 
         <Pressable
           accessibilityLabel={isMonitoring ? '음소거' : '녹음 시작'}

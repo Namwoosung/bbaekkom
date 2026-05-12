@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import {
   Easing,
   useAnimatedStyle,
@@ -16,12 +16,16 @@ export type PlazaCharacterIdleAnimationConfig = {
     minX: number;
     minY: number;
   };
-  collisionPoints: Array<{
+  hopHeight: number;
+  motionTarget?: {
+    commandId: number;
+    delayMs: number;
+    durationScale: number;
+    hopCount: number;
+    snap?: boolean;
     x: number;
     y: number;
-  }>;
-  delay: number;
-  hopHeight: number;
+  } | null;
   perspectiveStrength: number;
 };
 
@@ -29,116 +33,145 @@ export function usePlazaCharacterIdleAnimation({
   baseScale,
   baseZIndex,
   bounds,
-  collisionPoints,
-  delay,
   hopHeight,
+  motionTarget,
   perspectiveStrength,
 }: PlazaCharacterIdleAnimationConfig) {
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
   const bounce = useSharedValue(0);
   const scale = useSharedValue(baseScale);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastCommandIdRef = useRef<number | null>(null);
+  const motionCommandId = motionTarget?.commandId;
+  const motionDelayMs = motionTarget?.delayMs;
+  const motionDurationScale = motionTarget?.durationScale;
+  const motionHopCount = motionTarget?.hopCount;
+  const motionSnap = motionTarget?.snap === true;
+  const motionX = motionTarget?.x;
+  const motionY = motionTarget?.y;
+
+  const snapToTarget = useCallback(
+    (target: { x: number; y: number }) => {
+      const nextX = clamp(target.x, bounds.minX, bounds.maxX);
+      const nextY = clamp(target.y, bounds.minY, bounds.maxY);
+
+      translateX.value = nextX;
+      translateY.value = nextY;
+      bounce.value = 0;
+      scale.value = clamp(baseScale + nextY * perspectiveStrength, 0.48, 1.14);
+    },
+    [
+      baseScale,
+      bounce,
+      bounds.maxX,
+      bounds.maxY,
+      bounds.minX,
+      bounds.minY,
+      perspectiveStrength,
+      scale,
+      translateX,
+      translateY,
+    ],
+  );
+
+  const animateHop = useCallback(
+    (
+      target: { x: number; y: number },
+      hopCount: number,
+      durationScale = 1,
+    ) => {
+      const xSteps = createSteps(translateX.value, target.x, hopCount);
+      const ySteps = createSteps(translateY.value, target.y, hopCount);
+      const hopDurations = Array.from({ length: hopCount }, () =>
+        randomBetween(180, 320) * durationScale,
+      );
+
+      translateX.value = withSequence(
+        ...xSteps.map((stepX, index) =>
+          withTiming(stepX, {
+            duration: hopDurations[index],
+            easing: Easing.out(Easing.quad),
+          }),
+        ),
+      );
+      translateY.value = withSequence(
+        ...ySteps.map((stepY, index) =>
+          withTiming(stepY, {
+            duration: hopDurations[index],
+            easing: Easing.out(Easing.quad),
+          }),
+        ),
+      );
+      scale.value = withSequence(
+        ...ySteps.map((stepY, index) =>
+          withTiming(
+            clamp(baseScale + stepY * perspectiveStrength, 0.48, 1.14),
+            {
+              duration: hopDurations[index],
+              easing: Easing.out(Easing.quad),
+            },
+          ),
+        ),
+      );
+      bounce.value = withSequence(
+        ...hopDurations.flatMap((duration) => [
+          withTiming(1, {
+            duration: duration * 0.42,
+            easing: Easing.out(Easing.quad),
+          }),
+          withTiming(0, {
+            duration: duration * 0.58,
+            easing: Easing.in(Easing.quad),
+          }),
+        ]),
+      );
+    },
+    [baseScale, bounce, perspectiveStrength, scale, translateX, translateY],
+  );
 
   useEffect(() => {
-    let isMounted = true;
+    if (
+      motionCommandId === undefined ||
+      motionDelayMs === undefined ||
+      motionDurationScale === undefined ||
+      motionHopCount === undefined ||
+      motionX === undefined ||
+      motionY === undefined ||
+      lastCommandIdRef.current === motionCommandId
+    ) {
+      return;
+    }
 
-    const scheduleNextHop = (nextDelay: number) => {
-      timeoutRef.current = setTimeout(() => {
-        if (!isMounted) {
-          return;
-        }
+    lastCommandIdRef.current = motionCommandId;
+    const timeoutId = setTimeout(() => {
+      const target = {
+        x: clamp(motionX, bounds.minX, bounds.maxX),
+        y: clamp(motionY, bounds.minY, bounds.maxY),
+      };
 
-        if (Math.random() < 0.42) {
-          scheduleNextHop(randomBetween(2400, 6200));
-          return;
-        }
-
-        const hopCount = randomInt(1, 3);
-        const target = getNextTarget(
-          translateX.value,
-          translateY.value,
-          bounds,
-          collisionPoints,
-        );
-        const xSteps = createSteps(translateX.value, target.x, hopCount);
-        const ySteps = createSteps(translateY.value, target.y, hopCount);
-        const hopDurations = Array.from({ length: hopCount }, () =>
-          randomBetween(180, 320),
-        );
-
-        translateX.value = withSequence(
-          ...xSteps.map((stepX, index) =>
-            withTiming(stepX, {
-              duration: hopDurations[index],
-              easing: Easing.out(Easing.quad),
-            }),
-          ),
-        );
-        translateY.value = withSequence(
-          ...ySteps.map((stepY, index) =>
-            withTiming(stepY, {
-              duration: hopDurations[index],
-              easing: Easing.out(Easing.quad),
-            }),
-          ),
-        );
-        scale.value = withSequence(
-          ...ySteps.map((stepY, index) =>
-            withTiming(
-              clamp(baseScale + stepY * perspectiveStrength, 0.48, 1.14),
-              {
-                duration: hopDurations[index],
-                easing: Easing.out(Easing.quad),
-              },
-            ),
-          ),
-        );
-        bounce.value = withSequence(
-          ...hopDurations.flatMap((duration) => [
-            withTiming(1, {
-              duration: duration * 0.42,
-              easing: Easing.out(Easing.quad),
-            }),
-            withTiming(0, {
-              duration: duration * 0.58,
-              easing: Easing.in(Easing.quad),
-            }),
-          ]),
-        );
-
-        const totalDuration = hopDurations.reduce(
-          (total, duration) => total + duration,
-          0,
-        );
-        scheduleNextHop(totalDuration + randomBetween(2400, 6200));
-      }, nextDelay);
-    };
-
-    scheduleNextHop(delay + randomBetween(900, 3600));
-
-    return () => {
-      isMounted = false;
-
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
+      if (motionSnap) {
+        snapToTarget(target);
+        return;
       }
-    };
+
+      animateHop(target, motionHopCount, motionDurationScale);
+    }, motionDelayMs);
+
+    return () => clearTimeout(timeoutId);
   }, [
-    baseScale,
-    baseZIndex,
-    bounce,
+    animateHop,
     bounds,
-    collisionPoints,
-    delay,
-    hopHeight,
-    perspectiveStrength,
-    scale,
-    translateX,
-    translateY,
+    motionCommandId,
+    motionDelayMs,
+    motionDurationScale,
+    motionHopCount,
+    motionSnap,
+    motionX,
+    motionY,
+    snapToTarget,
   ]);
 
-  return useAnimatedStyle(() => ({
+  const animatedStyle = useAnimatedStyle(() => ({
     zIndex: Math.max(1, Math.round(baseZIndex + translateY.value)),
     transform: [
       { translateX: translateX.value },
@@ -146,58 +179,11 @@ export function usePlazaCharacterIdleAnimation({
       { scale: scale.value },
     ],
   }));
-}
 
-function getNextTarget(
-  currentX: number,
-  currentY: number,
-  bounds: PlazaCharacterIdleAnimationConfig['bounds'],
-  collisionPoints: PlazaCharacterIdleAnimationConfig['collisionPoints'],
-) {
-  const maxXStep = Math.max(10, (bounds.maxX - bounds.minX) * 0.24);
-  const maxYStep = Math.max(8, (bounds.maxY - bounds.minY) * 0.22);
-
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const candidate = {
-      x: getBoundedStep(currentX, bounds.minX, bounds.maxX, maxXStep),
-      y: getBoundedStep(currentY, bounds.minY, bounds.maxY, maxYStep),
-    };
-
-    if (!canCollide(candidate, collisionPoints)) {
-      return candidate;
-    }
-  }
-
-  return { x: currentX, y: currentY };
-}
-
-function canCollide(
-  target: { x: number; y: number },
-  collisionPoints: PlazaCharacterIdleAnimationConfig['collisionPoints'],
-) {
-  return collisionPoints.some((point) => {
-    const distanceX = Math.abs(target.x - point.x);
-    const distanceY = Math.abs(target.y - point.y);
-    const normalizedDistance =
-      distanceX / 62 + distanceY / 44;
-
-    return (
-      (distanceX < 66 && distanceY < 46) ||
-      normalizedDistance < 1.35
-    );
-  });
-}
-
-function getBoundedStep(
-  current: number,
-  min: number,
-  max: number,
-  maxStep: number,
-) {
-  const availableMin = Math.max(min, current - maxStep);
-  const availableMax = Math.min(max, current + maxStep);
-
-  return randomBetween(availableMin, availableMax);
+  return {
+    animatedStyle,
+    snapToTarget,
+  };
 }
 
 function createSteps(from: number, to: number, count: number) {
@@ -209,14 +195,10 @@ function createSteps(from: number, to: number, count: number) {
   });
 }
 
-function randomInt(min: number, max: number) {
-  return Math.floor(randomBetween(min, max + 1));
+function randomBetween(min: number, max: number) {
+  return Math.random() * (max - min) + min;
 }
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
-}
-
-function randomBetween(min: number, max: number) {
-  return Math.random() * (max - min) + min;
 }

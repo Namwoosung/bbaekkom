@@ -38,13 +38,21 @@ Quality rules:
 - The speaking style should be usable directly as a DB field, not a long prompt.
 - speakingStyle must include one distinctive speech habit so characters do not all sound the same.
 - speakingStyle must describe how the character speaks, not what it says.
+- Prefer Korean sentence-ending transformations over detached catchphrases.
+- The distinctive habit should attach naturally to the final predicate ending, not appear as a separate word after a complete sentence.
+- Good sentence-ending transformations feel like part of the ending, such as "했다뿅", "갈래뿅", "좋다몽", or "봤지롱".
+- Avoid detached catchphrases such as "좋아, 뿅", "하지~ 뿅", "알겠어! 냥", or any style that simply adds a separate sound after the sentence.
 - Avoid generic speaking styles such as "상냥하고 귀엽게 말해요", "짧고 밝게 말해요", or "다정하게 말해요" unless the image strongly supports that exact style.
 - Good speakingStyle examples:
-  - "문장 끝에 '~임!'을 붙여 장난스럽게 말해요"
-  - "짧은 감탄사를 섞고 '~다요'처럼 말해요"
-  - "느긋하게 말하고 끝에 '~구나'를 자주 붙여요"
-  - "작게 속삭이듯 말하고 '~할래?'로 자주 물어요"
-  - "통통 튀는 리듬으로 '~지롱!'을 가끔 붙여요"
+  - "문장 끝을 '~다뿅', '~해뿅'처럼 장난스럽게 바꿔 말해요"
+  - "말끝을 '~몽', '~구몽'처럼 둥글고 포근하게 끝내요"
+  - "궁금할 때 '~까롱?'처럼 통통 튀게 물어봐요"
+  - "짧은 문장을 쓰고 말끝을 '~임!'으로 마무리해요"
+  - "자신 있는 말은 '~지롱!'으로 밝게 끝내요"
+- Bad speakingStyle examples:
+  - "말끝마다 '뿅'을 붙여요"
+  - "'좋아~ 뿅'처럼 말해요"
+  - "문장 뒤에 '냥'을 덧붙여요"
 - Keep speakingStyle child-safe, natural in Korean, and 50 characters or less.
 - Do not choose the same speech habit for every character. Match it to the selected personality and object impression.
 - Choose a voiceType by comparing availableVoiceTypes[].stylePrompt with the selected personality, object shape, material, color, and speakingStyle.
@@ -66,7 +74,7 @@ Output JSON Shape:
       "personalityId": 1,
       "personalityName": "밝은 성격"
     },
-    "speakingStyle": "문장 끝에 '~임!'을 붙여 장난스럽게 말해요",
+    "speakingStyle": "문장 끝을 '~다뿅', '~해뿅'처럼 장난스럽게 바꿔 말해요",
     "voiceType": "bright_playful_tone"
   }
 }

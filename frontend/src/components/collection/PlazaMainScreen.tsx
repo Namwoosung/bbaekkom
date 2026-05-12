@@ -1,37 +1,81 @@
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, View, useWindowDimensions } from 'react-native';
+
+import { usePlazaCrowdController } from '../../hooks/collection/usePlazaCrowdController';
 
 import SkeletonImageBackground from '../common/SkeletonImageBackground';
 import { usePlazaSpeechBubbleCycle } from '../../hooks/collection/usePlazaSpeechBubbleCycle';
 import type { CharacterSummary } from '../../types/character';
-import { getCharacterMinutes } from '../../utils/collection/characterDisplay';
 import CharacterStateCard from './CharacterStateCard';
+import CollectionViewToggle from './CollectionViewToggle';
 import PlazaCharacterSprite, {
   type PlazaCharacterLayout,
 } from './PlazaCharacterSprite';
 
 const plazaBackground = require('../../assets/images/webp/collection/backgound.webp');
+const MAX_PLAZA_CHARACTER_COUNT = 8;
+const CHARACTER_REVEAL_INTERVAL_MS = 500;
 
 function PlazaMainScreen({
   characters,
-  friendCount,
   isError,
   isLoading,
-  onCharacterPress,
   onInventoryPress,
 }: {
   characters: CharacterSummary[];
-  friendCount: number;
   isError: boolean;
   isLoading: boolean;
-  onCharacterPress: (character: CharacterSummary, minutes?: number | null) => void;
   onInventoryPress: () => void;
 }) {
   const { height, width } = useWindowDimensions();
-  const plazaCharacters = characters.slice(0, 8);
-  const layouts = createPlazaCharacterLayouts(width, height);
-  const activeBubble = usePlazaSpeechBubbleCycle(
-    plazaCharacters.map((character) => character.characterId),
+  const plazaCharacters = useMemo(
+    () => characters.slice(0, MAX_PLAZA_CHARACTER_COUNT),
+    [characters],
   );
+  const [visibleCharacterCount, setVisibleCharacterCount] = useState(0);
+  const visiblePlazaCharacters = useMemo(
+    () => plazaCharacters.slice(0, visibleCharacterCount),
+    [plazaCharacters, visibleCharacterCount],
+  );
+  const visibleCharacterIds = useMemo(
+    () => visiblePlazaCharacters.map((character) => character.characterId),
+    [visiblePlazaCharacters],
+  );
+  const layouts = useMemo(
+    () => createPlazaCharacterLayouts(width, height),
+    [height, width],
+  );
+  const {
+    characterPositions,
+    handleCharacterDrop,
+    handlePlazaPress,
+    motionTargets,
+  } = usePlazaCrowdController({
+    characterIds: visibleCharacterIds,
+    layouts,
+  });
+  const activeBubble = usePlazaSpeechBubbleCycle(visibleCharacterIds);
+
+  useEffect(() => {
+    if (isLoading || isError || plazaCharacters.length === 0) {
+      setVisibleCharacterCount(0);
+      return;
+    }
+
+    setVisibleCharacterCount(1);
+    const intervalId = setInterval(() => {
+      setVisibleCharacterCount((count) => {
+        if (count >= plazaCharacters.length) {
+          clearInterval(intervalId);
+          return count;
+        }
+
+        return count + 1;
+      });
+    }, CHARACTER_REVEAL_INTERVAL_MS);
+
+    return () => clearInterval(intervalId);
+  }, [isError, isLoading, plazaCharacters]);
 
   return (
     <SkeletonImageBackground
@@ -41,21 +85,21 @@ function PlazaMainScreen({
       source={plazaBackground}
     >
       <View className="flex-1 px-6 pt-12">
+        <Pressable
+          accessible={false}
+          className="absolute inset-0"
+          onPress={(event) => {
+            const { locationX, locationY } = event.nativeEvent;
+
+            handlePlazaPress(locationX, locationY);
+          }}
+        />
         <View className="items-end">
-          <View className="flex-row items-center gap-3 rounded-full bg-white/85 px-4 py-3 shadow-sm">
-            <Text className="font-extrabold text-sm text-[#2F6B2F]">
-              {friendCount}명의 친구
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              className="rounded-full bg-primary px-4 py-2"
-              onPress={onInventoryPress}
-            >
-              <Text className="font-extrabold text-sm text-black">
-                모든 친구 보기
-              </Text>
-            </Pressable>
-          </View>
+          <CollectionViewToggle
+            activeView="plaza"
+            onInventoryPress={onInventoryPress}
+            onPlazaPress={() => {}}
+          />
         </View>
 
         {isLoading ? (
@@ -73,20 +117,26 @@ function PlazaMainScreen({
               tone="error"
             />
           </View>
-        ) : plazaCharacters.length > 0 ? (
-          plazaCharacters.map((character, index) => (
+        ) : visiblePlazaCharacters.length > 0 ? (
+          visiblePlazaCharacters.map((character, index) => (
             <PlazaCharacterSprite
               key={character.characterId}
               character={character}
+              currentPosition={
+                characterPositions[character.characterId] ?? {
+                  x: layouts[index].centerX,
+                  y: layouts[index].centerY,
+                }
+              }
               layout={layouts[index]}
-              nearbyLayouts={layouts.filter((_, layoutIndex) => layoutIndex !== index)}
+              motionTarget={motionTargets[character.characterId] ?? null}
+              onDragEnd={(point) =>
+                handleCharacterDrop(character.characterId, point)
+              }
               speechBubbleMessage={
                 activeBubble?.characterId === character.characterId
                   ? activeBubble.message
                   : null
-              }
-              onPress={() =>
-                onCharacterPress(character, getCharacterMinutes(character))
               }
             />
           ))
@@ -110,20 +160,20 @@ function PlazaBackgroundSkeleton() {
 }
 
 function createPlazaCharacterLayouts(width: number, height: number) {
-  const plazaTop = height * 0.46;
-  const plazaBottom = height * 0.67;
+  const plazaTop = height * 0.49;
+  const plazaBottom = height * 0.76;
   const plazaHeight = plazaBottom - plazaTop;
-  const spriteSize = 96;
+  const spriteSize = clamp(width * 0.28, 96, 112);
   const maxLeft = Math.max(0, width - spriteSize);
   const points = [
-    { x: 0.5, y: 0.02 },
-    { x: 0.22, y: 0.16 },
-    { x: 0.78, y: 0.24 },
-    { x: 0.38, y: 0.38 },
-    { x: 0.64, y: 0.5 },
-    { x: 0.12, y: 0.62 },
-    { x: 0.86, y: 0.76 },
     { x: 0.5, y: 0.9 },
+    { x: 0.86, y: 0.76 },
+    { x: 0.12, y: 0.62 },
+    { x: 0.64, y: 0.5 },
+    { x: 0.38, y: 0.38 },
+    { x: 0.78, y: 0.24 },
+    { x: 0.22, y: 0.16 },
+    { x: 0.5, y: 0.02 },
   ];
 
   return points.map((point) => {
@@ -168,6 +218,10 @@ function getBubbleAlign(centerX: number, width: number) {
   }
 
   return 'center' as const;
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
 }
 
 export default PlazaMainScreen;

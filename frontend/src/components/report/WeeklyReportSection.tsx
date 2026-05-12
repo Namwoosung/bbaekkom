@@ -54,6 +54,9 @@ const REPORT_CHAT_TIME_CARD_IMAGE = require('../../assets/images/report/chat-tim
 const MASCOT_TEACHER_REPORT_IMAGE = require('../../assets/images/mascot/mascot-teacher-report.webp');
 const REPORT_MESSAGE_IMAGE = require('../../assets/images/report/message.webp');
 const REPORT_MESSAGE2_IMAGE = require('../../assets/images/report/message2.webp');
+const REPORT_SITUATION_IMAGE = require('../../assets/images/report/situation.webp');
+const REPORT_EXPRESSION_OF_EMOTION_IMAGE = require('../../assets/images/report/expression-of-emotion.webp');
+const REPORT_FEELING_OF_NEED_IMAGE = require('../../assets/images/report/feeling-of-need.webp');
 
 const REPORT_COVER_TITLE_FONT = Platform.select({
   ios: 'Cafe24 Ssurround OTF Bold',
@@ -125,6 +128,11 @@ const EMOTION_COLOR_CLASSES = [
   'bg-button-pink',
   'bg-profile-green',
 ];
+const EMOTION_SUMMARY_IMAGE_BY_INDEX = [
+  REPORT_SITUATION_IMAGE,
+  REPORT_EXPRESSION_OF_EMOTION_IMAGE,
+  REPORT_FEELING_OF_NEED_IMAGE,
+] as const;
 
 function SummaryLines({
   lines,
@@ -403,7 +411,6 @@ function WeeklyReportSection({
                 <EmotionSummaryStrip
                   lines={getSummaryLines(report.emotionState.emotionSummary)}
                 />
-                <View className="h-24" />
               </ScrollView>
             </ReportPageShell>
           </WeeklyReportPage>
@@ -762,17 +769,24 @@ function EmotionSummaryStrip({ lines }: { lines: string[] }) {
   }
 
   return (
-    <View className="mt-5 rounded-3xl bg-background-yellow px-4 py-4 shadow-sm">
+    <View className="mt-5 rounded-3xl bg-background-yellow px-2 py-3 shadow-sm">
       <View className="flex-row items-stretch">
         {summaryLines.map((line, index) => (
           <View
             key={`${line}-${index}`}
-            className="flex-1 flex-row items-center"
+            className="flex-1 flex-row items-stretch"
           >
-            <View className="flex-1 px-2">
-              <Text className="text-center font-nanumBold text-sm leading-6 text-black/70">
-                {line.replace(/^\d+\s*/, '')}
-              </Text>
+            <View className="flex-1 px-1">
+              <View className="relative min-h-28 items-center justify-end px-1 pb-1 pt-16">
+                <Image
+                  source={EMOTION_SUMMARY_IMAGE_BY_INDEX[index]}
+                  className="absolute top-0 h-16 w-16"
+                  resizeMode="contain"
+                />
+                <Text className="text-center font-nanumBold text-sm leading-6 text-black/80">
+                  {line.replace(/^\d+\s*/, '')}
+                </Text>
+              </View>
             </View>
             {index < summaryLines.length - 1 ? (
               <View className="h-full w-px bg-black/10" />

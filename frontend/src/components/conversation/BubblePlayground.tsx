@@ -8,6 +8,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import SoundPlayer from 'react-native-sound-player';
 
 import type { CharacterStagePoint } from '../../hooks/conversation/useCharacterStageMotion';
 
@@ -40,8 +41,8 @@ type BubbleGraphicProps = {
 const MAX_BUBBLES = 5;
 const DEFAULT_BUBBLE_SIZE = 66;
 const POP_ANIMATION_MS = 260;
-const MIN_BUBBLE_PERSPECTIVE_SCALE = 0.52;
-const MAX_BUBBLE_PERSPECTIVE_SCALE = 1.35;
+const MIN_BUBBLE_PERSPECTIVE_SCALE = 0.35;
+const MAX_BUBBLE_PERSPECTIVE_SCALE = 2.0;
 const BUBBLE_IMAGE = require('../../assets/conversation/bubble.png');
 
 function BubblePlayground({
@@ -75,6 +76,13 @@ function BubblePlayground({
   useEffect(() => {
     if (!poppedBubbleId) {
       return;
+    }
+
+    try {
+      SoundPlayer.setVolume(1.0);
+      SoundPlayer.playSoundFile('bubble_pop_plus_30db', 'mp3');
+    } catch (e) {
+      console.log('cannot play the sound file', e);
     }
 
     setBubbles((currentBubbles) =>

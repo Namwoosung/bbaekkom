@@ -7,10 +7,7 @@ import SkeletonImageBackground from '../common/SkeletonImageBackground';
 const DAY_START_HOUR = 6;
 const NIGHT_START_HOUR = 18;
 
-const GRASSLAND_BACKGROUND = require('../../assets/images/webp/conversation/grassland.webp');
-const MORNING_BACKGROUND = require('../../assets/images/webp/conversation/amWallPaper.webp');
-const NIGHT_BACKGROUND = require('../../assets/images/webp/conversation/pmWallPaper.webp');
-const MORNING_BACKGROUND_CHANCE = 0.3;
+const HOUSE_BACKGROUND = require('../../assets/images/webp/conversation/house.webp');
 
 type ConversationStageProps = {
   children: ReactNode;
@@ -36,15 +33,15 @@ function ConversationStage({ children, onLayout }: ConversationStageProps) {
 function getConversationStageBackground(date = new Date()) {
   const period = getConversationStagePeriod(date);
 
-  if (period === 'night') {
-    return { source: NIGHT_BACKGROUND, tone: 'night' as const };
-  }
+  // if (period === 'night') {
+  // return { source: NIGHT_BACKGROUND, tone: 'night' as const };
+  // }
 
-  if (Math.random() < MORNING_BACKGROUND_CHANCE) {
-    return { source: MORNING_BACKGROUND, tone: 'morning' as const };
-  }
+  // if (Math.random() < MORNING_BACKGROUND_CHANCE) {
+  // return { source: MORNING_BACKGROUND, tone: 'morning' as const };
+  // }
 
-  return { source: GRASSLAND_BACKGROUND, tone: 'day' as const };
+  return { source: HOUSE_BACKGROUND, tone: 'day' as const };
 }
 
 function ConversationBackgroundSkeleton({

@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import {
+  Image,
+  Pressable,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -25,6 +31,9 @@ import CharacterArtwork from './CharacterArtwork';
 import InlineHiddenPromptSection from './InlineHiddenPromptSection';
 
 const settingsIcon = require('../../assets/images/webp/collection/settings.webp');
+const DETAIL_PANEL_HEIGHT_RATIO = 0.6;
+const DETAIL_PANEL_MIN_HEIGHT = 408;
+const DETAIL_PANEL_MAX_HEIGHT = 486;
 
 function CharacterInventoryDetailPanel({
   character,
@@ -87,9 +96,18 @@ function CharacterInventoryDetailPanel({
 }) {
   const detail = isCharacterDetail(character) ? character : undefined;
   const canStartConversation = hasCharacterName(character) && !isLoading;
+  const { height } = useWindowDimensions();
+  const detailPanelHeight = clamp(
+    height * DETAIL_PANEL_HEIGHT_RATIO,
+    DETAIL_PANEL_MIN_HEIGHT,
+    DETAIL_PANEL_MAX_HEIGHT,
+  );
 
   return (
-    <View className="h-[468px] rounded-3xl bg-white px-5 py-3 shadow-sm">
+    <View
+      className="rounded-3xl bg-white px-5 py-3 shadow-sm"
+      style={{ height: detailPanelHeight }}
+    >
       <View className="flex-row items-center justify-between">
         {isParentMode ? (
           <View className="min-w-0 flex-1 flex-row items-center pr-3">
@@ -202,12 +220,15 @@ function CharacterModePanel({
 }) {
   const idleY = useSharedValue(0);
   const idleRotate = useSharedValue(0);
-  const [expandedInfoText, setExpandedInfoText] = useState<string | null>(null);
+  const [expandedInfo, setExpandedInfo] = useState<{
+    key: string;
+    text: string;
+  } | null>(null);
   const expandedInfoTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
 
-  function showExpandedInfo(text: string | null | undefined) {
+  function showExpandedInfo(key: string, text: string | null | undefined) {
     if (!text) {
       return;
     }
@@ -216,9 +237,9 @@ function CharacterModePanel({
       clearTimeout(expandedInfoTimeoutRef.current);
     }
 
-    setExpandedInfoText(text);
+    setExpandedInfo({ key, text });
     expandedInfoTimeoutRef.current = setTimeout(() => {
-      setExpandedInfoText(null);
+      setExpandedInfo(null);
     }, 1800);
   }
 
@@ -283,24 +304,14 @@ function CharacterModePanel({
       </Text>
 
       <View className="relative items-center gap-2">
-        {expandedInfoText ? (
-          <View className="absolute -top-10 left-0 right-0 z-10 items-center">
-            <View className="max-w-[88%] rounded-2xl bg-white px-4 py-2 shadow-sm">
-            <Text
-              className="text-center font-cafe text-sm text-black"
-              numberOfLines={2}
-            >
-              {expandedInfoText}
-            </Text>
-            </View>
-          </View>
-        ) : null}
-
         <View className="w-10/12 flex-row gap-2">
           <InfoPill
+            expandedText={
+              expandedInfo?.key === 'objectName' ? expandedInfo.text : undefined
+            }
             label="태어난 물건"
             value={detail?.objectName ?? '준비 중'}
-            onPress={() => showExpandedInfo(detail?.objectName)}
+            onPress={() => showExpandedInfo('objectName', detail?.objectName)}
           />
           <InfoPill
             label="처음 만난 날"
@@ -310,14 +321,26 @@ function CharacterModePanel({
 
         <View className="w-10/12 flex-row gap-2">
           <InfoPill
+            expandedText={
+              expandedInfo?.key === 'personality'
+                ? expandedInfo.text
+                : undefined
+            }
             label="성격"
             value={personalityLabel ?? '준비 중'}
-            onPress={() => showExpandedInfo(personalityLabel)}
+            onPress={() => showExpandedInfo('personality', personalityLabel)}
           />
           <InfoPill
+            expandedText={
+              expandedInfo?.key === 'speakingStyle'
+                ? expandedInfo.text
+                : undefined
+            }
             label="말투"
             value={detail?.speakingStyle ?? '준비 중'}
-            onPress={() => showExpandedInfo(detail?.speakingStyle)}
+            onPress={() =>
+              showExpandedInfo('speakingStyle', detail?.speakingStyle)
+            }
           />
         </View>
 
@@ -417,32 +440,52 @@ function ParentModePanel({
 }
 
 function InfoPill({
+  expandedText,
   label,
   onPress,
   value,
 }: {
+  expandedText?: string;
   label: string;
   onPress?: () => void;
   value: string;
 }) {
   return (
-    <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
-      className="flex-1 rounded-2xl bg-background-base px-3 py-3"
-      disabled={!onPress}
-      onPress={onPress}
-    >
-      <Text className="text-center font-cafeAir text-[11px] text-black/45">
-        {label}
-      </Text>
-      <Text
-        className="mt-1 text-center font-cafe text-sm text-black"
-        numberOfLines={1}
+    <View className="relative flex-1">
+      {expandedText ? (
+        <View className="absolute -top-10 left-0 right-0 z-10 items-center">
+          <View className="max-w-full rounded-2xl bg-white px-4 py-2 shadow-sm">
+            <Text
+              className="text-center font-cafe text-sm text-black"
+              numberOfLines={2}
+            >
+              {expandedText}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+      <Pressable
+        accessibilityRole={onPress ? 'button' : undefined}
+        className="rounded-2xl bg-background-base px-3 py-3"
+        disabled={!onPress}
+        onPress={onPress}
       >
-        {value}
-      </Text>
-    </Pressable>
+        <Text className="text-center font-cafeAir text-[11px] text-black/45">
+          {label}
+        </Text>
+        <Text
+          className="mt-1 text-center font-cafe text-sm text-black"
+          numberOfLines={1}
+        >
+          {value}
+        </Text>
+      </Pressable>
+    </View>
   );
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
 }
 
 export default CharacterInventoryDetailPanel;

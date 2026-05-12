@@ -163,7 +163,7 @@ function createPlazaCharacterLayouts(width: number, height: number) {
   const plazaTop = height * 0.49;
   const plazaBottom = height * 0.76;
   const plazaHeight = plazaBottom - plazaTop;
-  const spriteSize = 112;
+  const spriteSize = clamp(width * 0.28, 96, 112);
   const maxLeft = Math.max(0, width - spriteSize);
   const points = [
     { x: 0.5, y: 0.9 },
@@ -218,6 +218,10 @@ function getBubbleAlign(centerX: number, width: number) {
   }
 
   return 'center' as const;
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
 }
 
 export default PlazaMainScreen;

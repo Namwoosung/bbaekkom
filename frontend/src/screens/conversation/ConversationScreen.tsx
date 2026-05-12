@@ -38,9 +38,9 @@ import ConversationStage from '../../components/conversation/ConversationStage';
 import useCharacterStageMotion, {
   DEFAULT_FIELD_TOP_RATIO,
   DEFAULT_FIELD_BOTTOM_RATIO,
-} from '../../components/conversation/useCharacterStageMotion';
-import { useVerifyPin } from '../mypage/useVerifyPin';
-import { useVADRecorder } from '../useVADRecorder';
+} from '../../hooks/conversation/useCharacterStageMotion';
+import { useVerifyPin } from '../../hooks/mypage/useVerifyPin';
+import { useVADRecorder } from '../../hooks/useVADRecorder';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useConversationStore } from '../../store/useConversationStore';
 import type {

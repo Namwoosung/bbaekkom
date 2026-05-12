@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 
-import type { CharacterStagePoint } from './useCharacterStageMotion';
+import type { CharacterStagePoint } from '../../hooks/conversation/useCharacterStageMotion';
 
 export type BubbleTarget = {
   id: number;

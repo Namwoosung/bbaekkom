@@ -194,6 +194,21 @@ function PinEditModal({
     ],
   );
 
+  useEffect(() => {
+    if (activePin.length <= PIN_LENGTH || isBusy) {
+      return;
+    }
+
+    const normalizedPin = activePin.slice(0, PIN_LENGTH);
+    setActivePin(normalizedPin);
+
+    const timeoutId = setTimeout(() => {
+      submitFilledPin(normalizedPin).catch(() => undefined);
+    }, 120);
+
+    return () => clearTimeout(timeoutId);
+  }, [activePin, isBusy, setActivePin, submitFilledPin]);
+
   const handlePressNumber = (value: string) => {
     if (!value || isBusy || activePin.length >= PIN_LENGTH) {
       return;

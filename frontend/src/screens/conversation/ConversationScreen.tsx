@@ -98,6 +98,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   );
   const recorder = useVADRecorder();
   const {
+    discardPendingSpeech,
     error: recorderError,
     getLastUtteranceWavBytes,
     isMonitoring,
@@ -222,8 +223,6 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       !profileId ||
       !chatSessionId ||
       !isVoiceMonitoringEnabled ||
-      isAwaitingAiResponse ||
-      isCharacterSpeaking ||
       isEndingConversation ||
       isSendingVoice ||
       isMonitoring
@@ -235,8 +234,6 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     startMonitoring().catch(() => undefined);
   }, [
     chatSessionId,
-    isAwaitingAiResponse,
-    isCharacterSpeaking,
     isMonitoring,
     isEndingConversation,
     isSendingVoice,
@@ -245,16 +242,6 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     setErrorMessage,
     startMonitoring,
   ]);
-
-  useEffect(() => {
-    if (!isAwaitingAiResponse && !isCharacterSpeaking) {
-      return;
-    }
-
-    if (isMonitoring) {
-      stopMonitoring({ commitPendingSpeech: false }).catch(() => undefined);
-    }
-  }, [isAwaitingAiResponse, isCharacterSpeaking, isMonitoring, stopMonitoring]);
 
   useEffect(() => {
     if (
@@ -297,10 +284,6 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           lastUtteranceDurationMs < MIN_VOICE_MESSAGE_DURATION_MS
         ) {
           return;
-        }
-
-        if (isMonitoring) {
-          await stopMonitoring({ commitPendingSpeech: false });
         }
 
         tempWavPath = await writeTempWavFile(wavBytes);
@@ -434,6 +417,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         if (isHappyJumpAnimation(completedEvent.system.animation)) {
           setHappyJumpAnimationKey((key) => key + 1);
         }
+        discardPendingSpeech();
         setIsCharacterSpeaking(true);
         setIsAwaitingAiResponse(false);
         playConversationTts(completedEvent.system.tts)
@@ -441,6 +425,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
             setErrorMessage('음성 재생에 실패했습니다.');
           })
           .finally(() => {
+            discardPendingSpeech();
             setIsCharacterSpeaking(false);
             if (
               isVoiceMonitoringEnabledRef.current &&
@@ -479,6 +464,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     addConversationPair,
     addConversationMessages,
     chatSessionId,
+    discardPendingSpeech,
     profileId,
     setConnectionStatus,
     setConversationCharacter,
@@ -502,7 +488,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
 
       if (isMonitoring) {
         setIsVoiceMonitoringEnabled(false);
-        await stopMonitoring({ commitPendingSpeech: false });
+        await stopMonitoring({ commitPendingSpeech: true });
         return;
       }
 

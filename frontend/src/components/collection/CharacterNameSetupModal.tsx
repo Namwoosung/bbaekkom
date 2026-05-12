@@ -85,10 +85,10 @@ function CharacterNameSetupModal({
         <View className="w-full rounded-[32px] border border-black/5 bg-white p-6 shadow-2xl">
           <View className="mb-6 flex-row items-start justify-between">
             <View className="flex-1 pr-4">
-              <Text className="font-extrabold text-2xl text-black">
+              <Text className="font-cafe text-2xl text-black">
                 친구 이름을 정해주세요
               </Text>
-              <Text className="mt-2 font-bold text-base leading-6 text-black/50">
+              <Text className="mt-2 font-cafeAir text-base leading-6 text-black/55">
                 {objectName
                   ? `${objectName}에서 태어난 친구에게 이름을 지어주세요.`
                   : '새로 만난 사물 친구에게 이름을 지어주세요.'}
@@ -100,7 +100,7 @@ function CharacterNameSetupModal({
               className="h-10 w-10 items-center justify-center rounded-full bg-background-base"
               onPress={onClose}
             >
-              <Text className="font-bold text-xl text-black/40">×</Text>
+              <Text className="font-cafe text-xl text-black/40">×</Text>
             </Pressable>
           </View>
 
@@ -108,7 +108,7 @@ function CharacterNameSetupModal({
             <TextInput
               accessibilityLabel="캐릭터 이름"
               caretHidden
-              className="rounded-2xl border border-black/5 bg-white px-4 py-4 text-center font-extrabold text-xl text-black"
+              className="rounded-2xl border border-black/5 bg-white px-4 py-4 text-center font-cafe text-xl text-black"
               editable={!isSaving}
               maxLength={MAX_CHARACTER_NAME_LENGTH}
               onBlur={() => setIsTouched(true)}
@@ -118,13 +118,13 @@ function CharacterNameSetupModal({
               returnKeyType="done"
               value={name}
             />
-            <Text className="mt-2 text-right font-bold text-xs text-black/35">
+            <Text className="mt-2 text-right font-cafeAir text-xs text-black/40">
               {trimmedName.length}/{MAX_CHARACTER_NAME_LENGTH}
             </Text>
           </View>
 
           {nameError || errorMessage ? (
-            <Text className="mt-4 text-center font-bold text-sm text-error">
+            <Text className="mt-4 text-center font-cafeAir text-sm text-error">
               {nameError || errorMessage}
             </Text>
           ) : null}

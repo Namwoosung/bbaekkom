@@ -1,19 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ImageBackground,
-  Pressable,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 
 import { usePlazaCrowdController } from '../../hooks/collection/usePlazaCrowdController';
 
 import SkeletonImageBackground from '../common/SkeletonImageBackground';
 import { usePlazaSpeechBubbleCycle } from '../../hooks/collection/usePlazaSpeechBubbleCycle';
 import type { CharacterSummary } from '../../types/character';
-import { getCharacterMinutes } from '../../utils/collection/characterDisplay';
 import CharacterStateCard from './CharacterStateCard';
+import CollectionViewToggle from './CollectionViewToggle';
 import PlazaCharacterSprite, {
   type PlazaCharacterLayout,
 } from './PlazaCharacterSprite';
@@ -24,20 +18,13 @@ const CHARACTER_REVEAL_INTERVAL_MS = 500;
 
 function PlazaMainScreen({
   characters,
-  friendCount,
   isError,
   isLoading,
-  onCharacterPress,
   onInventoryPress,
 }: {
   characters: CharacterSummary[];
-  friendCount: number;
   isError: boolean;
   isLoading: boolean;
-  onCharacterPress: (
-    character: CharacterSummary,
-    minutes?: number | null,
-  ) => void;
   onInventoryPress: () => void;
 }) {
   const { height, width } = useWindowDimensions();
@@ -58,7 +45,12 @@ function PlazaMainScreen({
     () => createPlazaCharacterLayouts(width, height),
     [height, width],
   );
-  const { handlePlazaPress, motionTargets } = usePlazaCrowdController({
+  const {
+    characterPositions,
+    handleCharacterDrop,
+    handlePlazaPress,
+    motionTargets,
+  } = usePlazaCrowdController({
     characterIds: visibleCharacterIds,
     layouts,
   });
@@ -103,20 +95,11 @@ function PlazaMainScreen({
           }}
         />
         <View className="items-end">
-          <View className="flex-row items-center gap-3 rounded-full bg-white/85 px-4 py-3 shadow-sm">
-            <Text className="text-sm font-extrabold text-[#2F6B2F]">
-              {friendCount}명의 친구
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              className="rounded-full bg-primary px-4 py-2"
-              onPress={onInventoryPress}
-            >
-              <Text className="text-sm font-extrabold text-black">
-                모든 친구 보기
-              </Text>
-            </Pressable>
-          </View>
+          <CollectionViewToggle
+            activeView="plaza"
+            onInventoryPress={onInventoryPress}
+            onPlazaPress={() => {}}
+          />
         </View>
 
         {isLoading ? (
@@ -139,15 +122,21 @@ function PlazaMainScreen({
             <PlazaCharacterSprite
               key={character.characterId}
               character={character}
+              currentPosition={
+                characterPositions[character.characterId] ?? {
+                  x: layouts[index].centerX,
+                  y: layouts[index].centerY,
+                }
+              }
               layout={layouts[index]}
               motionTarget={motionTargets[character.characterId] ?? null}
+              onDragEnd={(point) =>
+                handleCharacterDrop(character.characterId, point)
+              }
               speechBubbleMessage={
                 activeBubble?.characterId === character.characterId
                   ? activeBubble.message
                   : null
-              }
-              onPress={() =>
-                onCharacterPress(character, getCharacterMinutes(character))
               }
             />
           ))
@@ -172,7 +161,7 @@ function PlazaBackgroundSkeleton() {
 
 function createPlazaCharacterLayouts(width: number, height: number) {
   const plazaTop = height * 0.49;
-  const plazaBottom = height * 0.7;
+  const plazaBottom = height * 0.76;
   const plazaHeight = plazaBottom - plazaTop;
   const spriteSize = 96;
   const maxLeft = Math.max(0, width - spriteSize);

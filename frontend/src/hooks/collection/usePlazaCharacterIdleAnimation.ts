@@ -22,6 +22,7 @@ export type PlazaCharacterIdleAnimationConfig = {
     delayMs: number;
     durationScale: number;
     hopCount: number;
+    snap?: boolean;
     x: number;
     y: number;
   } | null;
@@ -45,8 +46,33 @@ export function usePlazaCharacterIdleAnimation({
   const motionDelayMs = motionTarget?.delayMs;
   const motionDurationScale = motionTarget?.durationScale;
   const motionHopCount = motionTarget?.hopCount;
+  const motionSnap = motionTarget?.snap === true;
   const motionX = motionTarget?.x;
   const motionY = motionTarget?.y;
+
+  const snapToTarget = useCallback(
+    (target: { x: number; y: number }) => {
+      const nextX = clamp(target.x, bounds.minX, bounds.maxX);
+      const nextY = clamp(target.y, bounds.minY, bounds.maxY);
+
+      translateX.value = nextX;
+      translateY.value = nextY;
+      bounce.value = 0;
+      scale.value = clamp(baseScale + nextY * perspectiveStrength, 0.48, 1.14);
+    },
+    [
+      baseScale,
+      bounce,
+      bounds.maxX,
+      bounds.maxY,
+      bounds.minX,
+      bounds.minY,
+      perspectiveStrength,
+      scale,
+      translateX,
+      translateY,
+    ],
+  );
 
   const animateHop = useCallback(
     (
@@ -118,14 +144,17 @@ export function usePlazaCharacterIdleAnimation({
 
     lastCommandIdRef.current = motionCommandId;
     const timeoutId = setTimeout(() => {
-      animateHop(
-        {
-          x: clamp(motionX, bounds.minX, bounds.maxX),
-          y: clamp(motionY, bounds.minY, bounds.maxY),
-        },
-        motionHopCount,
-        motionDurationScale,
-      );
+      const target = {
+        x: clamp(motionX, bounds.minX, bounds.maxX),
+        y: clamp(motionY, bounds.minY, bounds.maxY),
+      };
+
+      if (motionSnap) {
+        snapToTarget(target);
+        return;
+      }
+
+      animateHop(target, motionHopCount, motionDurationScale);
     }, motionDelayMs);
 
     return () => clearTimeout(timeoutId);
@@ -136,11 +165,13 @@ export function usePlazaCharacterIdleAnimation({
     motionDelayMs,
     motionDurationScale,
     motionHopCount,
+    motionSnap,
     motionX,
     motionY,
+    snapToTarget,
   ]);
 
-  return useAnimatedStyle(() => ({
+  const animatedStyle = useAnimatedStyle(() => ({
     zIndex: Math.max(1, Math.round(baseZIndex + translateY.value)),
     transform: [
       { translateX: translateX.value },
@@ -148,6 +179,11 @@ export function usePlazaCharacterIdleAnimation({
       { scale: scale.value },
     ],
   }));
+
+  return {
+    animatedStyle,
+    snapToTarget,
+  };
 }
 
 function createSteps(from: number, to: number, count: number) {

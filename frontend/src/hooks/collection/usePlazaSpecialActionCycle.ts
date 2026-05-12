@@ -15,7 +15,7 @@ const SPECIAL_ACTIONS: PlazaSpecialAction[] = [
   'surprise',
 ];
 
-export function usePlazaSpecialActionCycle(seed: number) {
+export function usePlazaSpecialActionCycle(seed: number, enabled = true) {
   const [action, setAction] = useState<PlazaSpecialAction>('wave');
   const [triggerKey, setTriggerKey] = useState(0);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -29,16 +29,21 @@ export function usePlazaSpecialActionCycle(seed: number) {
           return;
         }
 
-        if (Math.random() < 0.45) {
+        if (!enabled) {
+          scheduleNext(randomBetween(16000, 34000));
+          return;
+        }
+
+        if (Math.random() < 0.36) {
           setAction(getRandomAction());
           setTriggerKey((current) => current + 1);
         }
 
-        scheduleNext(randomBetween(12000, 28000));
+        scheduleNext(randomBetween(16000, 34000));
       }, delay);
     };
 
-    scheduleNext(5000 + (seed % 5) * 900 + randomBetween(0, 4000));
+    scheduleNext(7000 + (seed % 5) * 1200 + randomBetween(0, 5500));
 
     return () => {
       isMounted = false;
@@ -47,7 +52,7 @@ export function usePlazaSpecialActionCycle(seed: number) {
         clearTimeout(timeoutRef.current);
       }
     };
-  }, [seed]);
+  }, [enabled, seed]);
 
   return { action, triggerKey };
 }

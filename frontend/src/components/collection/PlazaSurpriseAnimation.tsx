@@ -65,7 +65,7 @@ function PlazaSurpriseAnimation({
         pointerEvents="none"
         style={iconStyle}
       >
-        <Text className="font-extrabold text-sm text-[#3F5F2C]">!</Text>
+        <Text className="font-cafe text-sm text-[#3F5F2C]">!</Text>
       </Animated.View>
     </View>
   );

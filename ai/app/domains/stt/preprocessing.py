@@ -79,11 +79,21 @@ def preprocess_for_stt(file_path: str) -> PreprocessResult:
         sample_rate,
         input_speech_timestamps,
     )
+    if not primary_speech_timestamps:
+        raise STTValidationException(
+            message="인식할 수 있는 음성이 감지되지 않았습니다.",
+            data={"input_metrics": input_metrics.to_log_dict()},
+        )
 
     trimmed_pcm, speech_detected, trim_start_sample = _trim_silence_with_vad(
         pcm,
         primary_speech_timestamps,
     )
+    if not speech_detected:
+        raise STTValidationException(
+            message="인식할 수 있는 음성이 감지되지 않았습니다.",
+            data={"input_metrics": input_metrics.to_log_dict()},
+        )
     trimmed_speech_timestamps = _shift_speech_timestamps(
         primary_speech_timestamps,
         trim_start_sample,

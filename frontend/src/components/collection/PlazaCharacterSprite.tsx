@@ -423,7 +423,7 @@ function PlazaCharacterSprite({
                   >
                     <CharacterArtwork
                       imageUrl={getCharacterDisplayImageUrl(character)}
-                      sizeClassName="h-24 w-24"
+                      sizeClassName="h-28 w-28"
                     />
                   </PlazaSurpriseAnimation>
                 </PlazaWiggleAnimation>
@@ -476,14 +476,14 @@ function GatherReactionBubble({
 }) {
   return (
     <View
-      className={`absolute -top-10 z-50 flex-row ${getBubbleWrapperClassName(
+      className={`absolute -top-12 z-50 flex-row ${getBubbleWrapperClassName(
         align,
       )}`}
       pointerEvents="none"
-      style={{ width: 120 }}
+      style={{ width: 136 }}
     >
-      <View className="rounded-full border border-white/70 bg-white/95 px-3 py-1.5 shadow-sm">
-        <Text className="text-center font-cafe text-base leading-5 text-[#3F5F2C]">
+      <View className="rounded-full border border-white/70 bg-white/95 px-4 py-2 shadow-sm">
+        <Text className="text-center font-cafe text-lg leading-6 text-[#3F5F2C]">
           {heart}
         </Text>
       </View>

@@ -32,15 +32,15 @@ function SpeechBubble({
 
   return (
     <Animated.View
-      className={`absolute -top-12 z-50 flex-row ${getWrapperClassName(
+      className={`absolute -top-14 z-50 flex-row ${getWrapperClassName(
         align,
       )}`}
       pointerEvents="none"
-      style={[animatedStyle, { width: 260 }]}
+      style={[animatedStyle, { width: 286 }]}
     >
-      <View className="max-w-[250px] rounded-3xl border border-white/70 bg-white/95 px-3 py-2 shadow-sm">
+      <View className="max-w-[276px] rounded-3xl border border-white/70 bg-white/95 px-4 py-2.5 shadow-sm">
         <Text
-          className="text-center font-cafe text-xs leading-4 text-[#3F5F2C]"
+          className="text-center font-cafe text-sm leading-5 text-[#3F5F2C]"
           numberOfLines={2}
         >
           {message}

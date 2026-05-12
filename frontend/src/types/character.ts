@@ -70,6 +70,7 @@ export type CharacterBaseImage = {
 export type CharacterPersonality = {
   personalityId: number;
   personalityName: string;
+  personalityDisplayName?: string;
 };
 
 export type CharacterDetail = CharacterSummary & {

@@ -429,7 +429,10 @@ function CharacterCreationResultView({
                 prefix="기반"
               />
               <CharacterResultChip
-                label={character.personality.personalityName}
+                label={
+                  character.personality.personalityDisplayName ??
+                  character.personality.personalityName
+                }
                 prefix="성격"
               />
             </View>

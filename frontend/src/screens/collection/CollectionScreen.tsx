@@ -333,6 +333,13 @@ function CharacterCollectionScreen({
     setPromptActionErrorMessage('');
   };
 
+  const openInventory = () => {
+    setIsInventoryParentMode(false);
+    closePromptEditor();
+    setPromptActionErrorMessage('');
+    setViewMode('inventory');
+  };
+
   useEffect(() => {
     setViewMode('plaza');
     setSelectedCharacterId(null);
@@ -475,7 +482,7 @@ function CharacterCollectionScreen({
           isLoading={
             selectedProfileQuery.isLoading || charactersQuery.isLoading
           }
-          onInventoryPress={() => setViewMode('inventory')}
+          onInventoryPress={openInventory}
         />
       ) : (
         <CharacterInventoryScreen

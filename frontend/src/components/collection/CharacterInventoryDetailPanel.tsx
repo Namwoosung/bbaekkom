@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import Animated, {
   Easing,
@@ -89,7 +89,7 @@ function CharacterInventoryDetailPanel({
   const canStartConversation = hasCharacterName(character) && !isLoading;
 
   return (
-    <View className="h-[430px] rounded-3xl bg-white px-5 py-3 shadow-sm">
+    <View className="h-[468px] rounded-3xl bg-white px-5 py-3 shadow-sm">
       <View className="flex-row items-center justify-between">
         {isParentMode ? (
           <View className="min-w-0 flex-1 flex-row items-center pr-3">
@@ -146,7 +146,6 @@ function CharacterInventoryDetailPanel({
 
       {isParentMode ? (
         <ParentModePanel
-          character={character}
           editingPrompt={editingPrompt}
           hiddenPromptLimit={hiddenPromptLimit}
           hiddenPromptMaxLength={hiddenPromptMaxLength}
@@ -203,6 +202,25 @@ function CharacterModePanel({
 }) {
   const idleY = useSharedValue(0);
   const idleRotate = useSharedValue(0);
+  const [expandedInfoText, setExpandedInfoText] = useState<string | null>(null);
+  const expandedInfoTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+
+  function showExpandedInfo(text: string | null | undefined) {
+    if (!text) {
+      return;
+    }
+
+    if (expandedInfoTimeoutRef.current) {
+      clearTimeout(expandedInfoTimeoutRef.current);
+    }
+
+    setExpandedInfoText(text);
+    expandedInfoTimeoutRef.current = setTimeout(() => {
+      setExpandedInfoText(null);
+    }, 1800);
+  }
 
   useEffect(() => {
     idleY.value = withRepeat(
@@ -225,12 +243,23 @@ function CharacterModePanel({
     );
   }, [idleRotate, idleY]);
 
+  useEffect(() => {
+    return () => {
+      if (expandedInfoTimeoutRef.current) {
+        clearTimeout(expandedInfoTimeoutRef.current);
+      }
+    };
+  }, []);
+
   const idleStyle = useAnimatedStyle(() => ({
     transform: [
       { translateY: idleY.value },
       { rotate: `${idleRotate.value}deg` },
     ],
   }));
+  const personalityLabel =
+    detail?.personality?.personalityDisplayName ??
+    detail?.personality?.personalityName;
 
   return (
     <View className="flex-1 justify-between">
@@ -241,7 +270,7 @@ function CharacterModePanel({
         >
           <CharacterArtwork
             imageUrl={getCharacterDisplayImageUrl(character)}
-            sizeClassName="h-52 w-52"
+            sizeClassName="h-48 w-48"
           />
         </Animated.View>
       </View>
@@ -253,11 +282,25 @@ function CharacterModePanel({
         {isLoading ? '불러오는 중' : getCharacterDisplayName(character)}
       </Text>
 
-      <View className="items-center gap-2">
-        <View className="w-9/12 flex-row gap-2">
+      <View className="relative items-center gap-2">
+        {expandedInfoText ? (
+          <View className="absolute -top-10 left-0 right-0 z-10 items-center">
+            <View className="max-w-[88%] rounded-2xl bg-white px-4 py-2 shadow-sm">
+            <Text
+              className="text-center font-cafe text-sm text-black"
+              numberOfLines={2}
+            >
+              {expandedInfoText}
+            </Text>
+            </View>
+          </View>
+        ) : null}
+
+        <View className="w-10/12 flex-row gap-2">
           <InfoPill
             label="태어난 물건"
             value={detail?.objectName ?? '준비 중'}
+            onPress={() => showExpandedInfo(detail?.objectName)}
           />
           <InfoPill
             label="처음 만난 날"
@@ -265,28 +308,41 @@ function CharacterModePanel({
           />
         </View>
 
-        <View className="w-9/12 flex-row items-center rounded-2xl bg-secondary px-4 py-3 shadow-sm">
+        <View className="w-10/12 flex-row gap-2">
+          <InfoPill
+            label="성격"
+            value={personalityLabel ?? '준비 중'}
+            onPress={() => showExpandedInfo(personalityLabel)}
+          />
+          <InfoPill
+            label="말투"
+            value={detail?.speakingStyle ?? '준비 중'}
+            onPress={() => showExpandedInfo(detail?.speakingStyle)}
+          />
+        </View>
+
+        <View className="w-10/12 flex-row items-center gap-2">
           <Pressable
             accessibilityRole="button"
             accessibilityState={{
               disabled: isStartingConversation || !canStartConversation,
             }}
-            className="flex-1 flex-row items-center justify-center gap-2"
+            className="flex-1 rounded-2xl bg-secondary px-4 py-3 shadow-sm"
             disabled={isStartingConversation || !canStartConversation}
             onPress={onStartConversationPress}
           >
-            <Text className="font-cafe text-base text-black">
+            <Text className="text-center font-cafe text-base text-black">
               같이 대화하기
             </Text>
-            <Pressable
-              accessibilityRole="button"
-              className="rounded-full bg-background-base px-2.5 py-1"
-              onPress={onTimerPress}
-            >
-              <Text className="font-cafe text-xs text-black">
-                {timerMinutes}분
-              </Text>
-            </Pressable>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            className="min-w-16 rounded-2xl bg-secondary px-3 py-3 shadow-sm"
+            onPress={onTimerPress}
+          >
+            <Text className="text-center font-cafe text-xs text-black">
+              {timerMinutes}분
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -295,7 +351,6 @@ function CharacterModePanel({
 }
 
 function ParentModePanel({
-  character,
   editingPrompt,
   hiddenPromptLimit,
   hiddenPromptMaxLength,
@@ -315,7 +370,6 @@ function ParentModePanel({
   promptsError,
   promptsLoading,
 }: {
-  character: CharacterDetail | CharacterSummary;
   editingPrompt: HiddenPrompt | null;
   hiddenPromptLimit: number;
   hiddenPromptMaxLength: number;
@@ -362,9 +416,22 @@ function ParentModePanel({
   );
 }
 
-function InfoPill({ label, value }: { label: string; value: string }) {
+function InfoPill({
+  label,
+  onPress,
+  value,
+}: {
+  label: string;
+  onPress?: () => void;
+  value: string;
+}) {
   return (
-    <View className="flex-1 rounded-2xl bg-background-base px-3 py-3">
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      className="flex-1 rounded-2xl bg-background-base px-3 py-3"
+      disabled={!onPress}
+      onPress={onPress}
+    >
       <Text className="text-center font-cafeAir text-[11px] text-black/45">
         {label}
       </Text>
@@ -374,7 +441,7 @@ function InfoPill({ label, value }: { label: string; value: string }) {
       >
         {value}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 

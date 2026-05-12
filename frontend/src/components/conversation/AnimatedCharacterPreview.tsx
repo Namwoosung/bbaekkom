@@ -1,8 +1,11 @@
 import { useEffect } from 'react';
 import { Text, View } from 'react-native';
 import Animated, {
+  cancelAnimation,
+  Easing,
   useAnimatedStyle,
   useSharedValue,
+  withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 
@@ -14,6 +17,9 @@ import HappyJumpAnimation from './HappyJumpAnimation';
 import LaughRollAnimation from './LaughRollAnimation';
 import ListeningEarAnimation from './ListeningEarAnimation';
 import ThinkingAnimation from './ThinkingAnimation';
+
+// h-80 = 320px, 절반 = 아래쪽 피벗 지점
+const CHARACTER_VIEW_HALF_HEIGHT = 160;
 
 type AnimatedCharacterPreviewProps = {
   character: CharacterDetail | null;
@@ -42,17 +48,39 @@ function AnimatedCharacterPreview({
   isListening = false,
   isThinking = false,
 }: AnimatedCharacterPreviewProps) {
-  // listening 시 캐릭터에 원근감 적용 — 오른쪽이 살짝 앞으로 나오는 효과
   const characterRotateY = useSharedValue(0);
+  const bodySwayRotate = useSharedValue(0);
 
   useEffect(() => {
     characterRotateY.value = withTiming(isListening ? -40 : 0, { duration: 400 });
   }, [isListening, characterRotateY]);
 
+  useEffect(() => {
+    if (isThinking) {
+      bodySwayRotate.value = withRepeat(
+        withTiming(8, { duration: 600, easing: Easing.inOut(Easing.sin) }),
+        -1,
+        true,
+      );
+    } else {
+      cancelAnimation(bodySwayRotate);
+      bodySwayRotate.value = withTiming(0, { duration: 300, easing: Easing.out(Easing.cubic) });
+    }
+  }, [isThinking, bodySwayRotate]);
+
   const characterPerspectiveStyle = useAnimatedStyle(() => ({
     transform: [
       { perspective: 600 },
       { rotateY: `${characterRotateY.value}deg` },
+    ],
+  }));
+
+  // 아래를 고정점으로 삼은 스프링 스웨이 — translateY로 피벗 이동 후 rotate
+  const bodySwayStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: CHARACTER_VIEW_HALF_HEIGHT },
+      { rotate: `${bodySwayRotate.value}deg` },
+      { translateY: -CHARACTER_VIEW_HALF_HEIGHT },
     ],
   }));
 
@@ -66,23 +94,25 @@ function AnimatedCharacterPreview({
         >
           <HappyJumpAnimation triggerKey={happyJumpAnimationKey}>
             <LaughRollAnimation triggerKey={laughAnimationKey}>
-              <View className="h-80 w-80 items-center justify-center overflow-visible">
-                <CompositedCharacterArtwork
-                  baseImageUrl={
-                    character?.baseImageUrl ??
-                    character?.baseImage?.imageUrl ??
-                    character?.characterImageUrl
-                  }
-                  emotion={emotion ?? character?.defaultEmotion}
-                  faceAssets={character?.faceAssets}
-                  facePosition={character?.facePosition}
-                  size={288}
-                  isThinking={isThinking}
-                />
-                <GreetingHandAnimation triggerKey={greetingAnimationKey} />
-                <ListeningEarAnimation isListening={isListening} />
-                <ThinkingAnimation isThinking={isThinking} />
-              </View>
+              <Animated.View style={bodySwayStyle}>
+                <View className="h-80 w-80 items-center justify-center overflow-visible">
+                  <CompositedCharacterArtwork
+                    baseImageUrl={
+                      character?.baseImageUrl ??
+                      character?.baseImage?.imageUrl ??
+                      character?.characterImageUrl
+                    }
+                    emotion={emotion ?? character?.defaultEmotion}
+                    faceAssets={character?.faceAssets}
+                    facePosition={character?.facePosition}
+                    size={288}
+                    isThinking={isThinking}
+                  />
+                  <GreetingHandAnimation triggerKey={greetingAnimationKey} />
+                  <ListeningEarAnimation isListening={isListening} />
+                  <ThinkingAnimation isThinking={isThinking} />
+                </View>
+              </Animated.View>
             </LaughRollAnimation>
           </HappyJumpAnimation>
         </BubblePopReactionAnimation>

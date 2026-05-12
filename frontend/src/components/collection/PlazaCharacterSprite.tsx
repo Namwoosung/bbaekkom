@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PanResponder, Text, View } from 'react-native';
+import { PanResponder, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -474,13 +474,16 @@ function GatherReactionBubble({
   align: 'center' | 'left' | 'right';
   heart: string;
 }) {
+  const { width } = useWindowDimensions();
+  const bubbleWidth = clamp(width * 0.34, 104, 136);
+
   return (
     <View
       className={`absolute -top-12 z-50 flex-row ${getBubbleWrapperClassName(
         align,
       )}`}
       pointerEvents="none"
-      style={{ width: 136 }}
+      style={{ width: bubbleWidth }}
     >
       <View className="rounded-full border border-white/70 bg-white/95 px-4 py-2 shadow-sm">
         <Text className="text-center font-cafe text-lg leading-6 text-[#3F5F2C]">
@@ -524,6 +527,10 @@ function getContainerStyle(layout: PlazaCharacterLayout) {
     left: layout.left,
     top: layout.top,
   };
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
 }
 
 export default PlazaCharacterSprite;

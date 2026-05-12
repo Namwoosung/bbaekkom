@@ -85,6 +85,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     useState<-1 | 1>(1);
   const [bubblePopReactionKey, setBubblePopReactionKey] = useState(0);
   const [isBubblePopReacting, setIsBubblePopReacting] = useState(false);
+  const [isAtEngagedPosition, setIsAtEngagedPosition] = useState(false);
   const lastSentUtteranceCountRef = useRef(0);
   const isAwaitingAiResponseRef = useRef(false);
   const isEndingConversationRef = useRef(false);
@@ -174,10 +175,14 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       : isSpeechActive
         ? 'listening'
         : 'free';
+  const isThinking = (isSendingVoice || isAwaitingAiResponse) && !isCharacterSpeaking;
   const activeBubbleTarget =
     characterFocusMode === 'free' && !isBubblePopReacting
       ? bubbleTarget?.point
       : null;
+  const handleEngagedReached = useCallback(() => {
+    setIsAtEngagedPosition(true);
+  }, []);
   const handleBubbleTargetReached = useCallback(() => {
     setPoppedBubbleId((previousPoppedBubbleId) => {
       if (!bubbleTarget || previousPoppedBubbleId === bubbleTarget.id) {
@@ -206,8 +211,15 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       interactionReachDistance: 144,
       isPaused: isBubblePopReacting,
       onInteractionTargetReached: handleBubbleTargetReached,
+      onEngagedReached: handleEngagedReached,
     });
   stageWidthRef.current = stageSize.width;
+
+  useEffect(() => {
+    if (characterFocusMode === 'free') {
+      setIsAtEngagedPosition(false);
+    }
+  }, [characterFocusMode]);
 
   useEffect(() => {
     isAwaitingAiResponseRef.current = isAwaitingAiResponse;
@@ -220,6 +232,12 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   useEffect(() => {
     isVoiceMonitoringEnabledRef.current = isVoiceMonitoringEnabled;
   }, [isVoiceMonitoringEnabled]);
+
+  useEffect(() => {
+    if (characterFocusMode === 'free') {
+      setIsAtEngagedPosition(false);
+    }
+  }, [characterFocusMode]);
 
   useEffect(() => {
     if (
@@ -676,6 +694,8 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
             greetingAnimationKey={greetingAnimationKey}
             happyJumpAnimationKey={happyJumpAnimationKey}
             laughAnimationKey={laughAnimationKey}
+            isListening={isAtEngagedPosition && isSpeechActive}
+            isThinking={isThinking}
           />
         </Animated.View>
       </View>

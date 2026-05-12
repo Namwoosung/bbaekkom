@@ -29,6 +29,7 @@ type CompositedCharacterArtworkProps = {
   faceAssets?: CharacterFaceAssets | CharacterFaceAssets[] | null;
   facePosition?: CharacterFacePosition | null;
   size: number;
+  isThinking?: boolean;
 };
 
 function CompositedCharacterArtwork({
@@ -37,41 +38,86 @@ function CompositedCharacterArtwork({
   faceAssets,
   facePosition,
   size,
+  isThinking = false,
 }: CompositedCharacterArtworkProps) {
   const blinkScaleY = useRef(new Animated.Value(1)).current;
+  const blinkAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+  const faceOffsetY = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    const animation = Animated.loop(
-      Animated.sequence([
-        Animated.delay(2200),
-        Animated.timing(blinkScaleY, {
-          duration: 80,
-          toValue: 0.08,
-          useNativeDriver: true,
-        }),
-        Animated.timing(blinkScaleY, {
-          duration: 110,
-          toValue: 1,
-          useNativeDriver: true,
-        }),
-        Animated.delay(1400),
-        Animated.timing(blinkScaleY, {
-          duration: 70,
-          toValue: 0.12,
-          useNativeDriver: true,
-        }),
-        Animated.timing(blinkScaleY, {
-          duration: 100,
-          toValue: 1,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
+    let canceled = false;
 
-    animation.start();
+    const startBlink = () => {
+      const anim = Animated.loop(
+        Animated.sequence([
+          Animated.delay(2200),
+          Animated.timing(blinkScaleY, {
+            duration: 80,
+            toValue: 0.08,
+            useNativeDriver: true,
+          }),
+          Animated.timing(blinkScaleY, {
+            duration: 110,
+            toValue: 1,
+            useNativeDriver: true,
+          }),
+          Animated.delay(1400),
+          Animated.timing(blinkScaleY, {
+            duration: 70,
+            toValue: 0.12,
+            useNativeDriver: true,
+          }),
+          Animated.timing(blinkScaleY, {
+            duration: 100,
+            toValue: 1,
+            useNativeDriver: true,
+          }),
+        ]),
+      );
+      blinkAnimRef.current = anim;
+      anim.start();
+    };
 
-    return () => animation.stop();
-  }, [blinkScaleY]);
+    if (isThinking) {
+      blinkAnimRef.current?.stop();
+      blinkAnimRef.current = null;
+      Animated.parallel([
+        Animated.timing(blinkScaleY, {
+          toValue: 0.1,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+        Animated.timing(faceOffsetY, {
+          toValue: -(size * 0.03),
+          duration: 280,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      Animated.parallel([
+        Animated.timing(blinkScaleY, {
+          toValue: 1,
+          duration: 180,
+          useNativeDriver: true,
+        }),
+        Animated.timing(faceOffsetY, {
+          toValue: 0,
+          duration: 280,
+          useNativeDriver: true,
+        }),
+      ]).start(() => {
+        if (!canceled) {
+          startBlink();
+        }
+      });
+    }
+
+    return () => {
+      canceled = true;
+      blinkAnimRef.current?.stop();
+      blinkAnimRef.current = null;
+    };
+  }, [isThinking, blinkScaleY, faceOffsetY, size]);
 
   if (!baseImageUrl) {
     return <CupCharacter />;
@@ -87,8 +133,18 @@ function CompositedCharacterArtwork({
         source={{ uri: baseImageUrl }}
       />
 
-      {selectedFaceAssets && facePosition
-        ? PARTS.map((partName) => {
+      {selectedFaceAssets && facePosition ? (
+        <Animated.View
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            width: size,
+            height: size,
+            transform: [{ translateY: faceOffsetY }],
+          }}
+        >
+          {PARTS.map((partName) => {
             const target = facePosition.parts[partName];
             const metadata = selectedFaceAssets.partMetadata?.[partName];
             const imageUrl = selectedFaceAssets[PART_IMAGE_URL[partName]];
@@ -126,8 +182,9 @@ function CompositedCharacterArtwork({
                 }}
               />
             );
-          })
-        : null}
+          })}
+        </Animated.View>
+      ) : null}
     </View>
   );
 }

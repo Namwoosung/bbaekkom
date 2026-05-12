@@ -97,9 +97,9 @@ const REPORT_YELLOW_SHADOW_STYLE = {
 
 const WORD_CARD_MASCOT_IMAGE_STYLE = {
   bottom: -160,
-  height: 320,
-  right: -15,
-  width: 330,
+  height: 385,
+  right: -30,
+  width: 350,
 } as const;
 
 const COVER_STAT_VALUE_POSITION_BY_VARIANT = {
@@ -322,7 +322,7 @@ function WeeklyReportSection({
                 showsVerticalScrollIndicator={false}
               >
                 <View
-                  className="overflow-visible rounded-3xl bg-white px-4 pb-16 pt-4"
+                  className="overflow-visible rounded-3xl bg-white px-4 pb-7 pt-4"
                   style={REPORT_YELLOW_SHADOW_STYLE}
                 >
                   <ReportContentSectionTitle
@@ -334,7 +334,7 @@ function WeeklyReportSection({
                       />
                     }
                   />
-                  <View className="relative mt-1 min-h-36 overflow-visible rounded-3xl">
+                  <View className="relative mt-1 min-h-32 overflow-visible rounded-3xl">
                     <Image
                       source={MASCOT_TEACHER_REPORT_IMAGE}
                       className="absolute"
@@ -367,7 +367,7 @@ function WeeklyReportSection({
                     <View className="ml-5 flex-1 gap-2">
                       {emotionScores.slice(0, 3).map((emotion, index) => (
                         <View key={emotion.emotionName}>
-                          <View className="mb-1 flex-row items-center">
+                          <View className="mb-0 flex-row items-center">
                             <View className="flex-row items-center">
                               <View
                                 className={`mr-2 h-3 w-3 rounded-full ${
@@ -403,6 +403,7 @@ function WeeklyReportSection({
                 <EmotionSummaryStrip
                   lines={getSummaryLines(report.emotionState.emotionSummary)}
                 />
+                <View className="h-24" />
               </ScrollView>
             </ReportPageShell>
           </WeeklyReportPage>
@@ -683,7 +684,7 @@ function ReportPageShell({
 }) {
   return (
     <View
-      className="overflow-hidden rounded-3xl bg-white px-5 py-5 shadow-sm"
+      className="overflow-hidden rounded-3xl bg-white px-5 pb-20 pt-5 shadow-sm"
       style={pageSizeStyle}
     >
       <ReportPageTitle title={title} />

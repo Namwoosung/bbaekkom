@@ -1,36 +1,63 @@
 import { Image, Pressable, Text, View } from 'react-native';
 
 import RightArrowIcon from '../../assets/icons/arrow/rightArrowIcon.svg';
+import type { HomeCardLayout } from '../../screens/home/HomeScreen';
 
 const CAMERA_IMAGE = require('../../assets/images/webp/home/camera.webp');
 
 type NewFriendCardProps = {
   cardWidth: number;
+  layout: HomeCardLayout;
   onPress: () => void;
 };
 
-function NewFriendCard({ cardWidth, onPress }: NewFriendCardProps) {
+function NewFriendCard({ cardWidth, layout, onPress }: NewFriendCardProps) {
   return (
     <View className="items-center" style={{ width: cardWidth }}>
-      <View className="mt-20 h-[246px] w-full items-center justify-center overflow-visible rounded-[32px] bg-tertiary">
+      <View
+        className="w-full items-center justify-center overflow-visible rounded-[32px] bg-tertiary"
+        style={{
+          height: layout.heroHeight,
+          marginTop: layout.heroTopMargin,
+        }}
+      >
         <View className="absolute bottom-12 left-6 size-16 rounded-full bg-primary" />
         <Image
-          className="absolute -top-16 h-[292px] w-[330px]"
+          className="absolute"
           resizeMode="contain"
           source={CAMERA_IMAGE}
+          style={{
+            height: layout.imageHeight,
+            top: -Math.round(layout.imageHeight * 0.22),
+            width: Math.min(layout.imageWidth, cardWidth + 20),
+          }}
         />
       </View>
 
-      <Text className="mt-10 text-center font-cafe text-[44px] leading-[58px] text-black">
+      <Text
+        className="text-center font-cafe text-black"
+        style={{
+          fontSize: layout.titleFontSize,
+          lineHeight: layout.titleLineHeight,
+          marginTop: layout.titleTopMargin,
+        }}
+      >
         새로운{`\n`}친구 찾기
       </Text>
-      <Text className="mt-4 text-center font-cafeAir text-lg leading-7 text-black">
+      <Text
+        className="text-center font-cafeAir text-lg leading-7 text-black"
+        style={{ marginTop: layout.descriptionTopMargin }}
+      >
         사물을 찍어서 친구를 만들어보아요!
       </Text>
       <Pressable
         accessibilityRole="button"
-        className="mt-7 h-[68px] w-full overflow-hidden rounded-full border border-black/5 bg-white"
+        className="w-full overflow-hidden rounded-full border border-black/5 bg-white"
         onPress={onPress}
+        style={{
+          height: layout.buttonHeight,
+          marginTop: layout.buttonTopMargin,
+        }}
       >
         {({ pressed }) => (
           <View

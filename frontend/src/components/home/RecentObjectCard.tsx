@@ -1,11 +1,13 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import RightArrowIcon from '../../assets/icons/arrow/rightArrowIcon.svg';
+import type { HomeCardLayout } from '../../screens/home/HomeScreen';
 import type { CharacterDetail } from '../../types/character';
 import CharacterArtwork from '../collection/CharacterArtwork';
 
 type RecentObjectCardProps = {
   cardWidth: number;
+  layout: HomeCardLayout;
   recentCharacter: CharacterDetail;
   isStartingConversation: boolean;
   onStartConversationPress: () => void;
@@ -13,6 +15,7 @@ type RecentObjectCardProps = {
 
 function RecentObjectCard({
   cardWidth,
+  layout,
   recentCharacter,
   isStartingConversation,
   onStartConversationPress,
@@ -29,42 +32,79 @@ function RecentObjectCard({
 
   return (
     <View className="items-center" style={{ width: cardWidth }}>
-      <View className="mt-20 w-full" style={styles.heroFrame}>
+      <View
+        className="w-full"
+        style={[
+          styles.heroFrame,
+          {
+            height: layout.heroHeight,
+            marginTop: layout.heroTopMargin,
+          },
+        ]}
+      >
         <View style={styles.heroBackground} />
         <View style={styles.ovalWrapper}>
-          <View style={styles.oval} />
+          <View
+            style={[
+              styles.oval,
+              {
+                height: Math.round(layout.heroHeight * 0.46),
+                width: Math.min(250, cardWidth * 0.78),
+              },
+            ]}
+          />
         </View>
         <View style={styles.thumbnailWrapper}>
           {thumbnailImageUrl ? (
             <Image
-              className="h-[275px] w-[275px]"
               resizeMode="contain"
               source={{ uri: thumbnailImageUrl }}
+              style={{
+                height: layout.recentImageSize,
+                width: layout.recentImageSize,
+              }}
             />
           ) : (
             <CharacterArtwork
+              fallbackSize={layout.recentImageSize}
               imageUrl={recentCharacter.characterImageUrl}
-              sizeClassName="h-[275px] w-[275px]"
+              sizeClassName=""
+              style={{
+                height: layout.recentImageSize,
+                width: layout.recentImageSize,
+              }}
             />
           )}
         </View>
       </View>
 
-      <Text className="mt-11 text-center font-cafe text-[44px] leading-[58px] text-black">
+      <Text
+        className="text-center font-cafe text-black"
+        style={{
+          fontSize: layout.titleFontSize,
+          lineHeight: layout.titleLineHeight,
+          marginTop: layout.titleTopMargin,
+        }}
+      >
         최근{`\n`}대화한 친구
       </Text>
       <Text
-        className="mt-4 text-center font-regular text-lg leading-7 text-black"
+        className="font-regular text-center text-lg leading-7 text-black"
         numberOfLines={1}
+        style={{ marginTop: layout.descriptionTopMargin }}
       >
         {characterName}이랑 대화하러 가요!
       </Text>
       <Pressable
         accessibilityLabel={`${characterName}와 대화하러 가기`}
         accessibilityRole="button"
-        className="mt-7 h-[68px] w-full overflow-hidden rounded-full border border-black/5 bg-white"
+        className="w-full overflow-hidden rounded-full border border-black/5 bg-white"
         disabled={isStartingConversation}
         onPress={onStartConversationPress}
+        style={{
+          height: layout.buttonHeight,
+          marginTop: layout.buttonTopMargin,
+        }}
       >
         {({ pressed }) => (
           <View

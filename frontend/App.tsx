@@ -6,6 +6,7 @@ import {
   type Asset,
   type ImagePickerResponse,
 } from 'react-native-image-picker';
+import BootSplash from 'react-native-bootsplash';
 import { updatePin } from './src/api/profile/updatePin';
 import QueryProvider from './src/app/providers/QueryProvider';
 import BottomBar from './src/components/BottomBar';
@@ -43,6 +44,7 @@ function App() {
   useEffect(() => {
     initializeGoogleSignIn();
     initializeKakao();
+    BootSplash.hide({ fade: true });
   }, []);
 
   return (

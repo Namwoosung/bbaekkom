@@ -31,7 +31,7 @@ import CharacterArtwork from './CharacterArtwork';
 import InlineHiddenPromptSection from './InlineHiddenPromptSection';
 
 const settingsIcon = require('../../assets/images/webp/collection/settings.webp');
-const DETAIL_PANEL_HEIGHT_RATIO = 0.6;
+const DETAIL_PANEL_HEIGHT_RATIO = 0.58;
 const DETAIL_PANEL_MIN_HEIGHT = 408;
 const DETAIL_PANEL_MAX_HEIGHT = 486;
 
@@ -284,7 +284,7 @@ function CharacterModePanel({
 
   return (
     <View className="flex-1 justify-between">
-      <View className="items-center justify-center pt-5">
+      <View className="items-center justify-center pt-2">
         <Animated.View
           className="items-center justify-center"
           style={idleStyle}
@@ -455,10 +455,7 @@ function InfoPill({
       {expandedText ? (
         <View className="absolute -top-10 left-0 right-0 z-10 items-center">
           <View className="max-w-full rounded-2xl bg-white px-4 py-2 shadow-sm">
-            <Text
-              className="text-center font-cafe text-sm text-black"
-              numberOfLines={2}
-            >
+            <Text className="text-center font-cafe text-sm leading-5 text-black">
               {expandedText}
             </Text>
           </View>

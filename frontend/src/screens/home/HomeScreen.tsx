@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   ActivityIndicator,
   ScrollView,
+  StyleSheet,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -19,16 +20,34 @@ import type { ScreenName } from '../../types/navigation';
 
 const DEFAULT_CONVERSATION_MINUTES = 10;
 const CARD_GAP = 18;
-const SCREEN_SIDE_PADDING = 30;
+const DEFAULT_SCREEN_SIDE_PADDING = 30;
+const COMPACT_SCREEN_SIDE_PADDING = 20;
+const HOME_SCROLL_BOTTOM_PADDING = 28;
 
 type HomeScreenProps = {
   navigate: (screen: ScreenName) => void;
 };
 
+export type HomeCardLayout = {
+  buttonHeight: number;
+  buttonTopMargin: number;
+  descriptionTopMargin: number;
+  heroHeight: number;
+  heroTopMargin: number;
+  imageHeight: number;
+  imageWidth: number;
+  recentImageSize: number;
+  titleFontSize: number;
+  titleLineHeight: number;
+  titleTopMargin: number;
+};
+
 function HomeScreen({ navigate }: HomeScreenProps) {
   const { width } = useWindowDimensions();
   const [activePageIndex, setActivePageIndex] = useState(0);
-  const cardWidth = Math.max(width - SCREEN_SIDE_PADDING * 2, 300);
+  const screenSidePadding =
+    width < 360 ? COMPACT_SCREEN_SIDE_PADDING : DEFAULT_SCREEN_SIDE_PADDING;
+  const cardWidth = Math.max(width - screenSidePadding * 2, 240);
   const snapInterval = cardWidth + CARD_GAP;
 
   const setConversation = useConversationStore(
@@ -102,16 +121,22 @@ function HomeScreen({ navigate }: HomeScreenProps) {
             <ActivityIndicator color="#FFD21E" size="large" />
           </View>
         ) : (
-          <View className="flex-1">
+          <ScrollView
+            className="flex-1"
+            contentContainerStyle={{
+              paddingBottom: HOME_SCROLL_BOTTOM_PADDING,
+            }}
+            showsVerticalScrollIndicator={false}
+          >
             <ScrollView
               key={`${selectedProfileId ?? 'none'}-${
                 hasRecentCharacter ? 'recent' : 'new'
               }`}
               horizontal
-              className="mt-2 flex-1"
+              className="pb-4"
               contentContainerStyle={{
                 gap: CARD_GAP,
-                paddingHorizontal: SCREEN_SIDE_PADDING,
+                paddingHorizontal: screenSidePadding,
               }}
               decelerationRate="fast"
               showsHorizontalScrollIndicator={false}
@@ -127,6 +152,7 @@ function HomeScreen({ navigate }: HomeScreenProps) {
               {hasRecentCharacter ? (
                 <RecentObjectCard
                   cardWidth={cardWidth}
+                  layout={HOME_CARD_LAYOUT}
                   recentCharacter={recentCharacter}
                   isStartingConversation={
                     startConversationMutation.isPending || !selectedProfileId
@@ -139,12 +165,13 @@ function HomeScreen({ navigate }: HomeScreenProps) {
 
               <NewFriendCard
                 cardWidth={cardWidth}
+                layout={HOME_CARD_LAYOUT}
                 onPress={handleNewFriendPress}
               />
             </ScrollView>
 
             {pageCount > 1 ? (
-              <View className="flex-row justify-center gap-2 pb-6">
+              <View style={styles.pageIndicator}>
                 {Array.from({ length: pageCount }).map((_, index) => (
                   <View
                     key={index}
@@ -155,7 +182,7 @@ function HomeScreen({ navigate }: HomeScreenProps) {
                 ))}
               </View>
             ) : null}
-          </View>
+          </ScrollView>
         )}
       </View>
     </View>
@@ -170,5 +197,29 @@ function getProfileTone(index: number): ProfileColorTone {
   const tones: ProfileColorTone[] = ['blue', 'yellow', 'pink', 'green'];
   return tones[index % tones.length];
 }
+
+const HOME_CARD_LAYOUT: HomeCardLayout = {
+  buttonHeight: 68,
+  buttonTopMargin: 28,
+  descriptionTopMargin: 16,
+  heroHeight: 246,
+  heroTopMargin: 80,
+  imageHeight: 292,
+  imageWidth: 330,
+  recentImageSize: 275,
+  titleFontSize: 44,
+  titleLineHeight: 58,
+  titleTopMargin: 44,
+};
+
+const styles = StyleSheet.create({
+  pageIndicator: {
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'center',
+    paddingBottom: 12,
+    paddingTop: 8,
+  },
+});
 
 export default HomeScreen;

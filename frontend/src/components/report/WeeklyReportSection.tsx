@@ -117,8 +117,8 @@ const WORD_CARD_MASCOT_IMAGE_STYLE = {
 
 const DEVELOPMENT_HAPPY_BBAEKKOM_IMAGE_STYLE = {
   height: 150,
-  right: -4,
-  top: 790,
+  right: -8,
+  top: 560,
   width: 132,
   zIndex: 20,
 } as const;
@@ -1399,33 +1399,61 @@ function DevelopmentSummaryCard({ lines }: { lines: string[] }) {
 
   return (
     <View
-      className="mt-5 rounded-3xl bg-white px-5 py-5"
-      style={REPORT_YELLOW_SHADOW_STYLE}
+      className="mt-5 rounded-3xl px-5 py-4"
+      style={{ backgroundColor: 'rgba(248, 244, 255, 0.9)' }}
     >
-      <View className="mb-4 flex-row items-center">
-        <Text className="mr-2 text-lg">💜</Text>
-        <Text className="font-nanumExtraBold text-lg text-profile-purple">
+      <View className="mb-3 flex-row items-center">
+        <View className="mr-2">
+          <DevelopmentHeartIcon />
+        </View>
+        <Text className="font-nanumExtraBold text-lg text-[#5E4BA8]">
           이번 주 성장 요약
         </Text>
       </View>
-      <View className="rounded-2xl bg-white px-4 py-4">
-        {lines.slice(0, 3).map((line, index) => (
+      {lines.slice(0, 3).map((line, index) => (
+        <View
+          key={`${line}-${index}`}
+          className={index === 0 ? 'flex-row' : 'mt-2 flex-row'}
+        >
           <View
-            key={`${line}-${index}`}
-            className={index === 0 ? 'flex-row' : 'mt-3 flex-row'}
+            className="mr-3 h-5 w-5 items-center justify-center rounded-full"
+            style={{ backgroundColor: '#8B6ED8' }}
           >
-            <View className="mr-3 h-6 w-6 items-center justify-center rounded-full bg-profile-purple/30">
-              <Text className="font-nanumExtraBold text-xs text-profile-purple">
-                {index + 1}
-              </Text>
-            </View>
-            <Text className="flex-1 font-nanumBold text-sm leading-6 text-profile-purple">
-              {line.replace(/^\d+\s*/, '')}
+            <Text className="font-nanumExtraBold text-[10px] text-white">
+              {index + 1}
             </Text>
           </View>
-        ))}
-      </View>
+          <Text className="flex-1 font-nanumBold text-sm leading-5 text-[#4E3A93]">
+            {line.replace(/^\d+\s*/, '')}
+          </Text>
+        </View>
+      ))}
     </View>
+  );
+}
+
+function DevelopmentHeartIcon() {
+  return (
+    <Svg width={24} height={24} viewBox="0 0 24 24">
+      <Defs>
+        <LinearGradient id="developmentHeartGradient" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#C7B5FF" />
+          <Stop offset="0.5" stopColor="#9B6BE8" />
+          <Stop offset="1" stopColor="#7D3FC5" />
+        </LinearGradient>
+      </Defs>
+      <Path
+        d="M12 21 C8.5 17.9 4 14.6 4 9.8 C4 6.8 6.2 4.8 8.8 4.8 C10.2 4.8 11.3 5.5 12 6.5 C12.7 5.5 13.8 4.8 15.2 4.8 C17.8 4.8 20 6.8 20 9.8 C20 14.6 15.5 17.9 12 21 Z"
+        fill="url(#developmentHeartGradient)"
+      />
+      <Path
+        d="M8.6 6.8 C7.2 6.8 6.1 7.9 6.1 9.5"
+        stroke="#FFFFFF"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        opacity="0.45"
+      />
+    </Svg>
   );
 }
 

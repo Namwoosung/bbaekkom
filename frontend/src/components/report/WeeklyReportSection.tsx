@@ -115,6 +115,22 @@ const REPORT_YELLOW_SHADOW_STYLE = {
   shadowRadius: 14,
 } as const;
 
+const REPORT_BLUE_SHADOW_STYLE = {
+  elevation: 8,
+  shadowColor: '#66C8F2',
+  shadowOffset: { width: 0, height: 0 },
+  shadowOpacity: 0.38,
+  shadowRadius: 14,
+} as const;
+
+const REPORT_PURPLE_SHADOW_STYLE = {
+  elevation: 8,
+  shadowColor: '#A78BFA',
+  shadowOffset: { width: 0, height: 0 },
+  shadowOpacity: 0.38,
+  shadowRadius: 14,
+} as const;
+
 const WORD_CARD_MASCOT_IMAGE_STYLE = {
   bottom: -160,
   height: 385,
@@ -167,7 +183,7 @@ const TABLE_OF_TOY_ICON_STYLE = {
 
 const TABLE_OF_EXPRESSION_ICON_STYLE = {
   height: 54,
-  transform: [{ translateX: 0 }, { translateY: -8 }],
+  transform: [{ translateX: 0 }, { translateY: -6 }],
   width: 56,
 } as const;
 
@@ -910,21 +926,32 @@ function GuideSummaryCard({ lines }: { lines: string[] }) {
 function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
   const content = normalizeGuideContent(guide.content);
   const [expandedStep, setExpandedStep] = useState<number | null>(null);
+  const isEducationGuide = guide.category === 'EDUCATION';
 
   const solutionDescription =
-    guide.category === 'EDUCATION'
+    isEducationGuide
       ? '아이의 성장을 돕는 교육 방법을 추천해드려요'
       : '상황에 맞는 대화 방법을 추천해드려요';
-  const solutionTitle =
-    guide.category === 'EDUCATION' ? '놀이 한 스푼' : '대화 한 스푼';
+  const solutionTitle = isEducationGuide ? '놀이 한 스푼' : '대화 한 스푼';
   const solutionIcon =
-    guide.category === 'EDUCATION'
-      ? REPORT_TABLE_OF_TOY_IMAGE
-      : REPORT_TABLE_OF_CONVERSATION_IMAGE;
+    isEducationGuide ? REPORT_TABLE_OF_TOY_IMAGE : REPORT_TABLE_OF_CONVERSATION_IMAGE;
   const solutionIconStyle =
-    guide.category === 'EDUCATION'
-      ? TABLE_OF_TOY_ICON_STYLE
-      : TABLE_OF_CONVERSATION_ICON_STYLE;
+    isEducationGuide ? TABLE_OF_TOY_ICON_STYLE : TABLE_OF_CONVERSATION_ICON_STYLE;
+  const guideTone = isEducationGuide
+    ? {
+        dotColor: '#A78BFA',
+        iconColor: '#8B6ED8',
+        observationBackgroundColor: '#F3ECFF',
+        shadowStyle: REPORT_PURPLE_SHADOW_STYLE,
+        textColor: '#7C5DD6',
+      }
+    : {
+        dotColor: '#5BC7EC',
+        iconColor: '#5C83D8',
+        observationBackgroundColor: '#EAF8FD',
+        shadowStyle: REPORT_BLUE_SHADOW_STYLE,
+        textColor: '#3F6FCF',
+      };
 
   const toggleStep = (stepNumber: number) => {
     setExpandedStep((prev) => (prev === stepNumber ? null : stepNumber));
@@ -933,7 +960,7 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
   return (
     <View
       className="rounded-3xl bg-white p-5"
-      style={REPORT_YELLOW_SHADOW_STYLE}
+      style={guideTone.shadowStyle}
     >
       <View className="mb-5 flex-row items-center">
         <Image
@@ -953,14 +980,21 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
       </View>
 
       {content.observation ? (
-        <View className="mb-3 rounded-2xl bg-button-blue/10 px-4 py-3.5">
+        <View
+          className="mb-3 rounded-2xl px-4 py-3.5"
+          style={{ backgroundColor: guideTone.observationBackgroundColor }}
+        >
           <View className="mb-2 flex-row items-center">
-            <GuideObservationEyeIcon />
-            <Text className="ml-2 font-nanumExtraBold text-sm text-[#3F6FCF]">
+            <GuideObservationEyeIcon color={guideTone.iconColor} />
+            <Text
+              className="ml-2 font-nanumExtraBold text-sm"
+              style={{ color: guideTone.textColor }}
+            >
               관찰된 모습
             </Text>
           </View>
           <GuideObservationLines
+            dotColor={guideTone.dotColor}
             lines={getSummaryLines(content.observation)}
           />
         </View>
@@ -979,7 +1013,10 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
                   onPress={() => toggleStep(step.step)}
                   className="flex-row items-center px-4 py-4"
                 >
-                  <View className="mr-3 h-6 w-6 items-center justify-center rounded-full bg-button-blue">
+                  <View
+                    className="mr-3 h-6 w-6 items-center justify-center rounded-full"
+                    style={{ backgroundColor: guideTone.dotColor }}
+                  >
                     <Text className="font-nanumExtraBold text-xs text-white">
                       {step.step}
                     </Text>
@@ -1005,7 +1042,8 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
                           className="flex-row"
                         >
                           <View
-                            className="mr-2 mt-2 h-1.5 w-1.5 rounded-full bg-button-blue"
+                            className="mr-2 mt-2 h-1.5 w-1.5 rounded-full"
+                            style={{ backgroundColor: guideTone.dotColor }}
                           />
                           <View className="flex-1">
                             {label ? (
@@ -1031,21 +1069,27 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
   );
 }
 
-function GuideObservationEyeIcon() {
+function GuideObservationEyeIcon({ color }: { color: string }) {
   return (
     <Svg width={22} height={16} viewBox="0 0 22 16">
       <Path
         d="M2 8C4.2 4.6 7.2 3 11 3s6.8 1.6 9 5c-2.2 3.4-5.2 5-9 5S4.2 11.4 2 8Z"
-        fill="#7EA7E8"
+        fill={color}
         opacity={0.95}
       />
       <Circle cx="11" cy="8" r="3.2" fill="#FFFFFF" />
-      <Circle cx="11" cy="8" r="1.8" fill="#5C83D8" />
+      <Circle cx="11" cy="8" r="1.8" fill={color} />
     </Svg>
   );
 }
 
-function GuideObservationLines({ lines }: { lines: string[] }) {
+function GuideObservationLines({
+  dotColor,
+  lines,
+}: {
+  dotColor: string;
+  lines: string[];
+}) {
   if (lines.length === 0) {
     return null;
   }
@@ -1054,7 +1098,10 @@ function GuideObservationLines({ lines }: { lines: string[] }) {
     <View className="gap-2">
       {lines.map((line, index) => (
         <View key={`${line}-${index}`} className="flex-row items-start">
-          <View className="mr-3 mt-2 h-2 w-2 rounded-full bg-button-blue" />
+          <View
+            className="mr-3 mt-2 h-2 w-2 rounded-full"
+            style={{ backgroundColor: dotColor }}
+          />
           <Text className="flex-1 font-nanumBold text-sm leading-6 text-black/80">
             {line.replace(/^\d+\s*/, '')}
           </Text>

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Image,
@@ -25,7 +25,15 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
-import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
+import Svg, {
+  Circle,
+  Defs,
+  G,
+  LinearGradient,
+  Path,
+  Rect,
+  Stop,
+} from 'react-native-svg';
 import type {
   DevelopmentBarsProps,
   EmotionBarProps,
@@ -51,9 +59,11 @@ const REPORT_COVER_BACKGROUND_IMAGE = require('../../assets/images/report/backgr
 const REPORT_COVER_HIGHLIGHT_IMAGE = require('../../assets/images/report/highlights.webp');
 const REPORT_CHAT_COUNT_CARD_IMAGE = require('../../assets/images/report/chat-count-card.webp');
 const REPORT_CHAT_TIME_CARD_IMAGE = require('../../assets/images/report/chat-time-card.webp');
+const HAPPY_BBAEKKOM_IMAGE = require('../../assets/images/mascot/happy_bbaekkom.webp');
 const MASCOT_TEACHER_REPORT_IMAGE = require('../../assets/images/mascot/mascot-teacher-report.webp');
 const REPORT_MESSAGE_IMAGE = require('../../assets/images/report/message.webp');
 const REPORT_MESSAGE2_IMAGE = require('../../assets/images/report/message2.webp');
+const REPORT_BEAR_PIN_IMAGE = require('../../assets/images/report/bear-pin.webp');
 const REPORT_SITUATION_IMAGE = require('../../assets/images/report/situation.webp');
 const REPORT_EXPRESSION_OF_EMOTION_IMAGE = require('../../assets/images/report/expression-of-emotion.webp');
 const REPORT_FEELING_OF_NEED_IMAGE = require('../../assets/images/report/feeling-of-need.webp');
@@ -103,6 +113,14 @@ const WORD_CARD_MASCOT_IMAGE_STYLE = {
   height: 385,
   right: -30,
   width: 350,
+} as const;
+
+const DEVELOPMENT_HAPPY_BBAEKKOM_IMAGE_STYLE = {
+  height: 150,
+  right: -4,
+  top: 790,
+  width: 132,
+  zIndex: 20,
 } as const;
 
 const COVER_STAT_VALUE_POSITION_BY_VARIANT = {
@@ -245,7 +263,7 @@ function WeeklyReportSection({
   const pages = [
     { key: 'cover', title: '표지' },
     { key: 'words-emotion', title: '마음 들여다보기' },
-    { key: 'development', title: '발달 기록' },
+    { key: 'development', title: '성장 들여다보기' },
     ...guidePages,
   ];
 
@@ -411,6 +429,7 @@ function WeeklyReportSection({
                 <EmotionSummaryStrip
                   lines={getSummaryLines(report.emotionState.emotionSummary)}
                 />
+                <View className="h-14" />
               </ScrollView>
             </ReportPageShell>
           </WeeklyReportPage>
@@ -423,18 +442,23 @@ function WeeklyReportSection({
             currentPage={currentPage}
             scrollX={scrollX}
           >
-            <ReportPageShell pageSizeStyle={pageSizeStyle} title="발달 기록">
-              <Text className="mt-1 font-nanumBold text-sm text-black/50">
-                전문적인 언어 발달 지표를 기준으로 측정했어요
-              </Text>
-              <DevelopmentBars report={report} />
-              <View className="mt-6 rounded-2xl bg-background-base px-4 py-4">
-                <SummaryLines
+            <ReportPageShell
+              pageSizeStyle={pageSizeStyle}
+              title="성장 들여다보기"
+              contentClassName="mt-1 flex-1"
+            >
+              <ScrollView
+                className="-mx-1"
+                contentContainerClassName="px-1 pb-20"
+                showsVerticalScrollIndicator={false}
+              >
+                <DevelopmentBars report={report} />
+                <DevelopmentSummaryCard
                   lines={getSummaryLines(
                     report.developmentStatus.developmentSummary,
                   )}
                 />
-              </View>
+              </ScrollView>
             </ReportPageShell>
           </WeeklyReportPage>
 
@@ -691,7 +715,7 @@ function ReportPageShell({
 }) {
   return (
     <View
-      className="overflow-hidden rounded-3xl bg-white px-5 pb-20 pt-5 shadow-sm"
+      className="overflow-hidden rounded-3xl bg-white px-5 pb-5 pt-5 shadow-sm"
       style={pageSizeStyle}
     >
       <ReportPageTitle title={title} />
@@ -735,6 +759,7 @@ function ReportContentSectionTitle({
         source={iconSource}
         className="mr-3 h-14 w-14"
         resizeMode="contain"
+        style={{ transform: [{ scaleX: 0.95 }] }}
       />
       <View className="flex-1">
         <Text className="text-left font-nanumExtraBold text-lg text-black">
@@ -985,74 +1010,421 @@ function DevelopmentBars({ report }: DevelopmentBarsProps) {
   } = report.developmentStatus;
 
   const formatMlu = (val: number) => (val >= 10 ? '10+' : val.toFixed(1));
-  const formatPct = (val: number) => val.toFixed(1) + '%';
-
-  const metrics = [
-    {
-      id: 'mlu',
-      title: '표현력 지수 (MLU)',
-      desc: '한 번 말할 때 평균적으로 사용하는 단어의 개수',
-      valueStr: formatMlu(mluScore) + ' 단어',
-      subValueStr:
-        typeof mluPeerAvgScore === 'number' && Number.isFinite(mluPeerAvgScore)
-          ? `또래 평균 ${formatMlu(Number(mluPeerAvgScore))} 단어`
-          : '또래 평균 준비 중',
-      percent: Math.min(100, (mluScore / 10) * 100),
-      barColor: 'bg-button-yellow',
-    },
-    {
-      id: 'completeness',
-      title: '문장 완성도',
-      desc: '대화 중 문법적으로 완전한 형태의 문장을 구사한 비율',
-      valueStr: formatPct(sentenceCompletenessPct),
-      subValueStr: '완전한 문장으로 말한 비율',
-      percent: Math.min(100, sentenceCompletenessPct),
-      barColor: 'bg-button-blue',
-    },
-    {
-      id: 'context',
-      title: '맥락 이해도',
-      desc: '질문의 흐름과 상황을 이해하고 반응한 정도',
-      valueStr: formatPct(contextUnderstandingScore),
-      subValueStr: '맥락을 파악한 발화 비율',
-      percent: Math.min(100, contextUnderstandingScore),
-      barColor: 'bg-button-green',
-    },
-  ];
+  const mluPercent = Math.min(100, (mluScore / 10) * 100);
+  const peerAverageValue =
+    typeof mluPeerAvgScore === 'number' && Number.isFinite(mluPeerAvgScore)
+      ? formatMlu(Number(mluPeerAvgScore))
+      : null;
 
   return (
-    <View className="mt-6 gap-6">
-      {metrics.map((m) => (
-        <View key={m.id}>
-          <View className="mb-2.5 flex-row items-end justify-between">
-            <View className="flex-1 pr-4">
-              <View className="mb-1 flex-row items-center gap-1.5">
-                <View className={`h-2 w-2 rounded-full ${m.barColor}`} />
-                <Text className="font-nanumExtraBold text-[15px] text-black">
-                  {m.title}
-                </Text>
-              </View>
-              <Text className="font-nanum text-sm leading-5 text-black/50">
-                {m.desc}
-              </Text>
-            </View>
-            <View className="items-end">
-              <Text className="font-nanumExtraBold text-lg text-black">
-                {m.valueStr}
-              </Text>
-              <Text className="mt-0.5 font-nanumBold text-xs text-black/40">
-                {m.subValueStr}
-              </Text>
-            </View>
+    <View className="relative gap-5 pt-6">
+      <Image
+        source={HAPPY_BBAEKKOM_IMAGE}
+        className="absolute"
+        resizeMode="contain"
+        style={DEVELOPMENT_HAPPY_BBAEKKOM_IMAGE_STYLE}
+      />
+      <View
+        className="rounded-3xl bg-white px-5 py-5"
+        style={REPORT_YELLOW_SHADOW_STYLE}
+      >
+        <View className="flex-row items-start">
+          <View className="mr-3">
+            <DevelopmentMessageIcon />
           </View>
-          <View className="h-3.5 w-full overflow-hidden rounded-full bg-background-gray">
-            <View
-              className={`h-full rounded-full ${m.barColor}`}
-              style={{ width: `${m.percent}%` }}
-            />
+          <View className="flex-1">
+            <View className="flex-row items-center">
+              <Text className="font-nanumExtraBold text-lg text-black">
+                표현력 지수 (MLU)
+              </Text>
+            </View>
+            <Text className="mt-1 font-nanumBold text-xs leading-5 text-black/50">
+              한 번 말할 때 평균적으로 사용하는 단어의 개수
+            </Text>
           </View>
         </View>
+
+        <View>
+          <View className="mb-4">
+            <DevelopmentMluGauge percent={mluPercent} />
+            <View className="mt-2 flex-row justify-between">
+              {['0', '2.5', '5.0', '7.5', '10+'].map((tick) => (
+                <Text
+                  key={tick}
+                  className="font-nanumBold text-xs text-black/40"
+                >
+                  {tick}
+                </Text>
+              ))}
+            </View>
+          </View>
+
+          <View className="rounded-2xl bg-button-blue/10 px-4 py-3">
+            <View className="flex-row items-end justify-center">
+              <Text className="font-nanumExtraBold text-5xl text-button-blue">
+                {formatMlu(mluScore)}
+              </Text>
+              <Text className="mb-1 ml-1 font-nanumExtraBold text-xl text-button-blue">
+                개
+              </Text>
+              <Text className="mb-1 mx-3 font-nanumExtraBold text-2xl text-black/25">
+                /
+              </Text>
+              <Text className="mb-0.5 font-nanumExtraBold text-3xl text-black/55">
+                {peerAverageValue ?? '-'}
+              </Text>
+              <Text className="mb-1 ml-1 font-nanumExtraBold text-lg text-black/45">
+                개
+              </Text>
+            </View>
+            <Text className="mt-1 text-center font-nanumBold text-xs text-black/45">
+              아이 표현력 / 또래 평균
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      <DevelopmentLanguageMetricsCard
+        contextPercent={contextUnderstandingScore}
+        sentencePercent={sentenceCompletenessPct}
+      />
+    </View>
+  );
+}
+
+function DevelopmentMluGauge({ percent }: { percent: number }) {
+  const normalizedPercent = Math.max(0, Math.min(100, percent));
+  const gaugeWidth = Math.max(2, Math.round(normalizedPercent * 3));
+
+  return (
+    <View className="relative h-12 justify-end">
+      <Svg width="100%" height={15} viewBox="0 0 300 15">
+        <Defs>
+          <LinearGradient id="mluGaugeGradient" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor="#6D8DF4" />
+            <Stop offset="0.58" stopColor="#61C7F3" />
+            <Stop offset="1" stopColor="#9AD867" />
+          </LinearGradient>
+        </Defs>
+        <Rect width="300" height="15" rx="7.5" fill="#EAEAEB" />
+        <Rect
+          width={gaugeWidth}
+          height="15"
+          rx="7.5"
+          fill="url(#mluGaugeGradient)"
+        />
+      </Svg>
+      <Image
+        source={REPORT_BEAR_PIN_IMAGE}
+        className="absolute top-0 h-10 w-9"
+        resizeMode="contain"
+        style={{
+          left: `${normalizedPercent}%`,
+          transform: [{ translateX: -18 }],
+        }}
+      />
+    </View>
+  );
+}
+
+function DevelopmentMessageIcon() {
+  return (
+    <Svg width={50} height={50} viewBox="0 0 50 50">
+      <Defs>
+        <LinearGradient id="developmentMessageIconBg" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#EAF4FF" />
+          <Stop offset="0.55" stopColor="#9EC7FF" />
+          <Stop offset="1" stopColor="#5B8FF4" />
+        </LinearGradient>
+      </Defs>
+      <Path
+        d="M25 6 C35.5 6 44 13.1 44 22 C44 30.9 35.5 38 25 38 C22.8 38 20.7 37.7 18.8 37.1 L10.5 42 L12.7 34.2 C8.5 31.3 6 27 6 22 C6 13.1 14.5 6 25 6 Z"
+        fill="url(#developmentMessageIconBg)"
+      />
+      <Path
+        d="M25 9 C33.8 9 41 14.8 41 22 C41 29.2 33.8 35 25 35 C22.6 35 20.3 34.6 18.2 33.8 L14.1 36.2 L15.2 31.8 C11.4 29.4 9 26 9 22 C9 14.8 16.2 9 25 9 Z"
+        fill="#FFFFFF"
+        opacity="0.35"
+      />
+      {[19, 25, 31].map((cx) => (
+        <Circle key={cx} cx={cx} cy="22" r="2.4" fill="#4F7FE5" />
       ))}
+    </Svg>
+  );
+}
+
+function DevelopmentLanguageMetricsCard({
+  contextPercent,
+  sentencePercent,
+}: {
+  contextPercent: number;
+  sentencePercent: number;
+}) {
+  return (
+    <View
+      className="relative overflow-visible rounded-3xl bg-white px-4 py-5"
+      style={REPORT_YELLOW_SHADOW_STYLE}
+    >
+      <View className="flex-row">
+        <DevelopmentLanguageMetricPane
+          accentClassName="bg-[#A7DD63]"
+          accentHex="#A7DD63"
+          description="대화 중 문법적으로 완전한 형태의 문장을 구사한 비율"
+          icon="✓"
+          percent={sentencePercent}
+          title="문장 완성도"
+        />
+
+        <View className="mx-3 w-px bg-black/10" />
+
+        <DevelopmentLanguageMetricPane
+          accentClassName="bg-[#F4CF4D]"
+          accentHex="#F4CF4D"
+          description="질문의 흐름과 상황을 이해하고 반응한 정도"
+          icon="!"
+          percent={contextPercent}
+          title="맥락 이해도"
+        />
+      </View>
+    </View>
+  );
+}
+
+function DevelopmentLanguageMetricPane({
+  accentClassName,
+  accentHex,
+  description,
+  icon,
+  percent,
+  title,
+}: {
+  accentClassName: string;
+  accentHex: string;
+  description: string;
+  icon: string;
+  percent: number;
+  title: string;
+}) {
+  const [showDescription, setShowDescription] = useState(false);
+  const feedback = getDevelopmentScoreFeedback(
+    percent,
+    title === '문장 완성도' ? 'sentence' : 'context',
+  );
+  const isSentenceMetric = title === '문장 완성도';
+  const feedbackBoxStyle = {
+    backgroundColor: isSentenceMetric
+      ? 'rgba(167, 221, 99, 0.18)'
+      : 'rgba(244, 207, 77, 0.2)',
+  } as const;
+  const feedbackTextStyle = {
+    color: isSentenceMetric ? '#6EB934' : '#D29B00',
+  } as const;
+
+  useEffect(() => {
+    if (!showDescription) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setShowDescription(false);
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [showDescription]);
+
+  return (
+    <View className="relative flex-1 items-center">
+      {showDescription ? (
+        <View className="absolute -top-16 left-0 z-20 w-40 rounded-3xl bg-white px-4 py-3 shadow-sm">
+          <View className="mb-1 flex-row items-center">
+            <Text className="flex-1 font-nanumExtraBold text-sm text-black">
+              {title}
+            </Text>
+            <Pressable
+              accessibilityLabel="설명 닫기"
+              accessibilityRole="button"
+              className="h-6 w-6 items-center justify-center rounded-full bg-background-gray"
+              hitSlop={6}
+              onPress={() => setShowDescription(false)}
+            >
+              <Text className="font-nanumExtraBold text-xs text-black/45">
+                ×
+              </Text>
+            </Pressable>
+          </View>
+          <Text className="font-nanumBold text-xs leading-5 text-black/60">
+            {description}
+          </Text>
+          <View className="absolute -bottom-2 left-10 h-4 w-4 rotate-45 bg-white" />
+        </View>
+      ) : null}
+      <View className="w-full">
+        <View className="mb-2 flex-row items-center">
+          <View
+            className={`mr-2 h-8 w-8 items-center justify-center rounded-full ${accentClassName}`}
+          >
+            <Text className="font-nanumExtraBold text-base text-white">
+              {icon}
+            </Text>
+          </View>
+          <Text className="flex-1 font-nanumExtraBold text-base text-black">
+            {title}
+          </Text>
+          <Pressable
+            accessibilityLabel={`${title} 설명 보기`}
+            accessibilityRole="button"
+            className="h-6 w-6 items-center justify-center rounded-full bg-background-gray"
+            hitSlop={6}
+            onPress={() => setShowDescription(true)}
+          >
+            <Text className="font-nanumExtraBold text-xs text-black/45">
+              ?
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <View className="mt-3">
+        <DevelopmentPercentDonut accentHex={accentHex} percent={percent} />
+      </View>
+
+      <View
+        className="mt-3 min-h-12 w-full rounded-2xl px-3 py-2"
+        style={feedbackBoxStyle}
+      >
+        <Text
+          className="text-center font-nanumBold text-xs leading-5"
+          style={feedbackTextStyle}
+        >
+          {feedback}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function DevelopmentPercentDonut({
+  accentHex,
+  percent,
+}: {
+  accentHex: string;
+  percent: number;
+}) {
+  const normalizedPercent = Math.max(0, Math.min(100, percent));
+  const radius = 34;
+  const strokeWidth = 10;
+  const circumference = 2 * Math.PI * radius;
+  const dashLength = (circumference * normalizedPercent) / 100;
+  const [integerPart, decimalPart = '0'] = normalizedPercent
+    .toFixed(1)
+    .split('.');
+
+  return (
+    <View className="items-center justify-center">
+      <Svg width={104} height={104} viewBox="0 0 104 104">
+        <Circle
+          cx="52"
+          cy="52"
+          r={radius}
+          stroke="#ECECEC"
+          strokeWidth={strokeWidth}
+          fill="none"
+        />
+        <G rotation="-90" origin="52, 52">
+          <Circle
+            cx="52"
+            cy="52"
+            r={radius}
+            stroke={accentHex}
+            strokeWidth={strokeWidth}
+            strokeDasharray={`${dashLength} ${circumference - dashLength}`}
+            strokeLinecap="round"
+            fill="none"
+          />
+        </G>
+      </Svg>
+      <View className="absolute flex-row items-end">
+        <Text
+          className="font-nanumExtraBold text-2xl"
+          style={{ color: accentHex }}
+        >
+          {integerPart}.
+        </Text>
+        <Text
+          className="mb-0.5 font-nanumExtraBold text-base"
+          style={{ color: accentHex }}
+        >
+          {decimalPart}%
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function getDevelopmentScoreFeedback(
+  percent: number,
+  type: 'sentence' | 'context',
+) {
+  const score = Math.max(0, Math.min(100, percent));
+
+  if (type === 'sentence') {
+    if (score >= 90) {
+      return '정확한 의도로 문장을 완성했어요.';
+    }
+    if (score >= 75) {
+      return '완전한 문장이 안정적으로 늘고 있어요.';
+    }
+    if (score >= 60) {
+      return '주어와 서술어를 맞추는 연습이 필요해요.';
+    }
+    return '짧은 문장을 함께 완성해보면 좋아요.';
+  }
+
+  if (score >= 90) {
+    return '질문에 간결하지만 적절히 답했어요.';
+  }
+  if (score >= 75) {
+    return '질문 흐름을 따라가며 반응하고 있어요.';
+  }
+  if (score >= 60) {
+    return '질문을 한 번 더 풀어 말하면 도움이 돼요.';
+  }
+  return '짧고 분명한 질문부터 확인해보면 좋아요.';
+}
+
+function DevelopmentSummaryCard({ lines }: { lines: string[] }) {
+  if (lines.length === 0) {
+    return null;
+  }
+
+  return (
+    <View
+      className="mt-5 rounded-3xl bg-white px-5 py-5"
+      style={REPORT_YELLOW_SHADOW_STYLE}
+    >
+      <View className="mb-4 flex-row items-center">
+        <Text className="mr-2 text-lg">💜</Text>
+        <Text className="font-nanumExtraBold text-lg text-profile-purple">
+          이번 주 성장 요약
+        </Text>
+      </View>
+      <View className="rounded-2xl bg-white px-4 py-4">
+        {lines.slice(0, 3).map((line, index) => (
+          <View
+            key={`${line}-${index}`}
+            className={index === 0 ? 'flex-row' : 'mt-3 flex-row'}
+          >
+            <View className="mr-3 h-6 w-6 items-center justify-center rounded-full bg-profile-purple/30">
+              <Text className="font-nanumExtraBold text-xs text-profile-purple">
+                {index + 1}
+              </Text>
+            </View>
+            <Text className="flex-1 font-nanumBold text-sm leading-6 text-profile-purple">
+              {line.replace(/^\d+\s*/, '')}
+            </Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }

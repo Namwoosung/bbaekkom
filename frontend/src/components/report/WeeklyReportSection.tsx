@@ -95,6 +95,13 @@ const REPORT_YELLOW_SHADOW_STYLE = {
   shadowRadius: 14,
 } as const;
 
+const WORD_CARD_MASCOT_IMAGE_STYLE = {
+  bottom: -160,
+  height: 320,
+  right: -15,
+  width: 330,
+} as const;
+
 const COVER_STAT_VALUE_POSITION_BY_VARIANT = {
   chat: {
     left: 16,
@@ -327,20 +334,23 @@ function WeeklyReportSection({
                       />
                     }
                   />
-                  <View className="mt-1 min-h-36 rounded-3xl bg-background-warm/30">
-                    <WordCloud
-                      words={
-                        Array.isArray(report.keywords.topWords)
-                          ? report.keywords.topWords
-                          : []
-                      }
+                  <View className="relative mt-1 min-h-36 overflow-visible rounded-3xl">
+                    <Image
+                      source={MASCOT_TEACHER_REPORT_IMAGE}
+                      className="absolute"
+                      resizeMode="contain"
+                      style={WORD_CARD_MASCOT_IMAGE_STYLE}
                     />
+                    <View className="relative z-10">
+                      <WordCloud
+                        words={
+                          Array.isArray(report.keywords.topWords)
+                            ? report.keywords.topWords
+                            : []
+                        }
+                      />
+                    </View>
                   </View>
-                  <Image
-                    source={MASCOT_TEACHER_REPORT_IMAGE}
-                    className="absolute -bottom-8 left-0 right-0 h-40 w-full"
-                    resizeMode="contain"
-                  />
                 </View>
 
                 <View

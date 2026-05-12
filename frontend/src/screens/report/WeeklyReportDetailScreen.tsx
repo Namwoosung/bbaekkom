@@ -45,7 +45,7 @@ function WeeklyReportDetailScreen({
       >
         <View className="w-full">
           {selectedProfileQuery.isLoading ? (
-            <WeeklyReportLoadingSkeleton />
+            <WeeklyReportLoadingSkeleton availableHeight={contentHeight} />
           ) : selectedProfileQuery.isError ? (
             <ReportStateCard
               title="프로필을 불러오지 못했어요"
@@ -65,7 +65,7 @@ function WeeklyReportDetailScreen({
               tone="error"
             />
           ) : weeklyQuery.isLoading ? (
-            <WeeklyReportLoadingSkeleton />
+            <WeeklyReportLoadingSkeleton availableHeight={contentHeight} />
           ) : weeklyQuery.isError ? (
             <ReportStateCard
               title="주간 리포트를 불러오지 못했어요"
@@ -73,12 +73,10 @@ function WeeklyReportDetailScreen({
               tone="error"
             />
           ) : report ? (
-            contentHeight > 0 ? (
-              <WeeklyReportSection
-                availableHeight={contentHeight}
-                report={report}
-              />
-            ) : null
+            <WeeklyReportSection
+              availableHeight={contentHeight}
+              report={report}
+            />
           ) : (
             <ReportStateCard
               title="주간 리포트가 없어요"

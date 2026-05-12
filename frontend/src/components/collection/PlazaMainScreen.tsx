@@ -163,7 +163,7 @@ function createPlazaCharacterLayouts(width: number, height: number) {
   const plazaTop = height * 0.49;
   const plazaBottom = height * 0.76;
   const plazaHeight = plazaBottom - plazaTop;
-  const spriteSize = 96;
+  const spriteSize = 112;
   const maxLeft = Math.max(0, width - spriteSize);
   const points = [
     { x: 0.5, y: 0.9 },

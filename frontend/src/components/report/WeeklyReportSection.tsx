@@ -938,10 +938,11 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
   const solutionIconStyle =
     isEducationGuide ? TABLE_OF_TOY_ICON_STYLE : TABLE_OF_CONVERSATION_ICON_STYLE;
   const guideTone = isEducationGuide
-    ? {
+      ? {
         dotColor: '#A78BFA',
         iconColor: '#8B6ED8',
         observationBackgroundColor: '#F3ECFF',
+        stepBackgroundColor: '#FAF7FF',
         shadowStyle: REPORT_PURPLE_SHADOW_STYLE,
         textColor: '#7C5DD6',
       }
@@ -949,6 +950,7 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
         dotColor: '#5BC7EC',
         iconColor: '#5C83D8',
         observationBackgroundColor: '#EAF8FD',
+        stepBackgroundColor: '#F5FCFE',
         shadowStyle: REPORT_BLUE_SHADOW_STYLE,
         textColor: '#3F6FCF',
       };
@@ -1027,12 +1029,15 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
                     </Text>
                   </View>
                   <View className="ml-2">
-                    <GuideToggleIcon />
+                    <GuideToggleIcon expanded={isExpanded} />
                   </View>
                 </Pressable>
 
                 {isExpanded ? (
-                  <View className="gap-3 border-t border-black/5 bg-background-base/20 px-4 pb-4 pt-3">
+                  <View
+                    className="gap-3 border-t border-black/5 px-5 pb-5 pt-4"
+                    style={{ backgroundColor: guideTone.stepBackgroundColor }}
+                  >
                     {step.details.map((detail, detailIndex) => {
                       const { label, body } = splitDetail(detail);
 
@@ -1041,17 +1046,19 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
                           key={`${step.step}-${detailIndex}-${detail}`}
                           className="flex-row"
                         >
-                          <View
-                            className="mr-2 mt-2 h-1.5 w-1.5 rounded-full"
-                            style={{ backgroundColor: guideTone.dotColor }}
-                          />
+                          <Text
+                            className="mr-3 w-5 font-nanumExtraBold text-sm leading-5"
+                            style={{ color: guideTone.textColor }}
+                          >
+                            {detailIndex + 1}.
+                          </Text>
                           <View className="flex-1">
                             {label ? (
-                              <Text className="font-nanumExtraBold text-sm text-black/70">
+                              <Text className="font-nanumExtraBold text-sm leading-5 text-black/75">
                                 {label}
                               </Text>
                             ) : null}
-                            <Text className="font-nanum text-sm leading-6 text-black/70">
+                            <Text className="mt-0.5 font-nanumBold text-xs leading-5 text-black/50">
                               {body}
                             </Text>
                           </View>
@@ -1111,10 +1118,10 @@ function GuideObservationLines({
   );
 }
 
-function GuideToggleIcon() {
+function GuideToggleIcon({ expanded }: { expanded: boolean }) {
   return (
     <Svg width={18} height={18} viewBox="0 0 18 18">
-      <Path d="M4 6.5 9 12l5-5.5Z" fill="#9CA3AF" />
+      <Path d={expanded ? 'M4 11.5 9 6l5 5.5Z' : 'M4 6.5 9 12l5-5.5Z'} fill="#9CA3AF" />
     </Svg>
   );
 }
@@ -1331,10 +1338,8 @@ function DevelopmentLanguageMetricsCard({
     >
       <View className="flex-row">
         <DevelopmentLanguageMetricPane
-          accentClassName="bg-[#A7DD63]"
           accentHex="#A7DD63"
           description="대화 중 문법적으로 완전한 형태의 문장을 구사한 비율"
-          icon="✓"
           percent={sentencePercent}
           title="문장 완성도"
         />
@@ -1342,10 +1347,8 @@ function DevelopmentLanguageMetricsCard({
         <View className="mx-3 w-px bg-black/10" />
 
         <DevelopmentLanguageMetricPane
-          accentClassName="bg-[#F4CF4D]"
           accentHex="#F4CF4D"
           description="질문의 흐름과 상황을 이해하고 반응한 정도"
-          icon="!"
           percent={contextPercent}
           title="맥락 이해도"
         />
@@ -1355,17 +1358,13 @@ function DevelopmentLanguageMetricsCard({
 }
 
 function DevelopmentLanguageMetricPane({
-  accentClassName,
   accentHex,
   description,
-  icon,
   percent,
   title,
 }: {
-  accentClassName: string;
   accentHex: string;
   description: string;
-  icon: string;
   percent: number;
   title: string;
 }) {
@@ -1424,13 +1423,6 @@ function DevelopmentLanguageMetricPane({
       ) : null}
       <View className="w-full">
         <View className="mb-2 flex-row items-center">
-          <View
-            className={`mr-2 h-8 w-8 items-center justify-center rounded-full ${accentClassName}`}
-          >
-            <Text className="font-nanumExtraBold text-base text-white">
-              {icon}
-            </Text>
-          </View>
           <Text className="flex-1 font-nanumExtraBold text-base text-black">
             {title}
           </Text>

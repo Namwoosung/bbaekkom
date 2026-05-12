@@ -13,11 +13,11 @@ function ReportStateCard({
     <View className="mt-5 items-center rounded-3xl bg-white px-5 py-10 shadow-sm">
       <CupCharacter size={92} />
       <Text
-        className={`mt-5 text-center text-2xl font-extrabold ${titleColor}`}
+        className={`mt-5 text-center font-nanumExtraBold text-2xl ${titleColor}`}
       >
         {title}
       </Text>
-      <Text className="mt-3 text-center text-base font-bold leading-6 text-black/50">
+      <Text className="mt-3 text-center font-nanumBold text-base leading-6 text-black/50">
         {description}
       </Text>
     </View>

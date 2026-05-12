@@ -13,6 +13,7 @@ import {
 import type {
   NativeScrollEvent,
   NativeSyntheticEvent,
+  ImageSourcePropType,
   StyleProp,
   ViewStyle,
 } from 'react-native';
@@ -50,6 +51,9 @@ const REPORT_COVER_BACKGROUND_IMAGE = require('../../assets/images/report/backgr
 const REPORT_COVER_HIGHLIGHT_IMAGE = require('../../assets/images/report/highlights.webp');
 const REPORT_CHAT_COUNT_CARD_IMAGE = require('../../assets/images/report/chat-count-card.webp');
 const REPORT_CHAT_TIME_CARD_IMAGE = require('../../assets/images/report/chat-time-card.webp');
+const MASCOT_TEACHER_REPORT_IMAGE = require('../../assets/images/mascot/mascot-teacher-report.webp');
+const REPORT_MESSAGE_IMAGE = require('../../assets/images/report/message.webp');
+const REPORT_MESSAGE2_IMAGE = require('../../assets/images/report/message2.webp');
 
 const REPORT_COVER_TITLE_FONT = Platform.select({
   ios: 'Cafe24 Ssurround OTF Bold',
@@ -83,6 +87,14 @@ const COVER_STAT_VALUE_TEXT_STYLE = {
   lineHeight: 33,
 } as const;
 
+const REPORT_YELLOW_SHADOW_STYLE = {
+  elevation: 8,
+  shadowColor: '#FEDA33',
+  shadowOffset: { width: 0, height: 0 },
+  shadowOpacity: 0.42,
+  shadowRadius: 14,
+} as const;
+
 const COVER_STAT_VALUE_POSITION_BY_VARIANT = {
   chat: {
     left: 16,
@@ -109,7 +121,7 @@ const EMOTION_COLOR_CLASSES = [
 
 function SummaryLines({
   lines,
-  textClassName = 'font-regular text-base leading-6 text-black/70',
+  textClassName = 'font-nanum text-base leading-6 text-black/70',
 }: {
   lines: string[];
   textClassName?: string;
@@ -122,7 +134,7 @@ function SummaryLines({
     <View className="gap-2">
       {lines.map((line, index) => (
         <View key={`${line}-${index}`} className="flex-row">
-          <Text className="mr-2 text-sm font-extrabold leading-6 text-black/30">
+          <Text className="mr-2 font-nanumExtraBold text-sm leading-6 text-black/30">
             {index + 1}
           </Text>
           <Text className={`flex-1 ${textClassName}`}>{line}</Text>
@@ -217,8 +229,7 @@ function WeeklyReportSection({
       ];
   const pages = [
     { key: 'cover', title: '표지' },
-    { key: 'keywords', title: '이번 주 단어' },
-    { key: 'emotion', title: '감정 흐름' },
+    { key: 'words-emotion', title: '마음 들여다보기' },
     { key: 'development', title: '발달 기록' },
     ...guidePages,
   ];
@@ -293,23 +304,98 @@ function WeeklyReportSection({
             currentPage={currentPage}
             scrollX={scrollX}
           >
-            <ReportPageShell pageSizeStyle={pageSizeStyle} title="이번 주 단어">
-              <View className="mt-5 min-h-48">
-                <WordCloud
-                  words={
-                    Array.isArray(report.keywords.topWords)
-                      ? report.keywords.topWords
-                      : []
-                  }
+            <ReportPageShell
+              pageSizeStyle={pageSizeStyle}
+              title="마음 들여다보기"
+              contentClassName="mt-1 flex-1"
+            >
+              <ScrollView
+                className="-mx-1"
+                contentContainerClassName="px-1 pb-4"
+                showsVerticalScrollIndicator={false}
+              >
+                <View
+                  className="overflow-visible rounded-3xl bg-white px-4 pb-16 pt-4"
+                  style={REPORT_YELLOW_SHADOW_STYLE}
+                >
+                  <ReportContentSectionTitle
+                    iconSource={REPORT_MESSAGE_IMAGE}
+                    title="아이가 자주 사용한 단어"
+                    subtitle={
+                      <WeeklyWordCountBadge
+                        count={report.keywords.totalWordSpoken}
+                      />
+                    }
+                  />
+                  <View className="mt-1 min-h-36 rounded-3xl bg-background-warm/30">
+                    <WordCloud
+                      words={
+                        Array.isArray(report.keywords.topWords)
+                          ? report.keywords.topWords
+                          : []
+                      }
+                    />
+                  </View>
+                  <Image
+                    source={MASCOT_TEACHER_REPORT_IMAGE}
+                    className="absolute -bottom-8 left-0 right-0 h-40 w-full"
+                    resizeMode="contain"
+                  />
+                </View>
+
+                <View
+                  className="mt-8 rounded-3xl bg-white px-4 py-5"
+                  style={REPORT_YELLOW_SHADOW_STYLE}
+                >
+                  <ReportContentSectionTitle
+                    iconSource={REPORT_MESSAGE2_IMAGE}
+                    title="이번 주 아이의 감정 TOP 3"
+                    subtitle="모든 발화를 분석한 감정 점수예요"
+                  />
+                  <View className="mt-4 flex-row items-center">
+                    <EmotionDonut scores={emotionScores} />
+                    <View className="ml-5 flex-1 gap-2">
+                      {emotionScores.slice(0, 3).map((emotion, index) => (
+                        <View key={emotion.emotionName}>
+                          <View className="mb-1 flex-row items-center">
+                            <View className="flex-row items-center">
+                              <View
+                                className={`mr-2 h-3 w-3 rounded-full ${
+                                  EMOTION_COLOR_CLASSES[
+                                    index % EMOTION_COLOR_CLASSES.length
+                                  ]
+                                }`}
+                              />
+                              <Text className="font-nanumBold text-sm text-black">
+                                {formatEmotionName(emotion.emotionName)}
+                              </Text>
+                            </View>
+                          </View>
+                          <View className="flex-row items-center">
+                            <View className="flex-1">
+                              <EmotionBar
+                                color={
+                                  EMOTION_COLORS[index % EMOTION_COLORS.length]
+                                }
+                                score={emotion.score}
+                              />
+                            </View>
+                            <Text className="ml-3 min-w-10 -translate-x-2 text-right font-nanumBold text-sm text-black/50">
+                              {formatEmotionPercent(emotion.score)}
+                            </Text>
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                </View>
+
+                <EmotionSummaryStrip
+                  lines={getSummaryLines(report.emotionState.emotionSummary)}
                 />
-              </View>
-              <Text className="mt-4 text-center text-sm font-bold text-black/50">
-                이번 주 총 {report.keywords.totalWordSpoken}개의 단어를
-                사용했어요
-              </Text>
+              </ScrollView>
             </ReportPageShell>
           </WeeklyReportPage>
-
           <WeeklyReportPage
             index={2}
             pageHeight={pageHeight}
@@ -319,65 +405,8 @@ function WeeklyReportSection({
             currentPage={currentPage}
             scrollX={scrollX}
           >
-            <ReportPageShell pageSizeStyle={pageSizeStyle} title="감정 흐름">
-              <Text className="mt-1 text-sm font-bold text-black/50">
-                모든 발화를 분석한 감정 점수예요
-              </Text>
-              <View className="mt-5 flex-row items-center">
-                <EmotionDonut scores={emotionScores} />
-                <View className="ml-5 flex-1 gap-3">
-                  {emotionScores.map((emotion, index) => (
-                    <View key={emotion.emotionName}>
-                      <View className="mb-1 flex-row items-center">
-                        <View className="flex-row items-center">
-                          <View
-                            className={`mr-2 h-3 w-3 rounded-full ${
-                              EMOTION_COLOR_CLASSES[
-                                index % EMOTION_COLOR_CLASSES.length
-                              ]
-                            }`}
-                          />
-                          <Text className="text-sm font-bold text-black">
-                            {formatEmotionName(emotion.emotionName)}
-                          </Text>
-                        </View>
-                      </View>
-                      <View className="flex-row items-center">
-                        <View className="flex-1">
-                          <EmotionBar
-                            color={
-                              EMOTION_COLORS[index % EMOTION_COLORS.length]
-                            }
-                            score={emotion.score}
-                          />
-                        </View>
-                        <Text className="ml-3 min-w-10 -translate-x-2 text-right text-sm font-bold text-black/50">
-                          {formatEmotionPercent(emotion.score)}
-                        </Text>
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              </View>
-              <View className="mt-8 rounded-2xl bg-background-base px-4 py-4">
-                <SummaryLines
-                  lines={getSummaryLines(report.emotionState.emotionSummary)}
-                />
-              </View>
-            </ReportPageShell>
-          </WeeklyReportPage>
-
-          <WeeklyReportPage
-            index={3}
-            pageHeight={pageHeight}
-            pageSizeStyle={pageSizeStyle}
-            pagerWidth={pagerWidth}
-            reportCardWidth={reportCardWidth}
-            currentPage={currentPage}
-            scrollX={scrollX}
-          >
             <ReportPageShell pageSizeStyle={pageSizeStyle} title="발달 기록">
-              <Text className="mt-1 text-sm font-bold text-black/50">
+              <Text className="mt-1 font-nanumBold text-sm text-black/50">
                 전문적인 언어 발달 지표를 기준으로 측정했어요
               </Text>
               <DevelopmentBars report={report} />
@@ -394,7 +423,7 @@ function WeeklyReportSection({
           {guidePages.map((page, pageIndex) => (
             <WeeklyReportPage
               key={page.key}
-              index={pageIndex + 4}
+              index={pageIndex + 3}
               pageHeight={pageHeight}
               pageSizeStyle={pageSizeStyle}
               pagerWidth={pagerWidth}
@@ -403,14 +432,14 @@ function WeeklyReportSection({
               scrollX={scrollX}
             >
               <ReportPageShell pageSizeStyle={pageSizeStyle} title={page.title}>
-                <Text className="mt-1 text-sm font-bold text-black/50">
+                <Text className="mt-1 font-nanumBold text-sm text-black/50">
                   {page.subtitle}
                 </Text>
                 {pageIndex === 0 && parentingSummary ? (
                   <View className="mt-5 rounded-2xl bg-background-base px-4 py-4">
                     <View className="mb-2 flex-row items-center gap-1.5">
                       <View className="h-1.5 w-1.5 rounded-full bg-primary" />
-                      <Text className="text-xs font-extrabold text-black/40">
+                      <Text className="font-nanumExtraBold text-xs text-black/40">
                         가이드 요약
                       </Text>
                     </View>
@@ -488,7 +517,7 @@ function WeeklyReportCover({
       </View>
 
       <View className="mt-6">
-        <Text className="text-xl font-extrabold text-black/60">
+        <Text className="font-nanumExtraBold text-xl text-black/60">
           {formatPeriod(report.periodStartDate, report.periodEndDate)}
         </Text>
         <View className="mt-4 h-28 w-full overflow-visible">
@@ -633,10 +662,12 @@ function WeeklyReportPage({
 
 function ReportPageShell({
   children,
+  contentClassName = 'mt-5 flex-1',
   pageSizeStyle,
   title,
 }: {
   children: ReactNode;
+  contentClassName?: string;
   pageSizeStyle: StyleProp<ViewStyle>;
   title: string;
 }) {
@@ -645,11 +676,99 @@ function ReportPageShell({
       className="overflow-hidden rounded-3xl bg-white px-5 py-5 shadow-sm"
       style={pageSizeStyle}
     >
-      <View className="mb-5">
-        <Text className="text-xl font-extrabold text-black">{title}</Text>
-      </View>
+      <ReportPageTitle title={title} />
 
-      <View className="mt-5">{children}</View>
+      <View className={contentClassName}>{children}</View>
+    </View>
+  );
+}
+
+function ReportPageTitle({ title }: { title: string }) {
+  return (
+    <View className="mb-3 items-center">
+      <View className="items-center">
+        <View className="flex-row items-center justify-center gap-2">
+          <Text className="text-xl">🌱</Text>
+          <Text className="font-nanumExtraBold text-2xl text-black">
+            {title}
+          </Text>
+          <Text className="text-xl">🌱</Text>
+        </View>
+        <View className="mt-3 h-1 w-40 rounded-full bg-primary/20">
+          <View className="h-1 w-24 self-center rounded-full bg-primary" />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function ReportContentSectionTitle({
+  iconSource,
+  subtitle,
+  title,
+}: {
+  iconSource: ImageSourcePropType;
+  subtitle?: ReactNode;
+  title: string;
+}) {
+  return (
+    <View className="flex-row items-center">
+      <Image
+        source={iconSource}
+        className="mr-3 h-14 w-14"
+        resizeMode="contain"
+      />
+      <View className="flex-1">
+        <Text className="text-left font-nanumExtraBold text-lg text-black">
+          {title}
+        </Text>
+        {typeof subtitle === 'string' ? (
+          <Text className="mt-1 font-nanumBold text-sm text-black/50">
+            {subtitle}
+          </Text>
+        ) : (
+          subtitle
+        )}
+      </View>
+    </View>
+  );
+}
+
+function WeeklyWordCountBadge({ count }: { count: number }) {
+  return (
+    <Text className="mt-1 font-nanumBold text-sm text-black/50">
+      이번 주 총{' '}
+      <Text className="font-nanumExtraBold text-base text-info">{count}개</Text>
+      의 단어를 사용했어요
+    </Text>
+  );
+}
+function EmotionSummaryStrip({ lines }: { lines: string[] }) {
+  const summaryLines = lines.slice(0, 3);
+
+  if (summaryLines.length === 0) {
+    return null;
+  }
+
+  return (
+    <View className="mt-5 rounded-3xl bg-background-yellow px-4 py-4 shadow-sm">
+      <View className="flex-row items-stretch">
+        {summaryLines.map((line, index) => (
+          <View
+            key={`${line}-${index}`}
+            className="flex-1 flex-row items-center"
+          >
+            <View className="flex-1 px-2">
+              <Text className="text-center font-nanumBold text-sm leading-6 text-black/70">
+                {line.replace(/^\d+\s*/, '')}
+              </Text>
+            </View>
+            {index < summaryLines.length - 1 ? (
+              <View className="h-full w-px bg-black/10" />
+            ) : null}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -670,7 +789,7 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
     <View className="rounded-3xl bg-background-base p-5">
       <View className="mb-5 flex-row items-center gap-2">
         <View className={`h-5 w-1.5 rounded-full ${badgeBg}`} />
-        <Text className="text-[17px] font-extrabold text-black">
+        <Text className="font-nanumExtraBold text-[17px] text-black">
           {getGuideLabel(guide.category)} 솔루션
         </Text>
       </View>
@@ -679,13 +798,13 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
         <View className="mb-5 rounded-2xl bg-white px-4 py-3.5 shadow-sm">
           <View className="mb-2 flex-row items-center">
             <View className="mr-1.5 h-1.5 w-1.5 rounded-full bg-primary" />
-            <Text className="text-xs font-extrabold text-black/40">
+            <Text className="font-nanumExtraBold text-xs text-black/40">
               관찰된 모습
             </Text>
           </View>
           <SummaryLines
             lines={getSummaryLines(content.observation)}
-            textClassName="font-bold text-sm leading-6 text-black/80"
+            textClassName="font-nanumBold text-sm leading-6 text-black/80"
           />
         </View>
       ) : null}
@@ -704,24 +823,24 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
                   className="flex-row items-center px-4 py-4"
                 >
                   <View className="mr-3 h-6 w-6 items-center justify-center rounded-full bg-primary">
-                    <Text className="text-xs font-extrabold text-black">
+                    <Text className="font-nanumExtraBold text-xs text-black">
                       {step.step}
                     </Text>
                   </View>
                   <View className="flex-1 flex-row flex-wrap items-center gap-x-2 gap-y-1">
-                    <Text className="text-[15px] font-extrabold text-black">
+                    <Text className="font-nanumExtraBold text-[15px] text-black">
                       {step.title}
                     </Text>
                     {step.action ? (
                       <View className="rounded-md bg-black/5 px-1.5 py-0.5">
-                        <Text className="text-[10px] font-extrabold text-black/50">
+                        <Text className="font-nanumExtraBold text-[10px] text-black/50">
                           {step.action}
                         </Text>
                       </View>
                     ) : null}
                   </View>
                   <View className="ml-2">
-                    <Text className="text-[10px] font-bold text-black/30">
+                    <Text className="font-nanumBold text-[10px] text-black/30">
                       {isExpanded ? '▲' : '▼'}
                     </Text>
                   </View>
@@ -742,11 +861,11 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
                           />
                           <View className="flex-1">
                             {label ? (
-                              <Text className="text-sm font-extrabold text-black/70">
+                              <Text className="font-nanumExtraBold text-sm text-black/70">
                                 {label}
                               </Text>
                             ) : null}
-                            <Text className="font-regular text-sm leading-6 text-black/70">
+                            <Text className="font-nanum text-sm leading-6 text-black/70">
                               {body}
                             </Text>
                           </View>
@@ -884,19 +1003,19 @@ function DevelopmentBars({ report }: DevelopmentBarsProps) {
             <View className="flex-1 pr-4">
               <View className="mb-1 flex-row items-center gap-1.5">
                 <View className={`h-2 w-2 rounded-full ${m.barColor}`} />
-                <Text className="text-[15px] font-extrabold text-black">
+                <Text className="font-nanumExtraBold text-[15px] text-black">
                   {m.title}
                 </Text>
               </View>
-              <Text className="font-regular text-sm leading-5 text-black/50">
+              <Text className="font-nanum text-sm leading-5 text-black/50">
                 {m.desc}
               </Text>
             </View>
             <View className="items-end">
-              <Text className="text-lg font-extrabold text-black">
+              <Text className="font-nanumExtraBold text-lg text-black">
                 {m.valueStr}
               </Text>
-              <Text className="mt-0.5 text-xs font-bold text-black/40">
+              <Text className="mt-0.5 font-nanumBold text-xs text-black/40">
                 {m.subValueStr}
               </Text>
             </View>

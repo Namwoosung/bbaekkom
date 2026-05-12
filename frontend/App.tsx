@@ -15,7 +15,7 @@ import { initializeGoogleSignIn } from './src/lib/google';
 import { initializeKakao } from './src/lib/kakao';
 import LoginScreen from './src/screens/auth/LoginScreen';
 import CollectionScreen from './src/screens/collection/CollectionScreen';
-import ConversationScreen from './src/screens/conversation/ConversationScreen';
+import ConversationScreen from './src/hooks/conversation/ConversationScreen';
 import HomeScreen from './src/screens/home/HomeScreen';
 import ObjectInAppCameraScreen from './src/screens/object-photo/ObjectInAppCameraScreen';
 import ObjectPhotoConfirmScreen from './src/screens/object-photo/ObjectPhotoConfirmScreen';

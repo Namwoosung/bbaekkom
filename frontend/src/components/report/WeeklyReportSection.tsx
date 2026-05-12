@@ -13,6 +13,7 @@ import {
 import type {
   NativeScrollEvent,
   NativeSyntheticEvent,
+  ImageStyle,
   ImageSourcePropType,
   StyleProp,
   ViewStyle,
@@ -59,14 +60,20 @@ const REPORT_COVER_BACKGROUND_IMAGE = require('../../assets/images/report/backgr
 const REPORT_COVER_HIGHLIGHT_IMAGE = require('../../assets/images/report/highlights.webp');
 const REPORT_CHAT_COUNT_CARD_IMAGE = require('../../assets/images/report/chat-count-card.webp');
 const REPORT_CHAT_TIME_CARD_IMAGE = require('../../assets/images/report/chat-time-card.webp');
+const BEAR_BOOK_IMAGE = require('../../assets/images/mascot/bear-book.webp');
 const HAPPY_BBAEKKOM_IMAGE = require('../../assets/images/mascot/happy_bbaekkom.webp');
+const MASCOT_FIRE_WAVE_IMAGE = require('../../assets/images/mascot/mascot-fire-wave.webp');
 const MASCOT_TEACHER_REPORT_IMAGE = require('../../assets/images/mascot/mascot-teacher-report.webp');
-const REPORT_MESSAGE_IMAGE = require('../../assets/images/report/message.webp');
-const REPORT_MESSAGE2_IMAGE = require('../../assets/images/report/message2.webp');
 const REPORT_BEAR_PIN_IMAGE = require('../../assets/images/report/bear-pin.webp');
 const REPORT_SITUATION_IMAGE = require('../../assets/images/report/situation.webp');
 const REPORT_EXPRESSION_OF_EMOTION_IMAGE = require('../../assets/images/report/expression-of-emotion.webp');
 const REPORT_FEELING_OF_NEED_IMAGE = require('../../assets/images/report/feeling-of-need.webp');
+const REPORT_TABLE_OF_CONVERSATION_IMAGE = require('../../assets/images/report/table-of-conversation.webp');
+const REPORT_TABLE_OF_EMOTION_IMAGE = require('../../assets/images/report/table-of-emotion.webp');
+const REPORT_TABLE_OF_EXPRESSION_IMAGE = require('../../assets/images/report/table-of-expression.webp');
+const REPORT_TABLE_OF_GROWTH_IMAGE = require('../../assets/images/report/table-of-growth.webp');
+const REPORT_TABLE_OF_TOY_IMAGE = require('../../assets/images/report/table-of-toy.webp');
+const REPORT_TABLE_OF_WORD_IMAGE = require('../../assets/images/report/table-of-word.webp');
 
 const REPORT_COVER_TITLE_FONT = Platform.select({
   ios: 'Cafe24 Ssurround OTF Bold',
@@ -115,6 +122,61 @@ const WORD_CARD_MASCOT_IMAGE_STYLE = {
   width: 350,
 } as const;
 
+const GUIDE_SUMMARY_BEAR_BOOK_IMAGE_STYLE = {
+  bottom: -20,
+  height: 134,
+  right: -20,
+  width: 134,
+} as const;
+
+const GUIDE_SUMMARY_FIRE_IMAGE_STYLE = {
+  height: 58,
+  left: -10,
+  top: -2,
+  width: 58,
+  zIndex: 10,
+} as const;
+
+const TABLE_OF_WORD_ICON_STYLE = {
+  height: 54,
+  marginRight: 7,
+  transform: [{ translateX: 0 }, { translateY: 0 }, { scaleX: 0.95 }],
+  width: 56,
+} as const;
+
+const TABLE_OF_EMOTION_ICON_STYLE = {
+  height: 54,
+  marginRight: 7,
+  transform: [{ translateX: 0 }, { translateY: 0 }, { scaleX: 0.95 }],
+  width: 56,
+} as const;
+
+const TABLE_OF_CONVERSATION_ICON_STYLE = {
+  height: 50,
+  marginRight: 7,
+  transform: [{ translateX: 0 }, { translateY: 0 }],
+  width: 50,
+} as const;
+
+const TABLE_OF_TOY_ICON_STYLE = {
+  height: 50,
+  marginRight: 7,
+  transform: [{ translateX: 0 }, { translateY: 0 }],
+  width: 50,
+} as const;
+
+const TABLE_OF_EXPRESSION_ICON_STYLE = {
+  height: 54,
+  transform: [{ translateX: 0 }, { translateY: -8 }],
+  width: 56,
+} as const;
+
+const TABLE_OF_GROWTH_ICON_STYLE = {
+  height: 47,
+  transform: [{ translateX: 0 }, { translateY: 0 }],
+  width: 47,
+} as const;
+
 const DEVELOPMENT_HAPPY_BBAEKKOM_IMAGE_STYLE = {
   height: 150,
   right: -8,
@@ -151,31 +213,6 @@ const EMOTION_SUMMARY_IMAGE_BY_INDEX = [
   REPORT_EXPRESSION_OF_EMOTION_IMAGE,
   REPORT_FEELING_OF_NEED_IMAGE,
 ] as const;
-
-function SummaryLines({
-  lines,
-  textClassName = 'font-nanum text-base leading-6 text-black/70',
-}: {
-  lines: string[];
-  textClassName?: string;
-}) {
-  if (lines.length === 0) {
-    return null;
-  }
-
-  return (
-    <View className="gap-2">
-      {lines.map((line, index) => (
-        <View key={`${line}-${index}`} className="flex-row">
-          <Text className="mr-2 font-nanumExtraBold text-sm leading-6 text-black/30">
-            {index + 1}
-          </Text>
-          <Text className={`flex-1 ${textClassName}`}>{line}</Text>
-        </View>
-      ))}
-    </View>
-  );
-}
 
 function WeeklyReportSection({
   availableHeight = 0,
@@ -352,7 +389,8 @@ function WeeklyReportSection({
                   style={REPORT_YELLOW_SHADOW_STYLE}
                 >
                   <ReportContentSectionTitle
-                    iconSource={REPORT_MESSAGE_IMAGE}
+                    iconSource={REPORT_TABLE_OF_WORD_IMAGE}
+                    iconStyle={TABLE_OF_WORD_ICON_STYLE}
                     title="아이가 자주 사용한 단어"
                     subtitle={
                       <WeeklyWordCountBadge
@@ -384,7 +422,8 @@ function WeeklyReportSection({
                   style={REPORT_YELLOW_SHADOW_STYLE}
                 >
                   <ReportContentSectionTitle
-                    iconSource={REPORT_MESSAGE2_IMAGE}
+                    iconSource={REPORT_TABLE_OF_EMOTION_IMAGE}
+                    iconStyle={TABLE_OF_EMOTION_ICON_STYLE}
                     title="이번 주 아이의 감정 TOP 3"
                     subtitle="모든 발화를 분석한 감정 점수예요"
                   />
@@ -474,25 +513,22 @@ function WeeklyReportSection({
               scrollX={scrollX}
             >
               <ReportPageShell pageSizeStyle={pageSizeStyle} title={page.title}>
-                <Text className="mt-1 font-nanumBold text-sm text-black/50">
-                  {page.subtitle}
-                </Text>
-                {pageIndex === 0 && parentingSummary ? (
-                  <View className="mt-5 rounded-2xl bg-background-base px-4 py-4">
-                    <View className="mb-2 flex-row items-center gap-1.5">
-                      <View className="h-1.5 w-1.5 rounded-full bg-primary" />
-                      <Text className="font-nanumExtraBold text-xs text-black/40">
-                        가이드 요약
-                      </Text>
+                <ScrollView
+                  className="-mx-1"
+                  contentContainerClassName="px-1 pb-20"
+                  showsVerticalScrollIndicator={false}
+                >
+                  {parentingSummary ? (
+                    <GuideSummaryCard
+                      lines={getSummaryLines(parentingSummary)}
+                    />
+                  ) : null}
+                  {page.guide ? (
+                    <View className={parentingSummary ? 'mt-5' : ''}>
+                      <ParentingGuideCard guide={page.guide} />
                     </View>
-                    <SummaryLines lines={getSummaryLines(parentingSummary)} />
-                  </View>
-                ) : null}
-                {page.guide ? (
-                  <View className="mt-5">
-                    <ParentingGuideCard guide={page.guide} />
-                  </View>
-                ) : null}
+                  ) : null}
+                </ScrollView>
               </ReportPageShell>
             </WeeklyReportPage>
           ))}
@@ -704,7 +740,7 @@ function WeeklyReportPage({
 
 function ReportPageShell({
   children,
-  contentClassName = 'mt-5 flex-1',
+  contentClassName = 'mt-1 flex-1',
   pageSizeStyle,
   title,
 }: {
@@ -745,10 +781,12 @@ function ReportPageTitle({ title }: { title: string }) {
 }
 
 function ReportContentSectionTitle({
+  iconStyle,
   iconSource,
   subtitle,
   title,
 }: {
+  iconStyle?: ImageStyle;
   iconSource: ImageSourcePropType;
   subtitle?: ReactNode;
   title: string;
@@ -757,9 +795,8 @@ function ReportContentSectionTitle({
     <View className="flex-row items-center">
       <Image
         source={iconSource}
-        className="mr-3 h-14 w-14"
         resizeMode="contain"
-        style={{ transform: [{ scaleX: 0.95 }] }}
+        style={iconStyle}
       />
       <View className="flex-1">
         <Text className="text-left font-nanumExtraBold text-lg text-black">
@@ -823,38 +860,108 @@ function EmotionSummaryStrip({ lines }: { lines: string[] }) {
   );
 }
 
+function GuideSummaryCard({ lines }: { lines: string[] }) {
+  if (lines.length === 0) {
+    return null;
+  }
+
+  return (
+    <View
+      className="relative overflow-visible rounded-3xl px-5 py-5"
+      style={{ backgroundColor: 'rgba(255, 247, 219, 0.76)' }}
+    >
+      <Image
+        source={MASCOT_FIRE_WAVE_IMAGE}
+        className="absolute"
+        resizeMode="contain"
+        style={GUIDE_SUMMARY_FIRE_IMAGE_STYLE}
+      />
+      <Image
+        source={BEAR_BOOK_IMAGE}
+        className="absolute"
+        resizeMode="contain"
+        style={GUIDE_SUMMARY_BEAR_BOOK_IMAGE_STYLE}
+      />
+      <View className="mb-2 ml-12 flex-row items-center">
+        <Text className="font-nanumExtraBold text-lg text-black">
+          가이드 요약
+        </Text>
+      </View>
+
+      <View className="-mt-1 ml-11 -translate-x-px">
+        {lines.slice(0, 3).map((line, index) => (
+          <View
+            key={`${line}-${index}`}
+            className={
+              index === 0 ? 'flex-row items-start' : 'mt-1 flex-row items-start'
+            }
+          >
+            <View className="mr-3 mt-2 h-2 w-2 rounded-full bg-[#F4CF4D]" />
+            <Text className="flex-1 font-nanumBold text-sm leading-5 text-black/70">
+              {line.replace(/^\d+\s*/, '')}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
   const content = normalizeGuideContent(guide.content);
   const [expandedStep, setExpandedStep] = useState<number | null>(null);
 
-  const isEducation = guide.category === 'EDUCATION';
-  const badgeBg = isEducation ? 'bg-button-pink' : 'bg-button-blue';
-  const dotBg = isEducation ? 'bg-button-pink' : 'bg-button-blue';
+  const solutionDescription =
+    guide.category === 'EDUCATION'
+      ? '아이의 성장을 돕는 교육 방법을 추천해드려요'
+      : '상황에 맞는 대화 방법을 추천해드려요';
+  const solutionTitle =
+    guide.category === 'EDUCATION' ? '놀이 한 스푼' : '대화 한 스푼';
+  const solutionIcon =
+    guide.category === 'EDUCATION'
+      ? REPORT_TABLE_OF_TOY_IMAGE
+      : REPORT_TABLE_OF_CONVERSATION_IMAGE;
+  const solutionIconStyle =
+    guide.category === 'EDUCATION'
+      ? TABLE_OF_TOY_ICON_STYLE
+      : TABLE_OF_CONVERSATION_ICON_STYLE;
 
   const toggleStep = (stepNumber: number) => {
     setExpandedStep((prev) => (prev === stepNumber ? null : stepNumber));
   };
 
   return (
-    <View className="rounded-3xl bg-background-base p-5">
-      <View className="mb-5 flex-row items-center gap-2">
-        <View className={`h-5 w-1.5 rounded-full ${badgeBg}`} />
-        <Text className="font-nanumExtraBold text-[17px] text-black">
-          {getGuideLabel(guide.category)} 솔루션
-        </Text>
+    <View
+      className="rounded-3xl bg-white p-5"
+      style={REPORT_YELLOW_SHADOW_STYLE}
+    >
+      <View className="mb-5 flex-row items-center">
+        <Image
+          source={solutionIcon}
+          resizeMode="contain"
+          style={solutionIconStyle}
+        />
+        <View className="flex-1">
+          <Text className="font-nanumExtraBold text-[17px] text-black">
+            {solutionTitle}
+          </Text>
+          <Text className="mt-1 font-nanumBold text-xs text-black/45">
+            {solutionDescription}
+          </Text>
+      </View>
+
       </View>
 
       {content.observation ? (
-        <View className="mb-5 rounded-2xl bg-white px-4 py-3.5 shadow-sm">
+        <View className="mb-3 rounded-2xl bg-button-blue/10 px-4 py-3.5">
           <View className="mb-2 flex-row items-center">
-            <View className="mr-1.5 h-1.5 w-1.5 rounded-full bg-primary" />
-            <Text className="font-nanumExtraBold text-xs text-black/40">
+            <GuideObservationEyeIcon />
+            <Text className="ml-2 font-nanumExtraBold text-sm text-[#3F6FCF]">
               관찰된 모습
             </Text>
           </View>
-          <SummaryLines
+          <GuideObservationLines
             lines={getSummaryLines(content.observation)}
-            textClassName="font-nanumBold text-sm leading-6 text-black/80"
           />
         </View>
       ) : null}
@@ -872,8 +979,8 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
                   onPress={() => toggleStep(step.step)}
                   className="flex-row items-center px-4 py-4"
                 >
-                  <View className="mr-3 h-6 w-6 items-center justify-center rounded-full bg-primary">
-                    <Text className="font-nanumExtraBold text-xs text-black">
+                  <View className="mr-3 h-6 w-6 items-center justify-center rounded-full bg-button-blue">
+                    <Text className="font-nanumExtraBold text-xs text-white">
                       {step.step}
                     </Text>
                   </View>
@@ -881,18 +988,9 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
                     <Text className="font-nanumExtraBold text-[15px] text-black">
                       {step.title}
                     </Text>
-                    {step.action ? (
-                      <View className="rounded-md bg-black/5 px-1.5 py-0.5">
-                        <Text className="font-nanumExtraBold text-[10px] text-black/50">
-                          {step.action}
-                        </Text>
-                      </View>
-                    ) : null}
                   </View>
                   <View className="ml-2">
-                    <Text className="font-nanumBold text-[10px] text-black/30">
-                      {isExpanded ? '▲' : '▼'}
-                    </Text>
+                    <GuideToggleIcon />
                   </View>
                 </Pressable>
 
@@ -907,7 +1005,7 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
                           className="flex-row"
                         >
                           <View
-                            className={`mr-2 mt-2 h-1.5 w-1.5 rounded-full ${dotBg}`}
+                            className="mr-2 mt-2 h-1.5 w-1.5 rounded-full bg-button-blue"
                           />
                           <View className="flex-1">
                             {label ? (
@@ -930,6 +1028,47 @@ function ParentingGuideCard({ guide }: ParentingGuideCardProps) {
         </View>
       ) : null}
     </View>
+  );
+}
+
+function GuideObservationEyeIcon() {
+  return (
+    <Svg width={22} height={16} viewBox="0 0 22 16">
+      <Path
+        d="M2 8C4.2 4.6 7.2 3 11 3s6.8 1.6 9 5c-2.2 3.4-5.2 5-9 5S4.2 11.4 2 8Z"
+        fill="#7EA7E8"
+        opacity={0.95}
+      />
+      <Circle cx="11" cy="8" r="3.2" fill="#FFFFFF" />
+      <Circle cx="11" cy="8" r="1.8" fill="#5C83D8" />
+    </Svg>
+  );
+}
+
+function GuideObservationLines({ lines }: { lines: string[] }) {
+  if (lines.length === 0) {
+    return null;
+  }
+
+  return (
+    <View className="gap-2">
+      {lines.map((line, index) => (
+        <View key={`${line}-${index}`} className="flex-row items-start">
+          <View className="mr-3 mt-2 h-2 w-2 rounded-full bg-button-blue" />
+          <Text className="flex-1 font-nanumBold text-sm leading-6 text-black/80">
+            {line.replace(/^\d+\s*/, '')}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function GuideToggleIcon() {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 18 18">
+      <Path d="M4 6.5 9 12l5-5.5Z" fill="#9CA3AF" />
+    </Svg>
   );
 }
 
@@ -1017,7 +1156,7 @@ function DevelopmentBars({ report }: DevelopmentBarsProps) {
       : null;
 
   return (
-    <View className="relative gap-5 pt-6">
+    <View className="relative gap-5 pt-1">
       <Image
         source={HAPPY_BBAEKKOM_IMAGE}
         className="absolute"
@@ -1030,7 +1169,11 @@ function DevelopmentBars({ report }: DevelopmentBarsProps) {
       >
         <View className="flex-row items-start">
           <View className="mr-3">
-            <DevelopmentMessageIcon />
+            <Image
+              source={REPORT_TABLE_OF_EXPRESSION_IMAGE}
+              resizeMode="contain"
+              style={TABLE_OF_EXPRESSION_ICON_STYLE}
+            />
           </View>
           <View className="flex-1">
             <View className="flex-row items-center">
@@ -1124,32 +1267,6 @@ function DevelopmentMluGauge({ percent }: { percent: number }) {
         }}
       />
     </View>
-  );
-}
-
-function DevelopmentMessageIcon() {
-  return (
-    <Svg width={50} height={50} viewBox="0 0 50 50">
-      <Defs>
-        <LinearGradient id="developmentMessageIconBg" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#EAF4FF" />
-          <Stop offset="0.55" stopColor="#9EC7FF" />
-          <Stop offset="1" stopColor="#5B8FF4" />
-        </LinearGradient>
-      </Defs>
-      <Path
-        d="M25 6 C35.5 6 44 13.1 44 22 C44 30.9 35.5 38 25 38 C22.8 38 20.7 37.7 18.8 37.1 L10.5 42 L12.7 34.2 C8.5 31.3 6 27 6 22 C6 13.1 14.5 6 25 6 Z"
-        fill="url(#developmentMessageIconBg)"
-      />
-      <Path
-        d="M25 9 C33.8 9 41 14.8 41 22 C41 29.2 33.8 35 25 35 C22.6 35 20.3 34.6 18.2 33.8 L14.1 36.2 L15.2 31.8 C11.4 29.4 9 26 9 22 C9 14.8 16.2 9 25 9 Z"
-        fill="#FFFFFF"
-        opacity="0.35"
-      />
-      {[19, 25, 31].map((cx) => (
-        <Circle key={cx} cx={cx} cy="22" r="2.4" fill="#4F7FE5" />
-      ))}
-    </Svg>
   );
 }
 
@@ -1404,7 +1521,11 @@ function DevelopmentSummaryCard({ lines }: { lines: string[] }) {
     >
       <View className="mb-3 flex-row items-center">
         <View className="mr-2">
-          <DevelopmentHeartIcon />
+          <Image
+            source={REPORT_TABLE_OF_GROWTH_IMAGE}
+            resizeMode="contain"
+            style={TABLE_OF_GROWTH_ICON_STYLE}
+          />
         </View>
         <Text className="font-nanumExtraBold text-lg text-[#5E4BA8]">
           이번 주 성장 요약
@@ -1429,31 +1550,6 @@ function DevelopmentSummaryCard({ lines }: { lines: string[] }) {
         </View>
       ))}
     </View>
-  );
-}
-
-function DevelopmentHeartIcon() {
-  return (
-    <Svg width={24} height={24} viewBox="0 0 24 24">
-      <Defs>
-        <LinearGradient id="developmentHeartGradient" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#C7B5FF" />
-          <Stop offset="0.5" stopColor="#9B6BE8" />
-          <Stop offset="1" stopColor="#7D3FC5" />
-        </LinearGradient>
-      </Defs>
-      <Path
-        d="M12 21 C8.5 17.9 4 14.6 4 9.8 C4 6.8 6.2 4.8 8.8 4.8 C10.2 4.8 11.3 5.5 12 6.5 C12.7 5.5 13.8 4.8 15.2 4.8 C17.8 4.8 20 6.8 20 9.8 C20 14.6 15.5 17.9 12 21 Z"
-        fill="url(#developmentHeartGradient)"
-      />
-      <Path
-        d="M8.6 6.8 C7.2 6.8 6.1 7.9 6.1 9.5"
-        stroke="#FFFFFF"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        opacity="0.45"
-      />
-    </Svg>
   );
 }
 
@@ -1531,7 +1627,6 @@ function normalizeGuideStep(
   return {
     step: Number.isFinite(Number(step.step)) ? Number(step.step) : 0,
     title: typeof step.title === 'string' ? step.title : '',
-    action: typeof step.action === 'string' ? step.action : '',
     details: Array.isArray(step.details)
       ? step.details.filter(
           (detail): detail is string => typeof detail === 'string',
@@ -1547,10 +1642,6 @@ function getGuideDescription(guide: unknown) {
 
   if (guide && typeof guide === 'object') {
     const guideRecord = guide as Record<string, unknown>;
-
-    if (typeof guideRecord.action === 'string') {
-      return guideRecord.action;
-    }
 
     if (Array.isArray(guideRecord.details)) {
       return guideRecord.details

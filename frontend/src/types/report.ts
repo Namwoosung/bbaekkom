@@ -51,7 +51,7 @@ export type ReportKeyword = {
 export type ParentingGuideStep = {
   step: number;
   title: string;
-  action: string;
+  action?: string;
   details: string[];
 };
 

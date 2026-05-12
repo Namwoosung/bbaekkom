@@ -12,11 +12,7 @@ function ProfileChip({
 }) {
   return (
     <View className="flex-row items-center">
-      <ProfileAvatar
-        colorTone={colorTone}
-        faceSize="small"
-        sizeClassName="h-12 w-12"
-      />
+      <ProfileAvatar colorTone={colorTone} faceSize="small" size={48} />
       <Text
         className="ml-4 flex-1 font-cafe text-2xl leading-8 text-black"
         numberOfLines={1}

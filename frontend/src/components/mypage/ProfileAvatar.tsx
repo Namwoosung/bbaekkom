@@ -84,14 +84,14 @@ const FACE_ICON_SIZE = {
     face3: { height: 58, width: 78 },
   },
   small: {
-    face1: { height: 28, width: 44 },
-    face2: { height: 34, width: 46 },
-    face3: { height: 34, width: 46 },
+    face1: { height: 23, width: 40 },
+    face2: { height: 32, width: 40 },
+    face3: { height: 32, width: 40 },
   },
 };
 
 function getScaledFaceSize(colorTone: ProfileColorTone, avatarSize: number) {
-  const width = Math.round(avatarSize * 0.86);
+  const width = Math.round(avatarSize * 0.82);
 
   switch (colorTone) {
     case 'blue':

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   View,
@@ -10,6 +9,7 @@ import {
 
 import { getRecentCharacter } from '../../api/character/getRecentCharacter';
 import ConversationLoadingScreen from '../../components/conversation/ConversationLoadingScreen';
+import LoadingIndicator from '../../components/common/LoadingIndicator';
 import NewFriendCard from '../../components/home/NewFriendCard';
 import ProfileChip from '../../components/home/ProfileChip';
 import RecentObjectCard from '../../components/home/RecentObjectCard';
@@ -134,9 +134,10 @@ function HomeScreen({
         </View>
 
         {recentCharacterQuery.isLoading ? (
-          <View className="flex-1 items-center justify-center">
-            <ActivityIndicator color="#FFD21E" size="large" />
-          </View>
+          <LoadingIndicator
+            className="flex-1"
+            label="최근 대화한 친구를 불러오는 중이에요."
+          />
         ) : (
           <ScrollView
             className="flex-1"

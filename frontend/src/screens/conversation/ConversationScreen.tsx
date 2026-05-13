@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Animated,
   Image,
@@ -45,6 +45,7 @@ import BubblePlayground, {
   type BubbleTarget,
 } from '../../components/conversation/BubblePlayground';
 import ConversationStage from '../../components/conversation/ConversationStage';
+import { ChatMessagesLoadingSkeleton } from '../../components/report/ReportLoadingSkeleton';
 import useCharacterStageMotion, {
   DEFAULT_FIELD_TOP_RATIO,
   DEFAULT_FIELD_BOTTOM_RATIO,
@@ -90,13 +91,13 @@ type ConversationScreenProps = {
 
 function ConversationScreen({ navigate }: ConversationScreenProps) {
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+  const queryClient = useQueryClient();
   const [isEndingConversation, setIsEndingConversation] = useState(false);
   const [isSendingVoice, setIsSendingVoice] = useState(false);
   const [isAwaitingAiResponse, setIsAwaitingAiResponse] = useState(false);
   const [isHistoryVisible, setIsHistoryVisible] = useState(false);
   const [isControlsLocked, setIsControlsLocked] = useState(true);
-  const [isPinVerifyModalVisible, setIsPinVerifyModalVisible] =
-    useState(false);
+  const [isPinVerifyModalVisible, setIsPinVerifyModalVisible] = useState(false);
   const [isVoiceMonitoringEnabled, setIsVoiceMonitoringEnabled] =
     useState(true);
   const [pin, setPin] = useState('');
@@ -217,7 +218,8 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       : isSpeechActive
         ? 'listening'
         : 'free';
-  const isThinking = (isSendingVoice || isAwaitingAiResponse) && !isCharacterSpeaking;
+  const isThinking =
+    (isSendingVoice || isAwaitingAiResponse) && !isCharacterSpeaking;
   const remainingSeconds =
     requestedTimerMinutes !== null && startedAt !== null
       ? Math.max(
@@ -747,14 +749,14 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     setIsPinVerifyModalVisible(true);
   }
 
-  async function verifyUnlockPin(completedPin: string) {
-    if (completedPin.length !== 4) {
+  async function verifyUnlockPin(pinToVerify: string) {
+    if (pinToVerify.length !== 4) {
       setPinErrorMessage('PIN 4자리를 입력해주세요.');
       return;
     }
 
     try {
-      await verifyPinMutation.mutateAsync({ pin: completedPin });
+      await verifyPinMutation.mutateAsync({ pin: pinToVerify });
       setIsControlsLocked(false);
       closePinVerifyModal();
     } catch {
@@ -803,7 +805,13 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         profileId,
         chatSessionId,
         accessToken,
-      }).catch(() => undefined);
+      })
+        .then(() =>
+          queryClient.invalidateQueries({
+            queryKey: ['recentCharacter', profileId],
+          }),
+        )
+        .catch(() => undefined);
       await Promise.all([
         runAnimatedTiming(endingFadeProgress, {
           duration: ENDING_FADE_OUT_ANIMATION_MS,
@@ -842,6 +850,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     isMonitoring,
     navigate,
     profileId,
+    queryClient,
     setErrorMessage,
     stopMonitoring,
   ]);
@@ -961,7 +970,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           </View>
         </View> */}
         {/* 여기까지가 임시 경계선 */}
-        
+
         <BubblePlayground
           enabled={isBubbleModeEnabled && !isEndingConversation}
           fieldTopRatio={DEFAULT_FIELD_TOP_RATIO}
@@ -1316,6 +1325,8 @@ function ConversationHistoryModal({
       onLoadMore();
     }
   }
+  const shouldCenterEmptyState =
+    !isLoading && !errorMessage && messages.length === 0;
 
   return (
     <Modal
@@ -1327,36 +1338,32 @@ function ConversationHistoryModal({
       <View className="flex-1 bg-black/45 px-5 py-10">
         <View className="flex-1 rounded-2xl bg-white px-4 py-4">
           <View className="mb-4 flex-row items-center justify-between">
-            <Text className="p-3 font-extrabold text-2xl text-black">
-              지난 채팅
-            </Text>
+            <Text className="p-3 font-cafe text-2xl text-black">지난 대화</Text>
             <Pressable
               accessibilityRole="button"
-              className="rounded-xl bg-black px-4 py-2"
+              className="h-9 w-9 items-center justify-center rounded-full bg-background-base"
               onPress={onClose}
             >
-              <Text className="font-extrabold text-sm text-white">닫기</Text>
+              <Text className="font-cafe text-xl text-black/50">×</Text>
             </Pressable>
           </View>
 
           <ScrollView
             className="rounded-2xl bg-background-base p-4"
-            contentContainerClassName="gap-3 pb-3"
+            contentContainerClassName={`gap-3 pb-3 ${
+              shouldCenterEmptyState ? 'flex-grow justify-center' : ''
+            }`}
             onScroll={handleHistoryScroll}
             scrollEventThrottle={80}
           >
-            {isFetchingNextPage ? (
-              <Text className="self-center rounded-xl bg-white px-5 py-3 font-extrabold text-sm text-black">
-                이전 기록을 불러오는 중...
-              </Text>
-            ) : null}
+            {isFetchingNextPage ? <ChatMessagesLoadingSkeleton /> : null}
 
             {isLoading ? (
-              <HistoryStateText text="대화 기록을 불러오는 중이에요." />
+              <ChatMessagesLoadingSkeleton />
             ) : errorMessage ? (
               <HistoryStateText isError text={errorMessage} />
             ) : messages.length === 0 ? (
-              <HistoryStateText text="아직 대화 기록이 없어요." />
+              <HistoryStateText text="아직 대화 기록이 없어요" />
             ) : (
               messages.map((message) => (
                 <View
@@ -1388,9 +1395,9 @@ function HistoryStateText({
   text: string;
 }) {
   return (
-    <View className="rounded-2xl bg-white px-5 py-8">
+    <View className="rounded-2xl px-5">
       <Text
-        className={`text-center font-bold text-lg ${
+        className={`text-center font-cafe text-base ${
           isError ? 'text-error' : 'text-black/45'
         }`}
       >

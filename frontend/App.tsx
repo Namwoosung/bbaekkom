@@ -88,7 +88,6 @@ const STARTUP_IMAGE_ASSETS: ImageSourcePropType[] = [
   require('./src/assets/images/mascot/mascot-bear-peek-loading.png'),
   require('./src/assets/images/mascot/mascot-fire-wave-loading.png'),
   require('./src/assets/images/brand/appLogo.png'),
-  require('./src/assets/images/webp/collection/settings.webp'),
   require('./src/assets/images/modal/image/photoButton.png'),
   require('./src/assets/images/modal/image/uploadButton.png'),
   require('./src/assets/conversation/wave_hand.png'),
@@ -476,7 +475,7 @@ function BootLoadingScreen() {
             ]}
           />
         </View>
-        <Text style={styles.bootLoadingText}>리소스 다운로드 중...</Text>
+        <Text style={styles.bootLoadingText}>빼꼼이 기다리는 중...</Text>
       </View>
     </SafeAreaView>
   );

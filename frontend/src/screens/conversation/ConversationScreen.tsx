@@ -1,19 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import axios from 'axios';
 import {
   Animated,
   Image,
+  type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Modal,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
+import Reanimated, {
+  Easing as ReanimatedEasing,
+  interpolate as interpolateReanimated,
+  runOnJS,
+  type SharedValue,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
-import type { ApiResponse } from '../../api/api';
 import { endConversation } from '../../api/conversation/endConversation';
 import { getConversationMessages } from '../../api/conversation/getConversationMessages';
 import { sendConversationMessage } from '../../api/conversation/sendConversationMessage';
@@ -56,22 +66,38 @@ const MISSED_MESSAGES_PAGE_SIZE = 50;
 const MAX_MISSED_MESSAGE_SYNC_PAGES = 10;
 const MIC_ICON = require('../../assets/images/conversation/micIcon.png');
 const MIC_MUTE_ICON = require('../../assets/images/conversation/micMuteICon.png');
+const MASCOT_BEAR_PEEK_LOADING = require('../../assets/images/mascot/mascot-bear-peek-loading.png');
 const MIN_VOICE_MESSAGE_BYTES = 44;
 const MIN_VOICE_MESSAGE_DURATION_MS = 800;
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const ENDING_FADE_OUT_ANIMATION_MS = 5200;
+const ENDING_MASCOT_PEEK_ANIMATION_MS = 620;
+const ENDING_MASCOT_MIN_DISPLAY_MS = 1200;
+const ENDING_MASCOT_MIN_IMAGE_WIDTH = 280;
+const ENDING_MASCOT_MAX_IMAGE_WIDTH = 420;
+const ENDING_MASCOT_IMAGE_ASPECT_RATIO = 340 / 280;
+const ENDING_MASCOT_BUBBLE_WIDTH = 224;
+const ENDING_CHARACTER_MESSAGES = [
+  '재밌었어!',
+  '나 이제 자러 갈게~',
+  '나랑 놀아줘서 고마워!',
+  '오늘도 즐거웠어!',
+];
 
 type ConversationScreenProps = {
   navigate: (screen: ScreenName) => void;
 };
 
 function ConversationScreen({ navigate }: ConversationScreenProps) {
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const queryClient = useQueryClient();
   const [isEndingConversation, setIsEndingConversation] = useState(false);
   const [isSendingVoice, setIsSendingVoice] = useState(false);
   const [isAwaitingAiResponse, setIsAwaitingAiResponse] = useState(false);
   const [isHistoryVisible, setIsHistoryVisible] = useState(false);
   const [isControlsLocked, setIsControlsLocked] = useState(true);
-  const [isPinVerifyModalVisible, setIsPinVerifyModalVisible] =
-    useState(false);
+  const [isPinVerifyModalVisible, setIsPinVerifyModalVisible] = useState(false);
   const [isVoiceMonitoringEnabled, setIsVoiceMonitoringEnabled] =
     useState(true);
   const [pin, setPin] = useState('');
@@ -83,6 +109,14 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const [bubbleTarget, setBubbleTarget] = useState<BubbleTarget | null>(null);
   const [poppedBubbleId, setPoppedBubbleId] = useState<number | null>(null);
   const [isBubbleModeEnabled, setIsBubbleModeEnabled] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const [isEndingCurtainVisible, setIsEndingCurtainVisible] = useState(false);
+  const [isEndingMascotVisible, setIsEndingMascotVisible] = useState(false);
+  const [endingFocusPoint, setEndingFocusPoint] = useState({ x: 0, y: 0 });
+  const [characterFieldOffset, setCharacterFieldOffset] = useState({ x: 0, y: 0 });
+  const [endingCharacterMessage, setEndingCharacterMessage] = useState(
+    ENDING_CHARACTER_MESSAGES[0],
+  );
   const [bubblePopReactionDirection, setBubblePopReactionDirection] =
     useState<-1 | 1>(1);
   const [bubblePopReactionKey, setBubblePopReactionKey] = useState(0);
@@ -94,10 +128,17 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const isSendingVoiceRef = useRef(false);
   const isVoiceMonitoringEnabledRef = useRef(true);
   const stageWidthRef = useRef(0);
+  const endingFadeProgress = useRef(new Animated.Value(0)).current;
+  const endingMascotProgress = useRef(new Animated.Value(0)).current;
+  const endingIrisProgress = useSharedValue(0);
   const accessToken = useAuthStore((state) => state.accessToken);
   const profileId = useConversationStore((state) => state.profileId);
   const chatSessionId = useConversationStore((state) => state.chatSessionId);
   const character = useConversationStore((state) => state.character);
+  const requestedTimerMinutes = useConversationStore(
+    (state) => state.requestedTimerMinutes,
+  );
+  const startedAt = useConversationStore((state) => state.startedAt);
   const currentEmotion = useConversationStore((state) => state.currentEmotion);
   const connectionStatus = useConversationStore(
     (state) => state.connectionStatus,
@@ -177,9 +218,20 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       : isSpeechActive
         ? 'listening'
         : 'free';
-  const isThinking = (isSendingVoice || isAwaitingAiResponse) && !isCharacterSpeaking;
+  const isThinking =
+    (isSendingVoice || isAwaitingAiResponse) && !isCharacterSpeaking;
+  const remainingSeconds =
+    requestedTimerMinutes !== null && startedAt !== null
+      ? Math.max(
+          0,
+          requestedTimerMinutes * SECONDS_PER_MINUTE -
+            Math.floor((now - startedAt) / MS_PER_SECOND),
+        )
+      : null;
+  const remainingTimeText =
+    remainingSeconds !== null ? formatRemainingConversationTime(remainingSeconds) : null;
   const activeBubbleTarget =
-    characterFocusMode === 'free' && !isBubblePopReacting
+    characterFocusMode === 'free' && !isBubblePopReacting && !isEndingConversation
       ? bubbleTarget?.point
       : null;
   const handleEngagedReached = useCallback(() => {
@@ -203,6 +255,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   }, [bubbleTarget]);
   const {
     characterMotionStyle,
+    getCurrentCharacterSnapshot,
     handleStageLayout,
     stageSize,
   } =
@@ -211,11 +264,132 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       focusMode: characterFocusMode,
       interactionTarget: activeBubbleTarget,
       interactionReachDistance: 144,
-      isPaused: isBubblePopReacting,
+      isPaused: isBubblePopReacting || isEndingConversation,
       onInteractionTargetReached: handleBubbleTargetReached,
       onEngagedReached: handleEngagedReached,
     });
   stageWidthRef.current = stageSize.width;
+  const handleCharacterFieldLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const { height, width, x, y } = event.nativeEvent.layout;
+      setCharacterFieldOffset({ x, y });
+      handleStageLayout(event);
+      stageWidthRef.current = width;
+      if (!endingFocusPoint.x && !endingFocusPoint.y) {
+        setEndingFocusPoint({ x: x + width * 0.5, y: y + height * 0.66 });
+      }
+    },
+    [endingFocusPoint.x, endingFocusPoint.y, handleStageLayout],
+  );
+  const endingFallbackFocusPoint = {
+    x: characterFieldOffset.x + stageSize.width * 0.5,
+    y: characterFieldOffset.y + stageSize.height * 0.66,
+  };
+  const activeEndingFocusPoint =
+    endingFocusPoint.x || endingFocusPoint.y
+      ? endingFocusPoint
+      : endingFallbackFocusPoint;
+  const endingInitialRadius = Math.ceil(
+    Math.max(
+      Math.hypot(activeEndingFocusPoint.x, activeEndingFocusPoint.y),
+      Math.hypot(stageSize.width - activeEndingFocusPoint.x, activeEndingFocusPoint.y),
+      Math.hypot(activeEndingFocusPoint.x, stageSize.height - activeEndingFocusPoint.y),
+      Math.hypot(
+        stageSize.width - activeEndingFocusPoint.x,
+        stageSize.height - activeEndingFocusPoint.y,
+      ),
+    ) + 24,
+  );
+  const endingIrisBorderWidth = endingInitialRadius + 24;
+  const endingIrisStyle = useAnimatedStyle(() => {
+    const holeRadius = interpolateReanimated(
+      endingIrisProgress.value,
+      [0, 0.86, 1],
+      [endingInitialRadius, 64, 0],
+    );
+    const outerRadius = holeRadius + endingIrisBorderWidth;
+    const size = outerRadius * 2;
+
+    return {
+      borderRadius: outerRadius,
+      borderWidth: endingIrisBorderWidth,
+      height: size,
+      left: activeEndingFocusPoint.x - outerRadius,
+      top: activeEndingFocusPoint.y - outerRadius,
+      width: size,
+    };
+  });
+  const endingCharacterBubbleStyle = {
+    opacity: endingFadeProgress.interpolate({
+      inputRange: [0, 0.1, 0.7, 0.86],
+      outputRange: [0, 1, 1, 0],
+    }),
+    transform: [
+      {
+        translateY: endingFadeProgress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [8, -10],
+        }),
+      },
+    ],
+  };
+  const endingMascotStyle = {
+    opacity: endingMascotProgress,
+    transform: [
+      {
+        translateX: endingMascotProgress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [160, 0],
+        }),
+      },
+      {
+        scale: endingMascotProgress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.96, 1],
+        }),
+      },
+    ],
+  };
+  const endingMascotBubbleStyle = {
+    opacity: endingMascotProgress,
+    transform: [
+      {
+        translateY: endingMascotProgress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [8, 0],
+        }),
+      },
+    ],
+  };
+  const endingMascotLayout = useMemo(() => {
+    const mascotImageWidth = clampNumber(
+      windowWidth * 0.78,
+      ENDING_MASCOT_MIN_IMAGE_WIDTH,
+      ENDING_MASCOT_MAX_IMAGE_WIDTH,
+    );
+    const mascotImageHeight =
+      mascotImageWidth * ENDING_MASCOT_IMAGE_ASPECT_RATIO;
+    const mascotRightOffset = -mascotImageWidth * 0.36;
+    const mascotContainerWidth =
+      mascotImageWidth + ENDING_MASCOT_BUBBLE_WIDTH * 0.62;
+    const mascotContainerHeight = mascotImageHeight + 24;
+
+    return {
+      bubble: {
+        width: ENDING_MASCOT_BUBBLE_WIDTH,
+      },
+      container: {
+        bottom: clampNumber(windowHeight * 0.07, 36, 72),
+        height: mascotContainerHeight,
+        right: mascotRightOffset,
+        width: mascotContainerWidth,
+      },
+      image: {
+        height: mascotImageHeight,
+        width: mascotImageWidth,
+      },
+    };
+  }, [windowHeight, windowWidth]);
 
   useEffect(() => {
     if (characterFocusMode === 'free') {
@@ -234,6 +408,20 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   useEffect(() => {
     isVoiceMonitoringEnabledRef.current = isVoiceMonitoringEnabled;
   }, [isVoiceMonitoringEnabled]);
+
+  useEffect(() => {
+    if (requestedTimerMinutes === null || startedAt === null) {
+      return;
+    }
+
+    setNow(Date.now());
+
+    const timerId = setInterval(() => {
+      setNow(Date.now());
+    }, MS_PER_SECOND);
+
+    return () => clearInterval(timerId);
+  }, [requestedTimerMinutes, startedAt]);
 
   useEffect(() => {
     if (characterFocusMode === 'free') {
@@ -318,8 +506,16 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           isInterrupted: isAwaitingAiResponseRef.current,
           accessToken,
         });
+        if (isEndingConversationRef.current) {
+          return;
+        }
+
         setIsAwaitingAiResponse(true);
       } catch (error) {
+        if (isEndingConversationRef.current) {
+          return;
+        }
+
         setErrorMessage(
           error instanceof Error
             ? error.message
@@ -420,6 +616,10 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         setConnectionStatus('connected');
       },
       onConversation: (event) => {
+        if (isEndingConversationRef.current) {
+          return;
+        }
+
         if (event.type === 'AI_MESSAGE_FAILED') {
           setConnectionStatus('error');
           setErrorMessage(event.message);
@@ -549,14 +749,14 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     setIsPinVerifyModalVisible(true);
   }
 
-  async function verifyUnlockPin() {
-    if (pin.length !== 4) {
+  async function verifyUnlockPin(pinToVerify: string) {
+    if (pinToVerify.length !== 4) {
       setPinErrorMessage('PIN 4자리를 입력해주세요.');
       return;
     }
 
     try {
-      await verifyPinMutation.mutateAsync({ pin });
+      await verifyPinMutation.mutateAsync({ pin: pinToVerify });
       setIsControlsLocked(false);
       closePinVerifyModal();
     } catch {
@@ -565,9 +765,8 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     }
   }
 
-  async function handleEndConversationPress() {
+  const beginConversationEnd = useCallback(async () => {
     if (
-      isControlsLocked ||
       !profileId ||
       !chatSessionId ||
       isEndingConversation
@@ -576,40 +775,121 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     }
 
     setIsEndingConversation(true);
+    isEndingConversationRef.current = true;
     setErrorMessage(null);
+    setIsHistoryVisible(false);
+    setIsBubbleModeEnabled(false);
+    setIsAwaitingAiResponse(false);
+    setIsCharacterSpeaking(false);
+    setEndingCharacterMessage(getRandomEndingCharacterMessage());
+    const characterSnapshot = await getCurrentCharacterSnapshot();
+    setEndingFocusPoint({
+      x: characterFieldOffset.x + characterSnapshot.x,
+      y: characterFieldOffset.y + characterSnapshot.y,
+    });
+    setIsEndingCurtainVisible(true);
+    setIsEndingMascotVisible(false);
+    endingFadeProgress.setValue(0);
+    endingMascotProgress.setValue(0);
+    endingIrisProgress.value = 0;
+    setGreetingAnimationKey((key) => key + 1);
+
+    if (isMonitoring) {
+      stopMonitoring({ commitPendingSpeech: false }).catch(() => undefined);
+    }
+    discardPendingSpeech();
+    stopConversationTts().catch(() => undefined);
 
     try {
-      await endConversation({
+      const closeSessionPromise = endConversation({
         profileId,
         chatSessionId,
         accessToken,
-      });
-
-      if (isMonitoring) {
-        stopMonitoring({ commitPendingSpeech: false }).catch(() => undefined);
-      }
-
-        await queryClient.invalidateQueries({
-          queryKey: ['recentCharacter', profileId],
-        });
-
-      setIsCharacterSpeaking(false);
-      stopConversationTts().catch(() => undefined);
+      })
+        .then(() =>
+          queryClient.invalidateQueries({
+            queryKey: ['recentCharacter', profileId],
+          }),
+        )
+        .catch(() => undefined);
+      await Promise.all([
+        runAnimatedTiming(endingFadeProgress, {
+          duration: ENDING_FADE_OUT_ANIMATION_MS,
+          toValue: 1,
+          useNativeDriver: true,
+        }),
+        runSharedTiming(endingIrisProgress, ENDING_FADE_OUT_ANIMATION_MS, 1),
+      ]);
+      setIsEndingMascotVisible(true);
+      await Promise.all([
+        runAnimatedTiming(endingMascotProgress, {
+          duration: ENDING_MASCOT_PEEK_ANIMATION_MS,
+          toValue: 1,
+          useNativeDriver: true,
+        }),
+        closeSessionPromise,
+        wait(ENDING_MASCOT_MIN_DISPLAY_MS),
+      ]);
       navigate('Home');
-    } catch (error) {
-      setErrorMessage(getEndConversationErrorMessage(error));
+    } catch {
+      navigate('Home');
     } finally {
       setIsEndingConversation(false);
     }
+  }, [
+    accessToken,
+    chatSessionId,
+    characterFieldOffset.x,
+    characterFieldOffset.y,
+    discardPendingSpeech,
+    endingFadeProgress,
+    endingIrisProgress,
+    endingMascotProgress,
+    getCurrentCharacterSnapshot,
+    isEndingConversation,
+    isMonitoring,
+    navigate,
+    profileId,
+    queryClient,
+    setErrorMessage,
+    stopMonitoring,
+  ]);
+
+  useEffect(() => {
+    if (
+      remainingSeconds !== 0 ||
+      isEndingConversation ||
+      !profileId ||
+      !chatSessionId
+    ) {
+      return;
+    }
+
+    beginConversationEnd().catch(() => undefined);
+  }, [
+    beginConversationEnd,
+    chatSessionId,
+    isEndingConversation,
+    profileId,
+    remainingSeconds,
+  ]);
+
+  function handleEndConversationPress() {
+    if (isControlsLocked) {
+      return;
+    }
+
+    beginConversationEnd().catch(() => undefined);
   }
 
   return (
-    <ConversationStage onLayout={handleStageLayout}>
+    <ConversationStage onLayout={handleCharacterFieldLayout}>
       <View className="z-20 flex-row items-center justify-between">
         <Pressable
           accessibilityLabel={isControlsLocked ? '잠금 해제' : '화면 잠금'}
           accessibilityRole="button"
           className="h-16 w-16 items-center justify-center"
+          disabled={isEndingConversation}
           onPress={isControlsLocked ? openUnlockPinModal : handleLockPress}
         >
           {isControlsLocked ? (
@@ -626,13 +906,22 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
             className={`h-16 w-16 items-center justify-center ${
               canOpenHistory ? 'opacity-100' : 'opacity-35'
             }`}
-            disabled={!canOpenHistory}
+            disabled={!canOpenHistory || isEndingConversation}
             onPress={() => setIsHistoryVisible(true)}
           >
             <MessageIcon height={24} width={24} />
           </Pressable>
         ) : null}
       </View>
+      {!isControlsLocked && remainingTimeText ? (
+        <View className="absolute left-0 right-0 top-6 z-10 items-center">
+          <View className="rounded-full bg-white/90 px-5 py-2 shadow-sm">
+            <Text className="font-extrabold text-base text-black/70">
+              남은 시간 {remainingTimeText}
+            </Text>
+          </View>
+        </View>
+      ) : null}
       {visibleErrorMessage ? (
         <View className="mt-4 rounded-2xl bg-white px-5 py-4">
           <Text className="font-extrabold text-base text-error">
@@ -649,7 +938,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         </View>
       ) : null}
 
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} pointerEvents="box-none">
+      <View style={styles.characterFieldOverlay} pointerEvents="box-none">
         {/* 캐릭터 이동 범위 경계선 (확인 때만 주석 해제해서 확인) */}
         {/* <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
           <View style={{
@@ -681,9 +970,9 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           </View>
         </View> */}
         {/* 여기까지가 임시 경계선 */}
-        
+
         <BubblePlayground
-          enabled={isBubbleModeEnabled}
+          enabled={isBubbleModeEnabled && !isEndingConversation}
           fieldTopRatio={DEFAULT_FIELD_TOP_RATIO}
           fieldBottomRatio={DEFAULT_FIELD_BOTTOM_RATIO}
           onTargetChange={setBubbleTarget}
@@ -700,85 +989,150 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
             greetingAnimationKey={greetingAnimationKey}
             happyJumpAnimationKey={happyJumpAnimationKey}
             laughAnimationKey={laughAnimationKey}
-            isListening={isAtEngagedPosition && isSpeechActive}
-            isThinking={isThinking}
+            isListening={!isEndingConversation && isAtEngagedPosition && isSpeechActive}
+            isThinking={!isEndingConversation && isThinking}
           />
         </Animated.View>
       </View>
+      {isEndingCurtainVisible ? (
+        <View className="absolute inset-0 z-40" pointerEvents="auto">
+          <Reanimated.View
+            pointerEvents="none"
+            style={[styles.endingIrisOverlay, endingIrisStyle]}
+          />
+          {!isEndingMascotVisible ? (
+            <Animated.View
+              className="absolute z-50"
+              pointerEvents="none"
+              style={[
+                endingCharacterBubbleStyle,
+                {
+                  top: Math.max(40, activeEndingFocusPoint.y - 145),
+                  left: Math.max(12, activeEndingFocusPoint.x - 120),
+                },
+              ]}
+            >
+              <View className="rounded-3xl border border-white/70 bg-white/95 px-5 py-3 shadow-sm">
+                <Text className="text-center font-cafe text-lg leading-6 text-[#3F5F2C]">
+                  {endingCharacterMessage}
+                </Text>
+                <View style={styles.endingBubbleTailBorder} />
+                <View style={styles.endingBubbleTailFill} />
+              </View>
+            </Animated.View>
+          ) : (
+            <Animated.View
+              className="absolute z-50"
+              pointerEvents="none"
+              style={[
+                endingMascotStyle,
+                styles.endingMascotContainer,
+                endingMascotLayout.container,
+              ]}
+            >
+              <Animated.View
+                className="absolute left-0 top-6 z-20"
+                style={[
+                  styles.endingMascotBubble,
+                  endingMascotBubbleStyle,
+                  endingMascotLayout.bubble,
+                ]}
+              >
+                <View className="rounded-3xl border border-white/70 bg-white/95 px-5 py-3 shadow-sm">
+                  <Text className="text-center font-cafe text-xl leading-7 text-[#3F5F2C]">
+                    다음에 또 놀자!
+                  </Text>
+                  <View style={styles.endingMascotBubbleTailBorder} />
+                  <View style={styles.endingMascotBubbleTailFill} />
+                </View>
+              </Animated.View>
+              <Image
+                resizeMode="contain"
+                source={MASCOT_BEAR_PEEK_LOADING}
+                style={[styles.endingMascotImage, endingMascotLayout.image]}
+              />
+            </Animated.View>
+          )}
+        </View>
+      ) : null}
       
       {/* 레이아웃 공간 확보를 위한 투명 flex-1 뷰 */}
       <View className="flex-1" pointerEvents="none" />
 
-      {isAwaitingAiResponse ? (
+      {isAwaitingAiResponse && !isEndingConversation ? (
         <Text className="mb-3 text-center font-bold text-sm text-black/45">
           AI 응답을 기다리고 있어요
         </Text>
       ) : null}
 
-      <View className="relative z-20 mb-6 h-28 items-center justify-center">
-        <Pressable
-          accessibilityLabel={
-            isBubbleModeEnabled ? '비눗방울 끄기' : '비눗방울 켜기'
-          }
-          accessibilityRole="button"
-          className={`absolute bottom-0 left-0 h-16 w-16 items-center justify-center rounded-full shadow-sm ${
-            isBubbleModeEnabled
-              ? 'border-2 border-sky-300 bg-sky-100/95'
-              : 'border border-white/70 bg-white/55 opacity-75'
-          }`}
-          onPress={() => setIsBubbleModeEnabled((isEnabled) => !isEnabled)}
-        >
-          <View className="h-11 w-11 items-center justify-center">
-            <BubbleGraphic size={44} />
-            {isBubbleModeEnabled ? (
-              <>
-                <View className="absolute h-14 w-14 rounded-full border-2 border-sky-300" />
-                <View className="absolute -right-2 -top-2 h-5 w-5 rounded-full border-2 border-white bg-sky-400" />
-              </>
-            ) : (
-              <View className="absolute h-12 w-12 rounded-full bg-white/35" />
-            )}
-          </View>
-        </Pressable>
-
-
-
-        <Pressable
-          accessibilityLabel={isMonitoring ? '음소거' : '녹음 시작'}
-          accessibilityRole="button"
-          className={`h-24 w-24 items-center justify-center ${
-            isVoiceButtonDisabled ? 'opacity-35' : 'opacity-100'
-          }`}
-          disabled={isVoiceButtonDisabled}
-          onPress={handleVoiceButtonPress}
-        >
-          <Image
-            className="h-28 w-28"
-            resizeMode="contain"
-            source={
-              isMonitoring && !isVoiceButtonDisabled
-                ? MIC_ICON
-                : MIC_MUTE_ICON
-            }
-          />
-        </Pressable>
-
-        {!isControlsLocked ? (
+      {!isEndingConversation ? (
+        <View className="relative z-20 mb-6 h-28 items-center justify-center">
           <Pressable
-            accessibilityLabel="대화 종료"
+            accessibilityLabel={
+              isBubbleModeEnabled ? '비눗방울 끄기' : '비눗방울 켜기'
+            }
             accessibilityRole="button"
-            className="absolute left-1/2 ml-24 h-16 w-16 items-center justify-center"
-            disabled={isEndButtonDisabled}
-            onPress={handleEndConversationPress}
+            className={`absolute bottom-0 left-0 h-16 w-16 items-center justify-center rounded-full shadow-sm ${
+              isBubbleModeEnabled
+                ? 'border-2 border-sky-300 bg-sky-100/95'
+                : 'border border-white/70 bg-white/55 opacity-75'
+            }`}
+            disabled={isEndingConversation}
+            onPress={() => setIsBubbleModeEnabled((isEnabled) => !isEnabled)}
           >
-            {isEndButtonDisabled ? (
-              <CallEndInactiveIcon height={56} width={56} />
-            ) : (
-              <CallEndIcon height={56} width={56} />
-            )}
+            <View className="h-11 w-11 items-center justify-center">
+              <BubbleGraphic size={44} />
+              {isBubbleModeEnabled ? (
+                <>
+                  <View className="absolute h-14 w-14 rounded-full border-2 border-sky-300" />
+                  <View className="absolute -right-2 -top-2 h-5 w-5 rounded-full border-2 border-white bg-sky-400" />
+                </>
+              ) : (
+                <View className="absolute h-12 w-12 rounded-full bg-white/35" />
+              )}
+            </View>
           </Pressable>
-        ) : null}
-      </View>
+
+          <Pressable
+            accessibilityLabel={isMonitoring ? '음소거' : '녹음 시작'}
+            accessibilityRole="button"
+            className={`h-24 w-24 items-center justify-center ${
+              isVoiceButtonDisabled ? 'opacity-35' : 'opacity-100'
+            }`}
+            disabled={isVoiceButtonDisabled}
+            onPress={handleVoiceButtonPress}
+          >
+            <Image
+              className="h-28 w-28"
+              resizeMode="contain"
+              source={
+                isMonitoring && !isVoiceButtonDisabled
+                  ? MIC_ICON
+                  : MIC_MUTE_ICON
+              }
+            />
+          </Pressable>
+
+          {!isControlsLocked ? (
+            <Pressable
+              accessibilityLabel="대화 종료"
+              accessibilityRole="button"
+              className="absolute left-1/2 ml-24 h-16 w-16 items-center justify-center"
+              disabled={isEndButtonDisabled}
+              onPress={handleEndConversationPress}
+            >
+              {isEndButtonDisabled ? (
+                <CallEndInactiveIcon height={56} width={56} />
+              ) : (
+                <CallEndIcon height={56} width={56} />
+              )}
+            </Pressable>
+          ) : null}
+        </View>
+      ) : (
+        <View className="mb-6 h-28" pointerEvents="none" />
+      )}
+
       {!isControlsLocked ? (
         <ConversationHistoryModal
           errorMessage={
@@ -814,25 +1168,136 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   );
 }
 
-function getEndConversationErrorMessage(error: unknown) {
-  if (axios.isAxiosError<ApiResponse<unknown>>(error)) {
-    const status = error.response?.status;
-    const message = error.response?.data?.message;
+function formatRemainingConversationTime(totalSeconds: number) {
+  const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE);
+  const seconds = totalSeconds % SECONDS_PER_MINUTE;
 
-    if (
-      status === 502 ||
-      message?.includes('AI 대화 요약') ||
-      message?.includes('AI 서버 응답')
-    ) {
-      return '요약할 대화가 없어요. 대화를 나눈 뒤 종료해 주세요.';
-    }
-
-    return message ?? '대화 세션 종료에 실패했습니다.';
-  }
-
-  return '대화 세션 종료에 실패했습니다.';
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
+function getRandomEndingCharacterMessage() {
+  return ENDING_CHARACTER_MESSAGES[
+    Math.floor(Math.random() * ENDING_CHARACTER_MESSAGES.length)
+  ];
+}
+
+function runAnimatedTiming(
+  value: Animated.Value,
+  config: Animated.TimingAnimationConfig,
+) {
+  return new Promise<void>((resolve) => {
+    Animated.timing(value, config).start(() => resolve());
+  });
+}
+
+function runSharedTiming(
+  value: SharedValue<number>,
+  duration: number,
+  toValue: number,
+) {
+  return new Promise<void>((resolve) => {
+    value.value = withTiming(
+      toValue,
+      {
+        duration,
+        easing: ReanimatedEasing.out(ReanimatedEasing.cubic),
+      },
+      (finished) => {
+        if (finished) {
+          runOnJS(resolve)();
+        }
+      },
+    );
+  });
+}
+
+function wait(duration: number) {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, duration);
+  });
+}
+
+function clampNumber(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
+}
+
+const styles = StyleSheet.create({
+  characterFieldOverlay: {
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
+  endingIrisOverlay: {
+    borderColor: '#000000',
+    position: 'absolute',
+  },
+  endingBubbleTailBorder: {
+    borderLeftColor: 'transparent',
+    borderLeftWidth: 8,
+    borderRightColor: 'transparent',
+    borderRightWidth: 8,
+    borderTopColor: 'rgba(255,255,255,0.7)',
+    borderTopWidth: 10,
+    bottom: -10,
+    height: 0,
+    left: '50%',
+    marginLeft: -8,
+    position: 'absolute',
+    width: 0,
+  },
+  endingBubbleTailFill: {
+    borderLeftColor: 'transparent',
+    borderLeftWidth: 7,
+    borderRightColor: 'transparent',
+    borderRightWidth: 7,
+    borderTopColor: 'rgba(255,255,255,0.95)',
+    borderTopWidth: 9,
+    bottom: -8,
+    height: 0,
+    left: '50%',
+    marginLeft: -7,
+    position: 'absolute',
+    width: 0,
+  },
+  endingMascotBubbleTailBorder: {
+    borderBottomColor: 'transparent',
+    borderBottomWidth: 8,
+    borderLeftColor: 'rgba(255,255,255,0.7)',
+    borderLeftWidth: 10,
+    borderTopColor: 'transparent',
+    borderTopWidth: 8,
+    height: 0,
+    position: 'absolute',
+    right: -10,
+    top: '50%',
+    width: 0,
+  },
+  endingMascotBubbleTailFill: {
+    borderBottomColor: 'transparent',
+    borderBottomWidth: 7,
+    borderLeftColor: 'rgba(255,255,255,0.95)',
+    borderLeftWidth: 9,
+    borderTopColor: 'transparent',
+    borderTopWidth: 7,
+    height: 0,
+    position: 'absolute',
+    right: -8,
+    top: '50%',
+    width: 0,
+  },
+  endingMascotBubble: {
+    maxWidth: ENDING_MASCOT_BUBBLE_WIDTH,
+  },
+  endingMascotImage: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+  },
+  endingMascotContainer: {
+  },
+});
 
 function ConversationHistoryModal({
   errorMessage,
@@ -860,6 +1325,8 @@ function ConversationHistoryModal({
       onLoadMore();
     }
   }
+  const shouldCenterEmptyState =
+    !isLoading && !errorMessage && messages.length === 0;
 
   return (
     <Modal
@@ -871,21 +1338,21 @@ function ConversationHistoryModal({
       <View className="flex-1 bg-black/45 px-5 py-10">
         <View className="flex-1 rounded-2xl bg-white px-4 py-4">
           <View className="mb-4 flex-row items-center justify-between">
-            <Text className="p-3 font-extrabold text-2xl text-black">
-              지난 채팅
-            </Text>
+            <Text className="p-3 font-cafe text-2xl text-black">지난 대화</Text>
             <Pressable
               accessibilityRole="button"
-              className="rounded-xl bg-black px-4 py-2"
+              className="h-9 w-9 items-center justify-center rounded-full bg-background-base"
               onPress={onClose}
             >
-              <Text className="font-extrabold text-sm text-white">닫기</Text>
+              <Text className="font-cafe text-xl text-black/50">×</Text>
             </Pressable>
           </View>
 
           <ScrollView
             className="rounded-2xl bg-background-base p-4"
-            contentContainerClassName="gap-3 pb-3"
+            contentContainerClassName={`gap-3 pb-3 ${
+              shouldCenterEmptyState ? 'flex-grow justify-center' : ''
+            }`}
             onScroll={handleHistoryScroll}
             scrollEventThrottle={80}
           >
@@ -896,7 +1363,7 @@ function ConversationHistoryModal({
             ) : errorMessage ? (
               <HistoryStateText isError text={errorMessage} />
             ) : messages.length === 0 ? (
-              <HistoryStateText text="아직 대화 기록이 없어요." />
+              <HistoryStateText text="아직 대화 기록이 없어요" />
             ) : (
               messages.map((message) => (
                 <View
@@ -928,9 +1395,9 @@ function HistoryStateText({
   text: string;
 }) {
   return (
-    <View className="rounded-2xl bg-white px-5 py-8">
+    <View className="rounded-2xl px-5">
       <Text
-        className={`text-center font-bold text-lg ${
+        className={`text-center font-cafe text-base ${
           isError ? 'text-error' : 'text-black/45'
         }`}
       >

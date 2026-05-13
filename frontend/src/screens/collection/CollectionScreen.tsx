@@ -44,8 +44,10 @@ type ConversationStartRequest = {
 
 function CharacterCollectionScreen({
   navigate,
+  onConversationLoadingChange,
 }: {
   navigate: (screen: ScreenName) => void;
+  onConversationLoadingChange?: (isLoading: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const [viewMode, setViewMode] = useState<CollectionViewMode>('plaza');
@@ -239,6 +241,14 @@ function CharacterCollectionScreen({
     selectedCharacterQuery.data ??
     selectedCharacterSummary ??
     findSelectedCharacter(selectedCharacterId, characters);
+  const nameSetupDefaultName =
+    pendingNameSetupCharacter !== null
+      ? pendingNameSetupCharacter.characterName
+      : selectedCharacter?.characterName;
+  const nameSetupObjectName =
+    pendingNameSetupCharacter !== null
+      ? pendingNameSetupCharacter.objectName
+      : selectedCharacter?.objectName;
 
   useEffect(() => {
     if (!selectedCharacterQuery.data) {
@@ -271,6 +281,10 @@ function CharacterCollectionScreen({
     character: CharacterSummary,
     minutes?: number | null,
   ) => {
+    if (selectedCharacterId === character.characterId) {
+      return;
+    }
+
     if (!hasCharacterName(character)) {
       setCharacterNameErrorMessage('');
       setPendingNameSetupCharacter(character);
@@ -341,14 +355,14 @@ function CharacterCollectionScreen({
     setIsPinVerifyModalVisible(true);
   };
 
-  const verifyParentPin = async () => {
-    if (pin.length !== 4) {
+  const verifyParentPin = async (pinToVerify: string) => {
+    if (pinToVerify.length !== 4) {
       setPinErrorMessage('PIN 4자리를 입력해주세요.');
       return;
     }
 
     try {
-      await verifyPinMutation.mutateAsync({ pin });
+      await verifyPinMutation.mutateAsync({ pin: pinToVerify });
       closePinVerifyModal();
       setIsInventoryParentMode(true);
     } catch {
@@ -450,6 +464,12 @@ function CharacterCollectionScreen({
     navigate('Conversation');
   };
 
+  useEffect(() => {
+    onConversationLoadingChange?.(Boolean(conversationStartRequest));
+
+    return () => onConversationLoadingChange?.(false);
+  }, [conversationStartRequest, onConversationLoadingChange]);
+
   if (conversationStartRequest) {
     return (
       <ConversationLoadingScreen
@@ -535,15 +555,10 @@ function CharacterCollectionScreen({
         visible={isDeleteConfirmVisible}
       />
       <CharacterNameSetupModal
-        defaultName={
-          pendingNameSetupCharacter?.characterName ??
-          selectedCharacter?.characterName
-        }
+        defaultName={nameSetupDefaultName}
         errorMessage={characterNameErrorMessage}
         isSaving={updateCharacterNameMutation.isPending}
-        objectName={
-          pendingNameSetupCharacter?.objectName ?? selectedCharacter?.objectName
-        }
+        objectName={nameSetupObjectName}
         onClose={() => {
           if (updateCharacterNameMutation.isPending) {
             return;

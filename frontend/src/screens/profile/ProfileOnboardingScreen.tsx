@@ -34,6 +34,11 @@ const ONBOARDING_LANGUAGE_ICON = require('../../assets/images/profile/onboarding
 const ONBOARDING_MASCOT_IMAGE = require('../../assets/images/mascot/fire-wave-onboarding.webp');
 const ONBOARDING_NAME_ICON = require('../../assets/images/profile/onboarding-name.webp');
 const ONBOARDING_NOTICE_ICON = require('../../assets/images/profile/notice.webp');
+const LANGUAGE_LONG_SENTENCES_ICON = require('../../assets/images/profile/language-long-sentences.webp');
+const LANGUAGE_NATURE_ICON = require('../../assets/images/profile/language-nature.webp');
+const LANGUAGE_ONE_WORD_ICON = require('../../assets/images/profile/language-one-word.webp');
+const LANGUAGE_SHORT_SENTENCES_ICON = require('../../assets/images/profile/language-short-sentences.webp');
+const LANGUAGE_TWO_WORD_ICON = require('../../assets/images/profile/language-two-word.webp');
 const SCREEN_HEIGHT = Dimensions.get('screen').height;
 const STEP_ITEMS = [
   { step: 1, label: '이름 입력' },
@@ -343,34 +348,72 @@ export default function ProfileOnboardingScreen({
             )}
 
             {step === 3 && (
-              <View className="animate-fade-in gap-4">
-                <SectionTitle icon={ONBOARDING_LANGUAGE_ICON} label="말하기 수준" />
-                <Text className="font-cafeAir text-base text-black/60">
-                  아이가 지금 어느 정도 이야기할 수 있는지 알려주세요.
-                </Text>
-                <View className="mt-2 gap-3">
-                  {DEVELOPMENT_LEVEL_OPTIONS.map((option) => (
-                    <Pressable
-                      key={option.value}
-                      accessibilityRole="button"
-                      className={`rounded-[24px] border-2 px-5 py-4 shadow-sm ${
-                        developmentLevel === option.value
-                          ? 'border-primary bg-[#FFFDF0]'
-                          : 'border-transparent bg-white'
-                      }`}
-                      onPress={() => setDevelopmentLevel(option.value)}
-                    >
-                      <Text
-                        className={`font-cafeAir text-lg ${
-                          developmentLevel === option.value
-                            ? 'text-black'
-                            : 'text-black/80'
-                        }`}
-                      >
-                        {option.label}
-                      </Text>
-                    </Pressable>
+              <View
+                className="animate-fade-in rounded-[32px] bg-white px-5 py-5"
+                style={styles.softCardShadow}
+              >
+                <View className="flex-row items-center">
+                  <SectionIcon source={ONBOARDING_LANGUAGE_ICON} />
+                  <View className="flex-1">
+                    <Text className="font-cafe text-xl text-black">
+                      말하기 수준
+                    </Text>
+                    <Text className="font-cafeAir text-sm leading-5 text-black/50">
+                      아이의 현재 말하기 수준을 선택해주세요.
+                    </Text>
+                  </View>
+                </View>
+                <View className="mt-5 gap-3">
+                  {DEVELOPMENT_LEVEL_OPTION_ROWS.map((row, rowIndex) => (
+                    <View key={rowIndex} className="flex-row gap-3">
+                      {row.map((option) => (
+                        <Pressable
+                          key={option.value}
+                          accessibilityRole="button"
+                          className={`flex-1 items-center justify-center rounded-2xl border-2 bg-white px-3 py-3 ${
+                            developmentLevel === option.value
+                              ? 'border-primary'
+                              : 'border-transparent'
+                          }`}
+                          onPress={() => setDevelopmentLevel(option.value)}
+                          style={styles.selectionCardShadow}
+                        >
+                          <Image
+                            source={option.icon}
+                            resizeMode="contain"
+                            style={styles.languageOptionIcon}
+                          />
+                          <Text
+                            className={`text-center font-cafeAir text-sm leading-5 ${
+                              developmentLevel === option.value
+                                ? 'text-black'
+                                : 'text-black/80'
+                            }`}
+                          >
+                            {option.label}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
                   ))}
+                </View>
+                <View className="mt-5 flex-row items-center rounded-2xl bg-[#FFF7DE] px-4 py-4">
+                  <Image
+                    source={ONBOARDING_NOTICE_ICON}
+                    className="mr-3 h-10 w-10"
+                    resizeMode="contain"
+                  />
+                  <View className="flex-1">
+                    <Text className="font-cafe text-sm leading-5 text-black">
+                      정확한 말하기 수준을 선택하면
+                    </Text>
+                    <Text className="font-cafe text-sm leading-5 text-black">
+                      더 맞춤형 대화를 할 수 있어요!
+                    </Text>
+                  </View>
+                  <View className="ml-2 opacity-70">
+                    <SparkleIcon />
+                  </View>
                 </View>
               </View>
             )}
@@ -559,15 +602,6 @@ function SectionIcon({ source }: { source: number }) {
   );
 }
 
-function SectionTitle({ icon, label }: { icon: number; label: string }) {
-  return (
-    <View className="flex-row items-center">
-      <SectionIcon source={icon} />
-      <Text className="font-cafe text-2xl text-black">{label}</Text>
-    </View>
-  );
-}
-
 function SmileIcon() {
   return (
     <Svg width={24} height={24} viewBox="0 0 24 24">
@@ -665,11 +699,36 @@ function ActionButton({
 }
 
 const DEVELOPMENT_LEVEL_OPTIONS = [
-  { value: 1, label: '단어나 쉬운 문장을 말해요' },
-  { value: 2, label: '짧은 문장을 이어서 말해요' },
-  { value: 3, label: '지금 문장으로 표현할 수 있어요' },
-  { value: 4, label: '긴 문장도 제법 잘 말해요' },
-  { value: 5, label: '자연스럽게 대화해요' },
+  {
+    value: 1,
+    label: '옹알이와\n한 단어를 말해요.',
+    icon: LANGUAGE_ONE_WORD_ICON,
+  },
+  {
+    value: 2,
+    label: '두세 단어를\n이어서 말해요.',
+    icon: LANGUAGE_TWO_WORD_ICON,
+  },
+  {
+    value: 3,
+    label: '짧은 문장으로\n이야기 해요.',
+    icon: LANGUAGE_SHORT_SENTENCES_ICON,
+  },
+  {
+    value: 4,
+    label: '긴 문장으로 말할 수 있어요.',
+    icon: LANGUAGE_LONG_SENTENCES_ICON,
+  },
+  {
+    value: 5,
+    label: '자연스럽게 대화해요',
+    icon: LANGUAGE_NATURE_ICON,
+  },
+] as const;
+
+const DEVELOPMENT_LEVEL_OPTION_ROWS = [
+  DEVELOPMENT_LEVEL_OPTIONS.slice(0, 3),
+  DEVELOPMENT_LEVEL_OPTIONS.slice(3),
 ] as const;
 
 const styles = StyleSheet.create({
@@ -690,6 +749,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderColor: '#D6D6D6',
     borderWidth: 2,
+  },
+  languageOptionIcon: {
+    height: 58,
+    marginBottom: 8,
+    marginTop: -2,
+    width: 58,
   },
   nameInput: {
     elevation: 2,

@@ -23,7 +23,7 @@ function PinVerifyModal({
   isVerifying: boolean;
   onChangePin: (pin: string) => void;
   onClose: () => void;
-  onSubmit: () => void;
+  onSubmit: (pin: string) => void;
   pin: string;
   visible: boolean;
 }) {
@@ -67,7 +67,8 @@ function PinVerifyModal({
     }
 
     didAutoSubmitRef.current = true;
-    const timeoutId = setTimeout(onSubmit, 120);
+    const completedPin = pin;
+    const timeoutId = setTimeout(() => onSubmit(completedPin), 120);
 
     return () => clearTimeout(timeoutId);
   }, [isVerifying, onChangePin, onSubmit, pin]);

@@ -57,6 +57,8 @@ const MIC_ICON = require('../../assets/images/conversation/micIcon.png');
 const MIC_MUTE_ICON = require('../../assets/images/conversation/micMuteICon.png');
 const MIN_VOICE_MESSAGE_BYTES = 44;
 const MIN_VOICE_MESSAGE_DURATION_MS = 800;
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
 
 type ConversationScreenProps = {
   navigate: (screen: ScreenName) => void;
@@ -81,6 +83,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const [bubbleTarget, setBubbleTarget] = useState<BubbleTarget | null>(null);
   const [poppedBubbleId, setPoppedBubbleId] = useState<number | null>(null);
   const [isBubbleModeEnabled, setIsBubbleModeEnabled] = useState(false);
+  const [now, setNow] = useState(Date.now());
   const [bubblePopReactionDirection, setBubblePopReactionDirection] =
     useState<-1 | 1>(1);
   const [bubblePopReactionKey, setBubblePopReactionKey] = useState(0);
@@ -96,6 +99,10 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const profileId = useConversationStore((state) => state.profileId);
   const chatSessionId = useConversationStore((state) => state.chatSessionId);
   const character = useConversationStore((state) => state.character);
+  const requestedTimerMinutes = useConversationStore(
+    (state) => state.requestedTimerMinutes,
+  );
+  const startedAt = useConversationStore((state) => state.startedAt);
   const currentEmotion = useConversationStore((state) => state.currentEmotion);
   const connectionStatus = useConversationStore(
     (state) => state.connectionStatus,
@@ -176,6 +183,16 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         ? 'listening'
         : 'free';
   const isThinking = (isSendingVoice || isAwaitingAiResponse) && !isCharacterSpeaking;
+  const remainingSeconds =
+    requestedTimerMinutes !== null && startedAt !== null
+      ? Math.max(
+          0,
+          requestedTimerMinutes * SECONDS_PER_MINUTE -
+            Math.floor((now - startedAt) / MS_PER_SECOND),
+        )
+      : null;
+  const remainingTimeText =
+    remainingSeconds !== null ? formatRemainingConversationTime(remainingSeconds) : null;
   const activeBubbleTarget =
     characterFocusMode === 'free' && !isBubblePopReacting
       ? bubbleTarget?.point
@@ -232,6 +249,20 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   useEffect(() => {
     isVoiceMonitoringEnabledRef.current = isVoiceMonitoringEnabled;
   }, [isVoiceMonitoringEnabled]);
+
+  useEffect(() => {
+    if (isControlsLocked || requestedTimerMinutes === null || startedAt === null) {
+      return;
+    }
+
+    setNow(Date.now());
+
+    const timerId = setInterval(() => {
+      setNow(Date.now());
+    }, MS_PER_SECOND);
+
+    return () => clearInterval(timerId);
+  }, [isControlsLocked, requestedTimerMinutes, startedAt]);
 
   useEffect(() => {
     if (characterFocusMode === 'free') {
@@ -547,14 +578,14 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     setIsPinVerifyModalVisible(true);
   }
 
-  async function verifyUnlockPin() {
-    if (pin.length !== 4) {
+  async function verifyUnlockPin(completedPin: string) {
+    if (completedPin.length !== 4) {
       setPinErrorMessage('PIN 4자리를 입력해주세요.');
       return;
     }
 
     try {
-      await verifyPinMutation.mutateAsync({ pin });
+      await verifyPinMutation.mutateAsync({ pin: completedPin });
       setIsControlsLocked(false);
       closePinVerifyModal();
     } catch {
@@ -627,6 +658,15 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           </Pressable>
         ) : null}
       </View>
+      {!isControlsLocked && remainingTimeText ? (
+        <View className="absolute left-0 right-0 top-6 z-10 items-center">
+          <View className="rounded-full bg-white/90 px-5 py-2 shadow-sm">
+            <Text className="font-extrabold text-base text-black/70">
+              남은 시간 {remainingTimeText}
+            </Text>
+          </View>
+        </View>
+      ) : null}
       {visibleErrorMessage ? (
         <View className="mt-4 rounded-2xl bg-white px-5 py-4">
           <Text className="font-extrabold text-base text-error">
@@ -827,6 +867,12 @@ function getEndConversationErrorMessage(error: unknown) {
   return '대화 세션 종료에 실패했습니다.';
 }
 
+function formatRemainingConversationTime(totalSeconds: number) {
+  const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE);
+  const seconds = totalSeconds % SECONDS_PER_MINUTE;
+
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
 
 function ConversationHistoryModal({
   errorMessage,

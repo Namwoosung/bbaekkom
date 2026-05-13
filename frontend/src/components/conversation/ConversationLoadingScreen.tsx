@@ -168,7 +168,13 @@ function ConversationLoadingScreen({
           return;
         }
 
-        setConversation(profileId, conversation.chatSessionId, conversation.character);
+        setConversation(
+          profileId,
+          conversation.chatSessionId,
+          conversation.character,
+          requestedTimerMinutes,
+          Date.now(),
+        );
         if (conversation.character) {
           setConversationCharacter(conversation.character);
         }

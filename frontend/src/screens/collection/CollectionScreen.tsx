@@ -65,7 +65,6 @@ function CharacterCollectionScreen({
     useState<CharacterSummary | null>(null);
   const [isPromptEditorVisible, setIsPromptEditorVisible] = useState(false);
   const [editingPrompt, setEditingPrompt] = useState<HiddenPrompt | null>(null);
-  const [pin, setPin] = useState('');
   const [pinErrorMessage, setPinErrorMessage] = useState('');
   const [promptDraft, setPromptDraft] = useState('');
   const [promptErrorMessage, setPromptErrorMessage] = useState('');
@@ -89,7 +88,6 @@ function CharacterCollectionScreen({
 
   const closePinVerifyModal = useCallback(() => {
     resetPinVerificationRef.current();
-    setPin('');
     setPinErrorMessage('');
     setIsPinVerifyModalVisible(false);
   }, []);
@@ -391,7 +389,6 @@ function CharacterCollectionScreen({
     }
 
     resetPinVerificationRef.current();
-    setPin('');
     setPinErrorMessage('');
     setIsPinVerifyModalVisible(true);
   };
@@ -407,7 +404,6 @@ function CharacterCollectionScreen({
       closePinVerifyModal();
       setIsInventoryParentMode(true);
     } catch {
-      setPin('');
       setPinErrorMessage('PIN이 일치하지 않아요.');
     }
   };
@@ -615,13 +611,9 @@ function CharacterCollectionScreen({
       <PinVerifyModal
         errorMessage={pinErrorMessage}
         isVerifying={verifyPinMutation.isPending}
-        onChangePin={(value) => {
-          setPin(value.replace(/[^0-9]/g, ''));
-          setPinErrorMessage('');
-        }}
+        onClearError={() => setPinErrorMessage('')}
         onClose={closePinVerifyModal}
         onSubmit={verifyParentPin}
-        pin={pin}
         visible={isPinVerifyModalVisible}
       />
       <TimerModal

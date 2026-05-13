@@ -48,11 +48,15 @@ function CharacterInventoryRail({
       return;
     }
 
+    scrollToIndex(selectedIndex);
+  }, [characters, scrollTargetCharacterId]);
+
+  function scrollToIndex(index: number) {
     railRef.current?.scrollTo({
       animated: true,
-      x: Math.max(0, selectedIndex * (RAIL_CARD_SIZE + RAIL_CARD_GAP) - 24),
+      x: Math.max(0, index * (RAIL_CARD_SIZE + RAIL_CARD_GAP) - 24),
     });
-  }, [characters, scrollTargetCharacterId]);
+  }
 
   function scrollToPendingTarget() {
     const pendingIndex = pendingScrollTargetIndexRef.current;
@@ -62,10 +66,7 @@ function CharacterInventoryRail({
     }
 
     pendingScrollTargetIndexRef.current = null;
-    railRef.current?.scrollTo({
-      animated: true,
-      x: Math.max(0, pendingIndex * (RAIL_CARD_SIZE + RAIL_CARD_GAP) - 24),
-    });
+    scrollToIndex(pendingIndex);
   }
 
   return (
@@ -96,14 +97,15 @@ function CharacterInventoryRail({
         showsHorizontalScrollIndicator={false}
         style={styles.rail}
       >
-        {characters.map((character) => (
+        {characters.map((character, index) => (
           <InventoryRailCard
             key={character.characterId}
             character={character}
             isSelected={character.characterId === highlightedCharacterId}
-            onPress={() =>
-              onCharacterPress(character, getCharacterMinutes(character))
-            }
+            onPress={() => {
+              scrollToIndex(index);
+              onCharacterPress(character, getCharacterMinutes(character));
+            }}
           />
         ))}
       </ScrollView>

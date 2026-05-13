@@ -468,7 +468,7 @@ function CharacterInventoryScreen({
               characters={characters}
               highlightedCharacterId={highlightedCharacterId}
               onCharacterPress={handleRailCharacterPress}
-              scrollTargetCharacterId={selectedCharacterId}
+              scrollTargetCharacterId={highlightedCharacterId}
             />
           </View>
         ) : (

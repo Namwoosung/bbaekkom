@@ -56,7 +56,6 @@ const REPORT_HORIZONTAL_MARGIN = 48;
 const REPORT_PAGINATION_SPACE = 64;
 const REPORT_PAGINATION_GAP = 7;
 const REPORT_SCROLL_BOTTOM_SPACE = 80;
-const REPORT_PAGE_SHELL_BOTTOM_PADDING = 20;
 
 const TEACHER_MASCOT_CARD_IMAGE = require('../../assets/images/mascot/mascot-teacher-card.webp');
 const REPORT_COVER_BACKGROUND_IMAGE = require('../../assets/images/report/background.webp');
@@ -92,8 +91,8 @@ const COVER_TITLE_HIGHLIGHT_STYLE = {
 } as const;
 
 const COVER_MASCOT_CARD_STYLE = {
-  height: 314,
-  width: 486,
+  height: 302,
+  width: 467,
 } as const;
 
 const COVER_TITLE_TEXT_STYLE = {
@@ -113,8 +112,7 @@ const COVER_STAT_CARD_STYLE = {
   height: 80,
 } as const;
 const COVER_SCROLL_CONTENT_STYLE = {
-  paddingBottom:
-    REPORT_SCROLL_BOTTOM_SPACE + 1.5,
+  paddingBottom: REPORT_SCROLL_BOTTOM_SPACE + 1.5,
 } as const;
 
 const REPORT_YELLOW_SHADOW_STYLE = {
@@ -149,10 +147,12 @@ const WORD_CARD_MASCOT_IMAGE_STYLE = {
 } as const;
 
 const GUIDE_SUMMARY_BEAR_BOOK_IMAGE_STYLE = {
-  bottom: -20,
-  height: 134,
+  bottom: -70,
+  elevation: 4,
+  height: 124,
   right: -20,
-  width: 134,
+  width: 124,
+  zIndex: 4,
 } as const;
 
 const GUIDE_SUMMARY_FIRE_IMAGE_STYLE = {
@@ -204,10 +204,10 @@ const TABLE_OF_GROWTH_ICON_STYLE = {
 } as const;
 
 const DEVELOPMENT_HAPPY_BBAEKKOM_IMAGE_STYLE = {
-  height: 150,
-  right: -8,
-  top: 560,
-  width: 132,
+  height: 125,
+  right: -11,
+  top: 660,
+  width: 117,
   zIndex: 20,
 } as const;
 
@@ -515,7 +515,7 @@ function WeeklyReportSection({
             >
               <ScrollView
                 className="-mx-1"
-                contentContainerClassName="px-1 pb-10"
+                contentContainerClassName="px-1 pb-20"
                 showsVerticalScrollIndicator={false}
               >
                 <DevelopmentBars report={report} />
@@ -1606,6 +1606,7 @@ function DevelopmentSummaryCard({ lines }: { lines: string[] }) {
           </Text>
         </View>
       ))}
+      <View className="h-10" />
     </View>
   );
 }

@@ -21,6 +21,7 @@ import type {
 import Animated, {
   Extrapolation,
   interpolate,
+  runOnJS,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
@@ -331,9 +332,18 @@ function WeeklyReportSection({
     ...guidePages,
   ];
 
+  const updateCurrentPage = (page: number) => {
+    setCurrentPage((prevPage) => (prevPage === page ? prevPage : page));
+  };
+
   const onScroll = useAnimatedScrollHandler({
     onScroll: (event) => {
       scrollX.value = event.contentOffset.x;
+
+      const nextPage = Math.round(event.contentOffset.x / pagerWidth);
+      const boundedPage = Math.max(0, Math.min(nextPage, pages.length - 1));
+
+      runOnJS(updateCurrentPage)(boundedPage);
     },
   });
 
@@ -342,7 +352,7 @@ function WeeklyReportSection({
   ) => {
     const nextPage = Math.round(event.nativeEvent.contentOffset.x / pagerWidth);
 
-    setCurrentPage((prevPage) => (prevPage === nextPage ? prevPage : nextPage));
+    updateCurrentPage(nextPage);
   };
   const scrollToPage = (page: number) => {
     const targetPage = Math.max(0, Math.min(page, pages.length - 1));

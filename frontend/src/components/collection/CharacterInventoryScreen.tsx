@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -111,6 +111,9 @@ function CharacterInventoryScreen({
   const detailCarouselOffsetRef = useRef(0);
   const isSyncingDetailCarouselRef = useRef(false);
   const isDetailCarouselInteractingRef = useRef(false);
+  const [highlightedCharacterId, setHighlightedCharacterId] = useState<
+    number | null
+  >(selectedCharacterId);
   const { width } = useWindowDimensions();
   const detailCarouselWidth = Math.max(width - SCREEN_HORIZONTAL_PADDING, 1);
   const detailCardWidth = Math.max(
@@ -140,6 +143,31 @@ function CharacterInventoryScreen({
     onCharacterPress(nextCharacter, getCharacterMinutes(nextCharacter));
   }
 
+  function getDetailIndexFromOffset(offsetX: number) {
+    return Math.min(
+      characters.length - 1,
+      Math.max(0, Math.round(offsetX / detailSnapInterval)),
+    );
+  }
+
+  function updateHighlightedCharacter(offsetX: number) {
+    const nextCharacter = characters[getDetailIndexFromOffset(offsetX)];
+
+    if (!nextCharacter) {
+      return;
+    }
+
+    setHighlightedCharacterId((currentCharacterId) =>
+      currentCharacterId === nextCharacter.characterId
+        ? currentCharacterId
+        : nextCharacter.characterId,
+    );
+  }
+
+  useEffect(() => {
+    setHighlightedCharacterId(selectedCharacterId);
+  }, [selectedCharacterId]);
+
   useEffect(() => {
     if (!hasCharacters || isDetailCarouselInteractingRef.current) {
       return;
@@ -162,15 +190,14 @@ function CharacterInventoryScreen({
     if (isSyncingDetailCarouselRef.current) {
       isSyncingDetailCarouselRef.current = false;
       detailCarouselOffsetRef.current = offsetX;
+      isDetailCarouselInteractingRef.current = false;
       return;
     }
 
-    const nextIndex = Math.min(
-      characters.length - 1,
-      Math.max(0, Math.round(offsetX / detailSnapInterval)),
-    );
+    const nextIndex = getDetailIndexFromOffset(offsetX);
     detailCarouselOffsetRef.current = nextIndex * detailSnapInterval;
     isDetailCarouselInteractingRef.current = false;
+    updateHighlightedCharacter(detailCarouselOffsetRef.current);
 
     if (nextIndex !== activeCharacterIndex) {
       selectCharacterAt(nextIndex);
@@ -236,10 +263,11 @@ function CharacterInventoryScreen({
               showsHorizontalScrollIndicator={false}
               snapToInterval={detailSnapInterval}
               snapToStart
-              scrollEventThrottle={80}
+              scrollEventThrottle={16}
               onScroll={(event) => {
-                detailCarouselOffsetRef.current =
-                  event.nativeEvent.contentOffset.x;
+                const offsetX = event.nativeEvent.contentOffset.x;
+                detailCarouselOffsetRef.current = offsetX;
+                updateHighlightedCharacter(offsetX);
               }}
               onScrollBeginDrag={() => {
                 isDetailCarouselInteractingRef.current = true;
@@ -315,7 +343,7 @@ function CharacterInventoryScreen({
             <CharacterInventoryRail
               characters={characters}
               onCharacterPress={onCharacterPress}
-              selectedCharacterId={selectedCharacterId}
+              selectedCharacterId={highlightedCharacterId}
             />
           </View>
         ) : (

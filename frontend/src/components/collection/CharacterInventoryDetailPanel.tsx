@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -52,6 +59,7 @@ function CharacterInventoryDetailPanel({
   onSavePrompt,
   onStartConversationPress,
   onTimerPress,
+  maxPanelHeight,
   panelWidth,
   promptActionErrorMessage,
   promptDraft,
@@ -83,6 +91,7 @@ function CharacterInventoryDetailPanel({
   onSavePrompt: () => void;
   onStartConversationPress: () => void;
   onTimerPress: () => void;
+  maxPanelHeight?: number;
   panelWidth?: number;
   promptActionErrorMessage: string;
   promptDraft: string;
@@ -95,11 +104,14 @@ function CharacterInventoryDetailPanel({
   const detail = isCharacterDetail(character) ? character : undefined;
   const canStartConversation = hasCharacterName(character) && !isLoading;
   const { height } = useWindowDimensions();
-  const detailPanelHeight = clamp(
+  const preferredPanelHeight = clamp(
     height * DETAIL_PANEL_HEIGHT_RATIO,
     DETAIL_PANEL_MIN_HEIGHT,
     DETAIL_PANEL_MAX_HEIGHT,
   );
+  const detailPanelHeight = maxPanelHeight
+    ? Math.min(preferredPanelHeight, maxPanelHeight)
+    : preferredPanelHeight;
 
   return (
     <View
@@ -160,39 +172,50 @@ function CharacterInventoryDetailPanel({
         )}
       </View>
 
-      {isParentMode ? (
-        <ParentModePanel
-          editingPrompt={editingPrompt}
-          hiddenPromptLimit={hiddenPromptLimit}
-          hiddenPromptMaxLength={hiddenPromptMaxLength}
-          isHiddenPromptActionPending={isHiddenPromptActionPending}
-          isHiddenPromptEditorVisible={isHiddenPromptEditorVisible}
-          isHiddenPromptSaving={isHiddenPromptSaving}
-          onCancelPromptEdit={onCancelPromptEdit}
-          onChangePromptDraft={onChangePromptDraft}
-          onDeletePrompt={onDeletePrompt}
-          onEditPrompt={onEditPrompt}
-          onNewPromptPress={onNewPromptPress}
-          onSavePrompt={onSavePrompt}
-          promptActionErrorMessage={promptActionErrorMessage}
-          promptDraft={promptDraft}
-          promptErrorMessage={promptErrorMessage}
-          prompts={prompts}
-          promptsError={promptsError}
-          promptsLoading={promptsLoading}
-        />
-      ) : (
-        <CharacterModePanel
-          canStartConversation={canStartConversation}
-          character={character}
-          detail={detail}
-          isLoading={isLoading}
-          isStartingConversation={isStartingConversation}
-          onStartConversationPress={onStartConversationPress}
-          onTimerPress={onTimerPress}
-          timerMinutes={timerMinutes}
-        />
-      )}
+      <ScrollView
+        alwaysBounceVertical={false}
+        automaticallyAdjustKeyboardInsets
+        bounces={false}
+        contentContainerStyle={styles.detailContent}
+        keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled
+        showsVerticalScrollIndicator={false}
+        style={styles.detailScroll}
+      >
+        {isParentMode ? (
+          <ParentModePanel
+            editingPrompt={editingPrompt}
+            hiddenPromptLimit={hiddenPromptLimit}
+            hiddenPromptMaxLength={hiddenPromptMaxLength}
+            isHiddenPromptActionPending={isHiddenPromptActionPending}
+            isHiddenPromptEditorVisible={isHiddenPromptEditorVisible}
+            isHiddenPromptSaving={isHiddenPromptSaving}
+            onCancelPromptEdit={onCancelPromptEdit}
+            onChangePromptDraft={onChangePromptDraft}
+            onDeletePrompt={onDeletePrompt}
+            onEditPrompt={onEditPrompt}
+            onNewPromptPress={onNewPromptPress}
+            onSavePrompt={onSavePrompt}
+            promptActionErrorMessage={promptActionErrorMessage}
+            promptDraft={promptDraft}
+            promptErrorMessage={promptErrorMessage}
+            prompts={prompts}
+            promptsError={promptsError}
+            promptsLoading={promptsLoading}
+          />
+        ) : (
+          <CharacterModePanel
+            canStartConversation={canStartConversation}
+            character={character}
+            detail={detail}
+            isLoading={isLoading}
+            isStartingConversation={isStartingConversation}
+            onStartConversationPress={onStartConversationPress}
+            onTimerPress={onTimerPress}
+            timerMinutes={timerMinutes}
+          />
+        )}
+      </ScrollView>
     </View>
   );
 }
@@ -484,3 +507,13 @@ function clamp(value: number, min: number, max: number) {
 }
 
 export default CharacterInventoryDetailPanel;
+
+const styles = StyleSheet.create({
+  detailContent: {
+    flexGrow: 1,
+    paddingBottom: 4,
+  },
+  detailScroll: {
+    flex: 1,
+  },
+});

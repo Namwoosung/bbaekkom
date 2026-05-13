@@ -22,6 +22,7 @@ import { getCharacterMinutes } from '../../utils/collection/characterDisplay';
 
 const DETAIL_CARD_GAP = 12;
 const DETAIL_CARD_SIDE_PEEK = 28;
+const DETAIL_RAIL_RESERVED_HEIGHT = 140;
 const SCREEN_HORIZONTAL_PADDING = 40;
 
 function CharacterInventoryScreen({
@@ -114,6 +115,7 @@ function CharacterInventoryScreen({
   const [highlightedCharacterId, setHighlightedCharacterId] = useState<
     number | null
   >(selectedCharacterId);
+  const [inventoryContentHeight, setInventoryContentHeight] = useState(0);
   const { width } = useWindowDimensions();
   const detailCarouselWidth = Math.max(width - SCREEN_HORIZONTAL_PADDING, 1);
   const detailCardWidth = Math.max(
@@ -125,6 +127,10 @@ function CharacterInventoryScreen({
     0,
     (detailCarouselWidth - detailCardWidth) / 2,
   );
+  const detailPanelMaxHeight =
+    inventoryContentHeight > 0
+      ? Math.max(260, inventoryContentHeight - DETAIL_RAIL_RESERVED_HEIGHT)
+      : undefined;
   const selectedCharacterIndex = selectedCharacterId
     ? characters.findIndex(
         (character) => character.characterId === selectedCharacterId,
@@ -246,7 +252,18 @@ function CharacterInventoryScreen({
         ) : isCharactersLoading ? (
           <CharacterLoadingState />
         ) : hasCharacters ? (
-          <View className="flex-1 justify-between pt-8">
+          <View
+            className="flex-1 justify-between pt-8"
+            onLayout={(event) => {
+              const nextHeight = event.nativeEvent.layout.height;
+
+              setInventoryContentHeight((currentHeight) =>
+                Math.abs(currentHeight - nextHeight) < 1
+                  ? currentHeight
+                  : nextHeight,
+              );
+            }}
+          >
             <ScrollView
               ref={detailCarouselRef}
               horizontal
@@ -325,6 +342,7 @@ function CharacterInventoryScreen({
                     onSavePrompt={onSavePrompt}
                     onStartConversationPress={onStartConversationPress}
                     onTimerPress={onTimerPress}
+                    maxPanelHeight={detailPanelMaxHeight}
                     panelWidth={detailCardWidth}
                     promptActionErrorMessage={
                       isActive ? promptActionErrorMessage : ''

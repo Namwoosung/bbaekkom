@@ -23,6 +23,7 @@ import type {
 } from '../../types/character';
 import {
   formatDateLabel,
+  getCharacterDetailDisplayName,
   getCharacterDisplayImageUrl,
   getCharacterDisplayName,
   hasCharacterName,
@@ -33,7 +34,7 @@ import CharacterArtwork from './CharacterArtwork';
 import InlineHiddenPromptSection from './InlineHiddenPromptSection';
 
 const DETAIL_PANEL_HEIGHT_RATIO = 0.58;
-const DETAIL_PANEL_MIN_HEIGHT = 408;
+const DETAIL_PANEL_MIN_HEIGHT = 360;
 const DETAIL_PANEL_MAX_HEIGHT = 486;
 
 function CharacterInventoryDetailPanel({
@@ -208,7 +209,7 @@ function CharacterInventoryDetailPanel({
             canStartConversation={canStartConversation}
             character={character}
             detail={detail}
-            isLoading={isLoading}
+            isInteractive={isInteractive}
             isStartingConversation={isStartingConversation}
             onStartConversationPress={onStartConversationPress}
             onTimerPress={onTimerPress}
@@ -224,7 +225,7 @@ function CharacterModePanel({
   canStartConversation,
   character,
   detail,
-  isLoading,
+  isInteractive,
   isStartingConversation,
   onStartConversationPress,
   onTimerPress,
@@ -233,7 +234,7 @@ function CharacterModePanel({
   canStartConversation: boolean;
   character: CharacterDetail | CharacterSummary;
   detail?: CharacterDetail;
-  isLoading: boolean;
+  isInteractive: boolean;
   isStartingConversation: boolean;
   onStartConversationPress: () => void;
   onTimerPress: () => void;
@@ -265,6 +266,12 @@ function CharacterModePanel({
   }
 
   useEffect(() => {
+    if (!isInteractive) {
+      idleY.value = 0;
+      idleRotate.value = 0;
+      return;
+    }
+
     idleY.value = withRepeat(
       withSequence(
         withTiming(-4, { duration: 950, easing: Easing.inOut(Easing.quad) }),
@@ -283,7 +290,7 @@ function CharacterModePanel({
       -1,
       false,
     );
-  }, [idleRotate, idleY]);
+  }, [idleRotate, idleY, isInteractive]);
 
   useEffect(() => {
     return () => {
@@ -321,7 +328,7 @@ function CharacterModePanel({
         className="-mt-5 text-center font-cafe text-3xl text-black"
         numberOfLines={1}
       >
-        {isLoading ? '불러오는 중' : getCharacterDisplayName(character)}
+        {getCharacterDetailDisplayName(character)}
       </Text>
 
       <View className="relative items-center gap-2">
@@ -331,8 +338,13 @@ function CharacterModePanel({
               expandedInfo?.key === 'objectName' ? expandedInfo.text : undefined
             }
             label="태어난 물건"
-            value={detail?.objectName ?? '준비 중'}
-            onPress={() => showExpandedInfo('objectName', detail?.objectName)}
+            value={detail?.objectName ?? character.objectName ?? '준비 중'}
+            onPress={() =>
+              showExpandedInfo(
+                'objectName',
+                detail?.objectName ?? character.objectName,
+              )
+            }
           />
           <InfoPill
             label="처음 만난 날"

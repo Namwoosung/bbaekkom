@@ -77,6 +77,7 @@ function CharacterCollectionScreen({
   const [timerMinutes, setTimerMinutes] = useState(DEFAULT_TIMER_MINUTES);
   const [conversationStartRequest, setConversationStartRequest] =
     useState<ConversationStartRequest | null>(null);
+  const deletedCharacterIdRef = useRef<number | null>(null);
   const selectedProfileQuery = useSelectedProfile();
   const selectedProfileId = selectedProfileQuery.selectedProfileId;
   const verifyPinMutation = useVerifyPin();
@@ -172,6 +173,7 @@ function CharacterCollectionScreen({
       );
     },
     onSuccess: async () => {
+      deletedCharacterIdRef.current = selectedCharacterId;
       setCharacterDeleteErrorMessage('');
       setIsDeleteConfirmVisible(false);
       resetSelectedCharacter();
@@ -201,13 +203,13 @@ function CharacterCollectionScreen({
         '캐릭터 이름을 저장하지 못했어요. 잠시 후 다시 시도해주세요.',
       );
     },
-    onSuccess: async () => {
+    onSuccess: async (_, characterName) => {
+      const targetCharacter = pendingNameSetupCharacter;
       const nextSelectedCharacterId =
-        pendingNameSetupCharacter?.characterId ?? selectedCharacterId;
+        targetCharacter?.characterId ?? selectedCharacterId;
       const nextTimerMinutes =
-        pendingNameSetupCharacter !== null
-          ? (getCharacterMinutes(pendingNameSetupCharacter) ??
-            DEFAULT_TIMER_MINUTES)
+        targetCharacter !== null
+          ? (getCharacterMinutes(targetCharacter) ?? DEFAULT_TIMER_MINUTES)
           : timerMinutes;
 
       setCharacterNameErrorMessage('');
@@ -218,7 +220,7 @@ function CharacterCollectionScreen({
           queryKey: ['characters', selectedProfileId],
         }),
         queryClient.invalidateQueries({
-          queryKey: ['character', selectedProfileId, selectedCharacterId],
+          queryKey: ['character', selectedProfileId, nextSelectedCharacterId],
         }),
         queryClient.invalidateQueries({
           queryKey: ['recentCharacter', selectedProfileId],
@@ -226,6 +228,13 @@ function CharacterCollectionScreen({
       ]);
 
       if (nextSelectedCharacterId) {
+        if (targetCharacter) {
+          setSelectedCharacterSummary({
+            ...targetCharacter,
+            characterName,
+          });
+        }
+
         setSelectedCharacterId(nextSelectedCharacterId);
         setTimerMinutes(nextTimerMinutes);
       }
@@ -237,8 +246,12 @@ function CharacterCollectionScreen({
   }, [charactersQuery.data]);
 
   const profileName = selectedProfileQuery.selectedProfile?.name ?? '아이';
+  const selectedCharacterDetail =
+    selectedCharacterQuery.data?.characterId === selectedCharacterId
+      ? selectedCharacterQuery.data
+      : undefined;
   const selectedCharacter =
-    selectedCharacterQuery.data ??
+    selectedCharacterDetail ??
     selectedCharacterSummary ??
     findSelectedCharacter(selectedCharacterId, characters);
   const nameSetupDefaultName =
@@ -251,14 +264,17 @@ function CharacterCollectionScreen({
       : selectedCharacter?.objectName;
 
   useEffect(() => {
-    if (!selectedCharacterQuery.data) {
+    if (
+      !selectedCharacterQuery.data ||
+      selectedCharacterQuery.data.characterId !== selectedCharacterId
+    ) {
       return;
     }
 
     setTimerMinutes(
       selectedCharacterQuery.data.lastTimerMinutes ?? DEFAULT_TIMER_MINUTES,
     );
-  }, [selectedCharacterQuery.data]);
+  }, [selectedCharacterId, selectedCharacterQuery.data]);
 
   useEffect(() => {
     if (
@@ -269,27 +285,37 @@ function CharacterCollectionScreen({
       return;
     }
 
-    const firstCharacter = characters[0];
+    const firstCharacter =
+      characters.find(
+        (character) => character.characterId !== deletedCharacterIdRef.current,
+      ) ?? characters[0];
+
+    if (deletedCharacterIdRef.current !== null) {
+      deletedCharacterIdRef.current = null;
+    }
+
     setSelectedCharacterSummary(firstCharacter);
     setSelectedCharacterId(firstCharacter.characterId);
     setTimerMinutes(
       getCharacterMinutes(firstCharacter) ?? DEFAULT_TIMER_MINUTES,
     );
+
+    if (!hasCharacterName(firstCharacter)) {
+      setCharacterNameErrorMessage('');
+      setPendingNameSetupCharacter(firstCharacter);
+      setIsNameSetupModalVisible(true);
+    }
   }, [characters, selectedCharacterId, viewMode]);
 
   const selectInventoryCharacter = (
     character: CharacterSummary,
     minutes?: number | null,
   ) => {
-    if (selectedCharacterId === character.characterId) {
-      return;
-    }
-
-    if (!hasCharacterName(character)) {
-      setCharacterNameErrorMessage('');
-      setPendingNameSetupCharacter(character);
-      setIsNameSetupModalVisible(true);
-      return;
+    if (
+      selectedCharacterId === character.characterId &&
+      hasCharacterName(character)
+    ) {
+      return true;
     }
 
     setSelectedCharacterSummary(character);
@@ -297,6 +323,14 @@ function CharacterCollectionScreen({
     setIsInventoryParentMode(false);
     closePromptEditor();
     setTimerMinutes(minutes ?? DEFAULT_TIMER_MINUTES);
+
+    if (!hasCharacterName(character)) {
+      setCharacterNameErrorMessage('');
+      setPendingNameSetupCharacter(character);
+      setIsNameSetupModalVisible(true);
+    }
+
+    return true;
   };
 
   const resetSelectedCharacter = () => {
@@ -345,7 +379,14 @@ function CharacterCollectionScreen({
   }, [pinErrorMessage]);
 
   const openParentMode = () => {
-    if (!selectedCharacterId) {
+    if (!selectedCharacterId || !selectedCharacter) {
+      return;
+    }
+
+    if (!hasCharacterName(selectedCharacter)) {
+      setCharacterNameErrorMessage('');
+      setPendingNameSetupCharacter(selectedCharacter);
+      setIsNameSetupModalVisible(true);
       return;
     }
 
@@ -564,9 +605,7 @@ function CharacterCollectionScreen({
             return;
           }
 
-          setCharacterNameErrorMessage(
-            '이름을 설정해야 캐릭터 상세 화면으로 이동할 수 있어요.',
-          );
+          setCharacterNameErrorMessage('');
           setPendingNameSetupCharacter(null);
           setIsNameSetupModalVisible(false);
         }}

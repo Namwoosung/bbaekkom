@@ -14,28 +14,37 @@ const RAIL_CARD_GAP = 10;
 
 function CharacterInventoryRail({
   characters,
+  highlightedCharacterId,
   onCharacterPress,
-  selectedCharacterId,
+  scrollTargetCharacterId,
 }: {
   characters: CharacterSummary[];
+  highlightedCharacterId: number | null;
   onCharacterPress: (
     character: CharacterSummary,
     minutes?: number | null,
   ) => void;
-  selectedCharacterId: number | null;
+  scrollTargetCharacterId: number | null;
 }) {
   const railRef = useRef<ScrollView>(null);
+  const isRailInteractingRef = useRef(false);
+  const pendingScrollTargetIndexRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!selectedCharacterId) {
+    if (!scrollTargetCharacterId) {
       return;
     }
 
     const selectedIndex = characters.findIndex(
-      (character) => character.characterId === selectedCharacterId,
+      (character) => character.characterId === scrollTargetCharacterId,
     );
 
     if (selectedIndex < 0) {
+      return;
+    }
+
+    if (isRailInteractingRef.current) {
+      pendingScrollTargetIndexRef.current = selectedIndex;
       return;
     }
 
@@ -43,7 +52,21 @@ function CharacterInventoryRail({
       animated: true,
       x: Math.max(0, selectedIndex * (RAIL_CARD_SIZE + RAIL_CARD_GAP) - 24),
     });
-  }, [characters, selectedCharacterId]);
+  }, [characters, scrollTargetCharacterId]);
+
+  function scrollToPendingTarget() {
+    const pendingIndex = pendingScrollTargetIndexRef.current;
+
+    if (pendingIndex === null) {
+      return;
+    }
+
+    pendingScrollTargetIndexRef.current = null;
+    railRef.current?.scrollTo({
+      animated: true,
+      x: Math.max(0, pendingIndex * (RAIL_CARD_SIZE + RAIL_CARD_GAP) - 24),
+    });
+  }
 
   return (
     <View className="mt-2">
@@ -57,6 +80,19 @@ function CharacterInventoryRail({
         ref={railRef}
         contentContainerStyle={styles.railContent}
         horizontal
+        onMomentumScrollEnd={() => {
+          isRailInteractingRef.current = false;
+          scrollToPendingTarget();
+        }}
+        onScrollBeginDrag={() => {
+          isRailInteractingRef.current = true;
+        }}
+        onScrollEndDrag={(event) => {
+          if (event.nativeEvent.velocity?.x === 0) {
+            isRailInteractingRef.current = false;
+            scrollToPendingTarget();
+          }
+        }}
         showsHorizontalScrollIndicator={false}
         style={styles.rail}
       >
@@ -64,7 +100,7 @@ function CharacterInventoryRail({
           <InventoryRailCard
             key={character.characterId}
             character={character}
-            isSelected={character.characterId === selectedCharacterId}
+            isSelected={character.characterId === highlightedCharacterId}
             onPress={() =>
               onCharacterPress(character, getCharacterMinutes(character))
             }
@@ -89,7 +125,7 @@ function InventoryRailCard({
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected }}
       className={`items-center justify-center rounded-2xl border bg-white p-2 shadow-sm ${
-        isSelected ? 'border-primary' : 'border-black/5'
+        isSelected ? 'border-2 border-primary bg-primary/10' : 'border-black/5'
       }`}
       style={styles.railCard}
       onPress={onPress}

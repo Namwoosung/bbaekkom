@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  Dimensions,
   Image,
-  ImageBackground,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,6 +13,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { createProfile } from '../../api/profile/createProfile';
 import type { ScreenName } from '../../types/navigation';
 import type { CreateProfilePayload } from '../../types/profile';
@@ -21,26 +23,36 @@ type ProfileOnboardingScreenProps = {
 };
 
 type GenderOption = 'MALE' | 'FEMALE' | null;
+type FocusedInput = 'birthDate' | null;
 
 const TOTAL_STEPS = 3;
 const FIRE_MASCOT_IMAGE = require('../../assets/images/mascot/mascot-fire-wave.webp');
 const ONBOARDING_BACKGROUND_IMAGE = require('../../assets/images/profile/background_on.webp');
+const ONBOARDING_AGE_ICON = require('../../assets/images/profile/onboarding-age.webp');
+const ONBOARDING_GENDER_ICON = require('../../assets/images/profile/onboarding-gender.webp');
+const ONBOARDING_LANGUAGE_ICON = require('../../assets/images/profile/onboarding-language.webp');
 const ONBOARDING_MASCOT_IMAGE = require('../../assets/images/mascot/fire-wave-onboarding.webp');
+const ONBOARDING_NAME_ICON = require('../../assets/images/profile/onboarding-name.webp');
+const ONBOARDING_NOTICE_ICON = require('../../assets/images/profile/notice.webp');
+const SCREEN_HEIGHT = Dimensions.get('screen').height;
 const STEP_ITEMS = [
   { step: 1, label: '이름 입력' },
   { step: 2, label: '정보 입력' },
-  { step: 3, label: '대화 수준' },
+  { step: 3, label: '말하기 수준' },
 ] as const;
+const KEYBOARD_SCROLL_DELAYS = [80, 220, 420, 700, 1000] as const;
 
 export default function ProfileOnboardingScreen({
   navigate,
 }: ProfileOnboardingScreenProps) {
   const queryClient = useQueryClient();
+  const scrollRef = useRef<ScrollView>(null);
   const [step, setStep] = useState(1);
   const [friendName, setFriendName] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [gender, setGender] = useState<GenderOption>(null);
   const [developmentLevel, setDevelopmentLevel] = useState<number | null>(null);
+  const [focusedInput, setFocusedInput] = useState<FocusedInput>(null);
 
   const { mutate: createProfileMutation, isPending } = useMutation({
     mutationFn: createProfile,
@@ -65,6 +77,26 @@ export default function ProfileOnboardingScreen({
 
   const goNext = () => setStep((prev) => Math.min(TOTAL_STEPS, prev + 1));
   const goPrevious = () => setStep((prev) => Math.max(1, prev - 1));
+
+  const scrollToFocusedInput = useCallback((y: number) => {
+    KEYBOARD_SCROLL_DELAYS.forEach((delay) => {
+      setTimeout(() => {
+        scrollRef.current?.scrollTo({ y, animated: true });
+      }, delay);
+    });
+  }, []);
+
+  useEffect(() => {
+    const keyboardEvent =
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const keyboardSubscription = Keyboard.addListener(keyboardEvent, () => {
+      if (focusedInput === 'birthDate') {
+        scrollToFocusedInput(940);
+      }
+    });
+
+    return () => keyboardSubscription.remove();
+  }, [focusedInput, scrollToFocusedInput]);
 
   const handleBirthDateChange = (text: string) => {
     const digits = text.replace(/\D/g, '');
@@ -94,26 +126,29 @@ export default function ProfileOnboardingScreen({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       className="flex-1 bg-background-base"
       keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
     >
-      <ImageBackground
-        source={ONBOARDING_BACKGROUND_IMAGE}
-        className="flex-1"
-        resizeMode="cover"
-      >
+      <View className="flex-1 overflow-hidden">
+        <Image
+          source={ONBOARDING_BACKGROUND_IMAGE}
+          className="absolute left-0 right-0 top-0 w-full"
+          resizeMode="cover"
+          style={styles.fixedBackground}
+        />
         <View className="px-5 pb-2 pt-12">
           <ProgressBar step={step} />
         </View>
 
         <ScrollView
+          ref={scrollRef}
           className="flex-1 px-5"
-          contentContainerClassName="flex-grow pb-10"
+          contentContainerClassName={step === 2 ? 'flex-grow pb-72' : 'flex-grow pb-36'}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <MascotSpeechBubble step={step} name={friendName} />
+          <MascotSpeechBubble step={step} />
 
           <View className="mt-6 flex-1">
             {step === 1 && (
@@ -122,15 +157,13 @@ export default function ProfileOnboardingScreen({
                 style={styles.softCardShadow}
               >
                 <View className="mb-5 flex-row items-center">
-                  <View className="mr-4 h-11 w-11 items-center justify-center rounded-full bg-[#FFF1BA]">
-                    <View className="h-5 w-5 rounded-full bg-primary" />
-                  </View>
+                  <SectionIcon source={ONBOARDING_NAME_ICON} />
                   <View className="flex-1">
-                    <Text className="font-extrabold text-xl text-black">
+                    <Text className="font-cafe text-xl text-black">
                       불러줄 이름
                     </Text>
-                    <Text className="mt-2 font-regular text-sm leading-5 text-black/50">
-                      아이가 불리길 좋아하는 친근한 이름을 적어주세요.
+                    <Text className="font-cafeAir text-sm leading-5 text-black/50">
+                      아이를 다정하게 부를 이름을 적어주세요.
                     </Text>
                   </View>
                 </View>
@@ -138,32 +171,40 @@ export default function ProfileOnboardingScreen({
                 <View className="relative">
                   <TextInput
                     autoFocus
-                    className="rounded-[24px] border-2 border-primary bg-white py-4 pl-16 pr-14 font-bold text-lg text-black"
+                    className="rounded-2xl border-2 border-primary bg-white py-4 pl-16 pr-14 font-cafeAir text-lg text-black"
                     maxLength={12}
                     onChangeText={setFriendName}
-                    placeholder="예) 사랑이, 지민이"
+                    onFocus={() => scrollToFocusedInput(520)}
+                    onPressIn={() => scrollToFocusedInput(520)}
+                    placeholder="예) 서연이, 지민이"
                     placeholderTextColor="#C7C7CC"
                     style={styles.nameInput}
                     value={friendName}
                   />
-                  <Text className="absolute left-6 top-4 font-bold text-2xl text-black/20">
-                    :)
-                  </Text>
-                  <Text className="absolute right-6 top-4 font-extrabold text-2xl text-primary">
-                    *
-                  </Text>
+                  <View className="absolute left-6 top-5">
+                    <SmileIcon />
+                  </View>
+                  <View className="absolute right-4 top-5">
+                    <SparkleIcon />
+                  </View>
                 </View>
 
-                <View className="mt-5 flex-row items-center rounded-[28px] bg-[#FFF7DE] px-5 py-4">
-                  <View className="mr-4 h-14 w-14 items-center justify-center rounded-full bg-primary">
-                    <View className="h-7 w-7 rounded-full bg-white/90" />
-                  </View>
+                <View className="mt-5 flex-row items-center rounded-2xl bg-[#FFF7DE] px-4 py-4">
+                  <Image
+                    source={ONBOARDING_NOTICE_ICON}
+                    className="mr-2 h-10 w-10"
+                    resizeMode="contain"
+                  />
                   <View className="flex-1">
-                    <Text className="font-bold text-sm leading-5 text-black">
+                    <Text
+                      adjustsFontSizeToFit
+                      className="font-cafe text-sm leading-5 text-black"
+                      numberOfLines={1}
+                    >
                       아이만의 특별한 별명이나 애칭도 좋아요!
                     </Text>
-                    <Text className="mt-1 font-regular text-xs leading-4 text-black/45">
-                      예) 콩콩이, 햇님, 뽀뽀이
+                    <Text className="mt-1 font-cafeAir text-xs leading-4 text-black/45">
+                      예) 서연이, 연이, 아가
                     </Text>
                   </View>
                 </View>
@@ -171,12 +212,21 @@ export default function ProfileOnboardingScreen({
             )}
 
             {step === 2 && (
-              <View className="animate-fade-in gap-8">
-                <View className="gap-3">
-                  <Text className="font-extrabold text-2xl text-black">
-                    성별
-                  </Text>
-                  <View className="flex-row gap-3">
+              <View
+                className="animate-fade-in rounded-[32px] bg-white px-5 py-5"
+                style={styles.softCardShadow}
+              >
+                <View>
+                  <View className="flex-row items-center">
+                    <SectionIcon source={ONBOARDING_GENDER_ICON} />
+                    <View className="flex-1">
+                      <Text className="font-cafe text-xl text-black">성별</Text>
+                      <Text className="font-cafeAir text-sm leading-5 text-black/50">
+                        아이의 성별을 선택해주세요.
+                      </Text>
+                    </View>
+                  </View>
+                  <View className="mt-4 flex-row gap-3">
                     <SelectionCard
                       active={gender === 'FEMALE'}
                       label="여자아이"
@@ -190,32 +240,63 @@ export default function ProfileOnboardingScreen({
                   </View>
                 </View>
 
-                <View className="gap-3">
-                  <Text className="font-extrabold text-2xl text-black">
-                    생년월일
-                  </Text>
-                  <Text className="font-regular text-sm text-black/60">
-                    아이의 연령에 맞는 대화를 준비할게요.
-                  </Text>
+                <View className="mt-7">
+                  <View className="flex-row items-center">
+                    <SectionIcon source={ONBOARDING_AGE_ICON} />
+                    <View className="flex-1">
+                      <Text className="font-cafe text-xl text-black">
+                        생년월일
+                      </Text>
+                      <Text className="font-cafeAir text-sm leading-5 text-black/50">
+                        아이의 연령에 맞는 대화를 준비할게요.
+                      </Text>
+                    </View>
+                  </View>
                   <TextInput
                     keyboardType="number-pad"
-                    className="rounded-[24px] border-2 border-transparent bg-white px-6 py-5 font-bold text-xl text-black shadow-sm focus:border-primary"
+                    className="mt-5 rounded-2xl border-2 border-primary bg-white px-6 py-4 font-cafeAir text-lg text-black"
                     maxLength={10}
                     onChangeText={handleBirthDateChange}
+                    onBlur={() => setFocusedInput(null)}
+                    onFocus={() => {
+                      setFocusedInput('birthDate');
+                      scrollToFocusedInput(940);
+                    }}
+                    onPressIn={() => {
+                      setFocusedInput('birthDate');
+                      scrollToFocusedInput(940);
+                    }}
                     placeholder="YYYY-MM-DD"
                     placeholderTextColor="#A1A1AA"
+                    style={styles.nameInput}
                     value={birthDate}
                   />
+                  <View className="mt-5 flex-row items-center rounded-2xl bg-[#FFF7DE] px-4 py-4">
+                    <Image
+                      source={ONBOARDING_NOTICE_ICON}
+                      className="mr-3 h-10 w-10"
+                      resizeMode="contain"
+                    />
+                    <View className="flex-1">
+                      <Text className="font-cafe text-sm leading-5 text-black">
+                        정확한 생년월일을 입력하면
+                      </Text>
+                      <Text className="font-cafe text-sm leading-5 text-black">
+                        더 맞춤형 대화를 할 수 있어요!
+                      </Text>
+                    </View>
+                    <View className="ml-2 opacity-70">
+                      <SparkleIcon />
+                    </View>
+                  </View>
                 </View>
               </View>
             )}
 
             {step === 3 && (
               <View className="animate-fade-in gap-4">
-                <Text className="font-extrabold text-2xl text-black">
-                  대화 수준
-                </Text>
-                <Text className="font-regular text-base text-black/60">
+                <SectionTitle icon={ONBOARDING_LANGUAGE_ICON} label="말하기 수준" />
+                <Text className="font-cafeAir text-base text-black/60">
                   아이가 지금 어느 정도 이야기할 수 있는지 알려주세요.
                 </Text>
                 <View className="mt-2 gap-3">
@@ -231,7 +312,7 @@ export default function ProfileOnboardingScreen({
                       onPress={() => setDevelopmentLevel(option.value)}
                     >
                       <Text
-                        className={`font-bold text-lg ${
+                        className={`font-cafeAir text-lg ${
                           developmentLevel === option.value
                             ? 'text-black'
                             : 'text-black/80'
@@ -246,7 +327,7 @@ export default function ProfileOnboardingScreen({
             )}
           </View>
 
-          <View className="mt-8 flex-row gap-3">
+          <View className="mb-8 mt-8 flex-row gap-3">
             {step > 1 ? (
               <View className="flex-1">
                 <ActionButton
@@ -287,7 +368,7 @@ export default function ProfileOnboardingScreen({
             </View>
           </View>
         </ScrollView>
-      </ImageBackground>
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -314,7 +395,7 @@ function ProgressBar({ step }: { step: number }) {
             const isDone = index < activeIndex;
 
             return (
-              <View key={item.step} className="items-center">
+              <View key={item.step} className="w-20 items-center">
                 {isActive ? (
                   <Image
                     source={FIRE_MASCOT_IMAGE}
@@ -332,7 +413,7 @@ function ProgressBar({ step }: { step: number }) {
                   ]}
                 >
                   <Text
-                    className={`font-extrabold text-sm ${
+                    className={`font-cafe text-sm ${
                       isActive || isDone ? 'text-white' : 'text-black/35'
                     }`}
                   >
@@ -345,19 +426,20 @@ function ProgressBar({ step }: { step: number }) {
         </View>
       </View>
 
-      <View className="flex-row justify-between">
+      <View className="mx-4 flex-row justify-between">
         {STEP_ITEMS.map((item, index) => {
           const isActive = index === activeIndex;
 
           return (
-            <Text
-              key={item.step}
-              className={`w-20 text-center font-extrabold text-xs ${
-                isActive ? 'text-primary' : 'text-black/35'
-              }`}
-            >
-              {item.label}
-            </Text>
+            <View key={item.step} className="w-20 items-center">
+              <Text
+                className={`text-center font-cafe text-xs ${
+                  isActive ? 'text-primary' : 'text-black/35'
+                }`}
+              >
+                {item.label}
+              </Text>
+            </View>
           );
         })}
       </View>
@@ -365,39 +447,103 @@ function ProgressBar({ step }: { step: number }) {
   );
 }
 
-function MascotSpeechBubble({ step, name }: { step: number; name: string }) {
+function MascotSpeechBubble({ step }: { step: number }) {
+  const isInfoStep = step === 2;
   const messages = [
     <>
-      안녕! 난 <Text className="text-[#168FEF]">빼꼼이</Text>야.{'\n'}
+      안녕! 난 <Text className="font-cafe text-[#168FEF]">빼꼼이</Text>야.{'\n'}
       우리 친구의 이름은 뭐야?
     </>,
     <>
-      좋아, {name || '친구'}! 예쁜 이름이네.{'\n'}
+      좋아! 예쁜 이름이네.{'\n'}
       친구에 대해 더 알려줄래?
     </>,
     <>
-      친구가 지금 얼마나 이야기할 수 있는지{'\n'}
-      알려줘!
+      친구가 지금 얼마나{'\n'}
+      이야기 할 수 있는지 알려줘!
     </>,
   ];
 
   return (
-    <View className="mt-0">
+    <View className={`mt-4 ${isInfoStep ? 'items-end' : 'items-start'}`}>
       <Image
         source={ONBOARDING_MASCOT_IMAGE}
-        style={styles.speechMascot}
+        style={[
+          styles.speechMascot,
+          isInfoStep ? styles.speechMascotRight : undefined,
+        ]}
         resizeMode="contain"
       />
       <View
-        className="relative rounded-3xl bg-white px-6 pb-5 pt-10"
-        style={styles.speechCard}
+        className="relative items-center justify-center bg-white px-6 py-5"
+        style={[
+          styles.speechCard,
+          styles.speechBubbleBox,
+          isInfoStep ? styles.speechBubbleRight : undefined,
+        ]}
       >
-        <Text className="font-extrabold text-lg leading-8 text-black">
+        <Text className="text-center font-cafe text-lg leading-8 text-black">
           {messages[step - 1]}
         </Text>
-        <View className="absolute -bottom-4 right-12 h-10 w-10 rotate-45 bg-white" />
+        <View
+          style={[
+            styles.speechTail,
+            isInfoStep ? styles.speechTailLeft : undefined,
+          ]}
+        />
       </View>
     </View>
+  );
+}
+
+function SectionIcon({ source }: { source: number }) {
+  return (
+    <Image
+      source={source}
+      className="mr-4 h-11 w-11"
+      resizeMode="contain"
+    />
+  );
+}
+
+function SectionTitle({ icon, label }: { icon: number; label: string }) {
+  return (
+    <View className="flex-row items-center">
+      <SectionIcon source={icon} />
+      <Text className="font-cafe text-2xl text-black">{label}</Text>
+    </View>
+  );
+}
+
+function SmileIcon() {
+  return (
+    <Svg width={24} height={24} viewBox="0 0 24 24">
+      <Circle cx={12} cy={12} r={9} fill="none" stroke="#D9D9D9" strokeWidth={2} />
+      <Circle cx={8.5} cy={10} r={1.1} fill="#D9D9D9" />
+      <Circle cx={15.5} cy={10} r={1.1} fill="#D9D9D9" />
+      <Path
+        d="M8 14.2C8.9 16 10.2 17 12 17s3.1-1 4-2.8"
+        fill="none"
+        stroke="#D9D9D9"
+        strokeLinecap="round"
+        strokeWidth={2}
+      />
+    </Svg>
+  );
+}
+
+function SparkleIcon() {
+  return (
+    <Svg width={28} height={28} viewBox="0 0 28 28">
+      <Path
+        d="M13.1 3.8l2.8 6.1 6.6.7-4.9 4.6 1.3 6.6-5.8-3.3-5.8 3.3 1.3-6.6-4.9-4.6 6.6-.7 2.8-6.1z"
+        fill="#F8D33A"
+      />
+      <Path
+        d="M22.5 3.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z"
+        fill="#F8D33A"
+      />
+    </Svg>
   );
 }
 
@@ -413,14 +559,13 @@ function SelectionCard({
   return (
     <Pressable
       accessibilityRole="button"
-      className={`flex-1 items-center justify-center rounded-[24px] border-2 py-5 shadow-sm ${
+      className={`flex-1 items-center justify-center rounded-2xl border-2 py-3 ${
         active ? 'border-primary bg-[#FFFDF0]' : 'border-transparent bg-white'
       }`}
       onPress={onPress}
+      style={styles.selectionCardShadow}
     >
-      <Text
-        className={`font-bold text-lg ${active ? 'text-black' : 'text-black/70'}`}
-      >
+      <Text className={`font-cafe text-base ${active ? 'text-black' : 'text-black/70'}`}>
         {label}
       </Text>
     </Pressable>
@@ -452,7 +597,7 @@ function ActionButton({
       onPress={onPress}
     >
       <Text
-        className={`font-extrabold text-xl ${
+        className={`font-cafe text-xl ${
           disabled
             ? 'text-black/30'
             : variant === 'primary'
@@ -485,6 +630,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.35,
     shadowRadius: 10,
   },
+  fixedBackground: {
+    height: SCREEN_HEIGHT,
+  },
   inactiveStepCircle: {
     backgroundColor: '#FFFFFF',
     borderColor: '#D6D6D6',
@@ -496,6 +644,13 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.2,
     shadowRadius: 10,
+  },
+  selectionCardShadow: {
+    elevation: 5,
+    shadowColor: '#E6D098',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.22,
+    shadowRadius: 20,
   },
   softCardShadow: {
     elevation: 4,
@@ -511,12 +666,36 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 18,
   },
+  speechBubbleBox: {
+    borderRadius: 36,
+    width: '76%',
+  },
+  speechBubbleRight: {
+    alignSelf: 'flex-end',
+  },
   speechMascot: {
     height: 92,
-    marginBottom: -30,
-    marginLeft: 64,
+    marginBottom: -18,
+    marginLeft: 4,
     width: 92,
     zIndex: 10,
+  },
+  speechMascotRight: {
+    marginLeft: 0,
+    marginRight: 4,
+  },
+  speechTail: {
+    backgroundColor: '#FFFFFF',
+    bottom: -12,
+    height: 28,
+    position: 'absolute',
+    right: 34,
+    transform: [{ rotate: '45deg' }],
+    width: 28,
+  },
+  speechTailLeft: {
+    left: 34,
+    right: undefined,
   },
   stepActiveLine: {
     height: 2,

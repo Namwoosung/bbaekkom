@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   View,
@@ -116,74 +115,68 @@ function HomeScreen({ navigate }: HomeScreenProps) {
           />
         </View>
 
-        {recentCharacterQuery.isLoading ? (
-          <View className="flex-1 items-center justify-center">
-            <ActivityIndicator color="#FFD21E" size="large" />
-          </View>
-        ) : (
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{
+            paddingBottom: HOME_SCROLL_BOTTOM_PADDING,
+          }}
+          showsVerticalScrollIndicator={false}
+        >
           <ScrollView
-            className="flex-1"
+            key={`${selectedProfileId ?? 'none'}-${
+              hasRecentCharacter ? 'recent' : 'new'
+            }`}
+            horizontal
+            className="pb-4"
             contentContainerStyle={{
-              paddingBottom: HOME_SCROLL_BOTTOM_PADDING,
+              gap: CARD_GAP,
+              paddingHorizontal: screenSidePadding,
             }}
-            showsVerticalScrollIndicator={false}
+            decelerationRate="fast"
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={snapInterval}
+            snapToStart
+            onMomentumScrollEnd={(event) => {
+              const nextIndex = Math.round(
+                event.nativeEvent.contentOffset.x / snapInterval,
+              );
+              setActivePageIndex(Math.min(nextIndex, pageCount - 1));
+            }}
           >
-            <ScrollView
-              key={`${selectedProfileId ?? 'none'}-${
-                hasRecentCharacter ? 'recent' : 'new'
-              }`}
-              horizontal
-              className="pb-4"
-              contentContainerStyle={{
-                gap: CARD_GAP,
-                paddingHorizontal: screenSidePadding,
-              }}
-              decelerationRate="fast"
-              showsHorizontalScrollIndicator={false}
-              snapToInterval={snapInterval}
-              snapToStart
-              onMomentumScrollEnd={(event) => {
-                const nextIndex = Math.round(
-                  event.nativeEvent.contentOffset.x / snapInterval,
-                );
-                setActivePageIndex(Math.min(nextIndex, pageCount - 1));
-              }}
-            >
-              {hasRecentCharacter ? (
-                <RecentObjectCard
-                  cardWidth={cardWidth}
-                  layout={HOME_CARD_LAYOUT}
-                  recentCharacter={recentCharacter}
-                  isStartingConversation={
-                    startConversationMutation.isPending || !selectedProfileId
-                  }
-                  onStartConversationPress={() =>
-                    startConversationMutation.mutate()
-                  }
-                />
-              ) : null}
-
-              <NewFriendCard
+            {hasRecentCharacter ? (
+              <RecentObjectCard
                 cardWidth={cardWidth}
                 layout={HOME_CARD_LAYOUT}
-                onPress={handleNewFriendPress}
+                recentCharacter={recentCharacter}
+                isStartingConversation={
+                  startConversationMutation.isPending || !selectedProfileId
+                }
+                onStartConversationPress={() =>
+                  startConversationMutation.mutate()
+                }
               />
-            </ScrollView>
-
-            {pageCount > 1 ? (
-              <View style={styles.pageIndicator}>
-                {Array.from({ length: pageCount }).map((_, index) => (
-                  <View
-                    key={index}
-                    className={`size-4 rounded-full ${
-                      activePageIndex === index ? 'bg-black/70' : 'bg-black/10'
-                    }`}
-                  />
-                ))}
-              </View>
             ) : null}
+
+            <NewFriendCard
+              cardWidth={cardWidth}
+              layout={HOME_CARD_LAYOUT}
+              onPress={handleNewFriendPress}
+            />
           </ScrollView>
-        )}
+
+          {pageCount > 1 ? (
+            <View style={styles.pageIndicator}>
+              {Array.from({ length: pageCount }).map((_, index) => (
+                <View
+                  key={index}
+                  className={`size-4 rounded-full ${
+                    activePageIndex === index ? 'bg-black/70' : 'bg-black/10'
+                  }`}
+                />
+              ))}
+            </View>
+          ) : null}
+        </ScrollView>
       </View>
     </View>
   );

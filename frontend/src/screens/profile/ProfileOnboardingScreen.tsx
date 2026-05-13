@@ -47,12 +47,18 @@ export default function ProfileOnboardingScreen({
 }: ProfileOnboardingScreenProps) {
   const queryClient = useQueryClient();
   const scrollRef = useRef<ScrollView>(null);
+  const birthDateScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const focusedInputRef = useRef<FocusedInput>(null);
   const [step, setStep] = useState(1);
   const [friendName, setFriendName] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [gender, setGender] = useState<GenderOption>(null);
   const [developmentLevel, setDevelopmentLevel] = useState<number | null>(null);
   const [focusedInput, setFocusedInput] = useState<FocusedInput>(null);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
   const { mutate: createProfileMutation, isPending } = useMutation({
     mutationFn: createProfile,
@@ -86,17 +92,54 @@ export default function ProfileOnboardingScreen({
     });
   }, []);
 
+  const scheduleBirthDateScroll = useCallback((delay = 120) => {
+    if (birthDateScrollTimerRef.current) {
+      clearTimeout(birthDateScrollTimerRef.current);
+    }
+
+    birthDateScrollTimerRef.current = setTimeout(() => {
+      scrollRef.current?.scrollTo({ y: 160, animated: true });
+      birthDateScrollTimerRef.current = null;
+    }, delay);
+  }, []);
+
   useEffect(() => {
     const keyboardEvent =
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const keyboardSubscription = Keyboard.addListener(keyboardEvent, () => {
-      if (focusedInput === 'birthDate') {
-        scrollToFocusedInput(940);
+    const keyboardSubscription = Keyboard.addListener(keyboardEvent, (event) => {
+      setKeyboardHeight(event.endCoordinates.height);
+      setIsKeyboardVisible(true);
+      if (focusedInputRef.current === 'birthDate') {
+        scheduleBirthDateScroll();
       }
     });
+    const keyboardHideSubscription = Keyboard.addListener('keyboardDidHide', () => {
+      if (birthDateScrollTimerRef.current) {
+        clearTimeout(birthDateScrollTimerRef.current);
+        birthDateScrollTimerRef.current = null;
+      }
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+      requestAnimationFrame(() => {
+        setKeyboardHeight(0);
+        setIsKeyboardVisible(false);
+        focusedInputRef.current = null;
+        setFocusedInput(null);
+      });
+    });
 
-    return () => keyboardSubscription.remove();
-  }, [focusedInput, scrollToFocusedInput]);
+    return () => {
+      if (birthDateScrollTimerRef.current) {
+        clearTimeout(birthDateScrollTimerRef.current);
+      }
+      keyboardSubscription.remove();
+      keyboardHideSubscription.remove();
+    };
+  }, [scheduleBirthDateScroll]);
+
+  const birthDateKeyboardSpacerHeight =
+    focusedInput === 'birthDate' && isKeyboardVisible
+      ? Math.max(keyboardHeight - 120, 220)
+      : 0;
 
   const handleBirthDateChange = (text: string) => {
     const digits = text.replace(/\D/g, '');
@@ -143,9 +186,12 @@ export default function ProfileOnboardingScreen({
 
         <ScrollView
           ref={scrollRef}
+          alwaysBounceVertical={false}
+          bounces={false}
           className="flex-1 px-5"
-          contentContainerClassName={step === 2 ? 'flex-grow pb-72' : 'flex-grow pb-36'}
+          contentContainerClassName="flex-grow pb-36"
           keyboardShouldPersistTaps="handled"
+          overScrollMode="never"
           showsVerticalScrollIndicator={false}
         >
           <MascotSpeechBubble step={step} />
@@ -257,14 +303,17 @@ export default function ProfileOnboardingScreen({
                     className="mt-5 rounded-2xl border-2 border-primary bg-white px-6 py-4 font-cafeAir text-lg text-black"
                     maxLength={10}
                     onChangeText={handleBirthDateChange}
-                    onBlur={() => setFocusedInput(null)}
+                    onBlur={() => {
+                      focusedInputRef.current = null;
+                    }}
                     onFocus={() => {
+                      focusedInputRef.current = 'birthDate';
                       setFocusedInput('birthDate');
-                      scrollToFocusedInput(940);
                     }}
                     onPressIn={() => {
+                      focusedInputRef.current = 'birthDate';
                       setFocusedInput('birthDate');
-                      scrollToFocusedInput(940);
+                      scheduleBirthDateScroll(260);
                     }}
                     placeholder="YYYY-MM-DD"
                     placeholderTextColor="#A1A1AA"
@@ -327,7 +376,7 @@ export default function ProfileOnboardingScreen({
             )}
           </View>
 
-          <View className="mb-8 mt-8 flex-row gap-3">
+          <View className="mt-8 flex-row gap-3">
             {step > 1 ? (
               <View className="flex-1">
                 <ActionButton
@@ -367,6 +416,10 @@ export default function ProfileOnboardingScreen({
               )}
             </View>
           </View>
+
+          {step === 2 && focusedInput === 'birthDate' ? (
+            <View style={{ height: birthDateKeyboardSpacerHeight }} />
+          ) : null}
         </ScrollView>
       </View>
     </KeyboardAvoidingView>

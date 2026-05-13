@@ -588,17 +588,9 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         stopMonitoring({ commitPendingSpeech: false }).catch(() => undefined);
       }
 
-      await Promise.all([
-        queryClient.invalidateQueries({
+        await queryClient.invalidateQueries({
           queryKey: ['recentCharacter', profileId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['characters', profileId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['character', profileId],
-        }),
-      ]);
+        });
 
       setIsCharacterSpeaking(false);
       stopConversationTts().catch(() => undefined);

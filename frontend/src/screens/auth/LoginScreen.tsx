@@ -16,6 +16,7 @@ import GoogleLogo from '../../assets/icons/auth/google.svg';
 import KakaoLogo from '../../assets/icons/auth/kakao.svg';
 import NewUserNotificationModal from '../../components/auth/NewUserNotificationModal';
 import NewUserPinSetupModal from '../../components/auth/NewUserPinSetupModal';
+import LoadingIndicator from '../../components/common/LoadingIndicator';
 import { saveRefreshToken } from '../../services/authTokenStorage';
 import { useAuthStore } from '../../store/useAuthStore';
 import type { ScreenName } from '../../types/navigation';
@@ -32,6 +33,7 @@ export default function LoginScreen({
   noticeMessage = '',
   onLogin,
 }: LoginScreenProps) {
+  const [isBackgroundLoaded, setIsBackgroundLoaded] = useState(false);
   const [isKakaoLoading, setIsKakaoLoading] = useState(false);
   const [kakaoLoginError, setKakaoLoginError] = useState('');
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -253,8 +255,16 @@ export default function LoginScreen({
     <ImageBackground
       source={require('../../assets/images/webp/auth/loginImage.webp')}
       className="flex-1 bg-background-base"
+      onLoadEnd={() => setIsBackgroundLoaded(true)}
+      onLoadStart={() => setIsBackgroundLoaded(false)}
       resizeMode="cover"
     >
+      {!isBackgroundLoaded ? (
+        <LoadingIndicator
+          className="absolute inset-0 bg-background-base"
+          label="로그인 화면을 불러오는 중이에요."
+        />
+      ) : null}
       <View className="flex-1 justify-end">
         <View className="w-full gap-4 p-8">
           {noticeMessage ? (

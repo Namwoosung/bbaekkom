@@ -1,14 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import {
-  ScrollView,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { getRecentCharacter } from '../../api/character/getRecentCharacter';
 import { startConversation } from '../../api/conversation/startConversation';
+import LoadingIndicator from '../../components/common/LoadingIndicator';
 import NewFriendCard from '../../components/home/NewFriendCard';
 import ProfileChip from '../../components/home/ProfileChip';
 import RecentObjectCard from '../../components/home/RecentObjectCard';
@@ -115,68 +111,75 @@ function HomeScreen({ navigate }: HomeScreenProps) {
           />
         </View>
 
-        <ScrollView
-          className="flex-1"
-          contentContainerStyle={{
-            paddingBottom: HOME_SCROLL_BOTTOM_PADDING,
-          }}
-          showsVerticalScrollIndicator={false}
-        >
+        {recentCharacterQuery.isLoading ? (
+          <LoadingIndicator
+            className="flex-1"
+            label="최근 대화한 친구를 불러오는 중이에요."
+          />
+        ) : (
           <ScrollView
-            key={`${selectedProfileId ?? 'none'}-${
-              hasRecentCharacter ? 'recent' : 'new'
-            }`}
-            horizontal
-            className="pb-4"
+            className="flex-1"
             contentContainerStyle={{
-              gap: CARD_GAP,
-              paddingHorizontal: screenSidePadding,
+              paddingBottom: HOME_SCROLL_BOTTOM_PADDING,
             }}
-            decelerationRate="fast"
-            showsHorizontalScrollIndicator={false}
-            snapToInterval={snapInterval}
-            snapToStart
-            onMomentumScrollEnd={(event) => {
-              const nextIndex = Math.round(
-                event.nativeEvent.contentOffset.x / snapInterval,
-              );
-              setActivePageIndex(Math.min(nextIndex, pageCount - 1));
-            }}
+            showsVerticalScrollIndicator={false}
           >
-            {hasRecentCharacter ? (
-              <RecentObjectCard
+            <ScrollView
+              key={`${selectedProfileId ?? 'none'}-${
+                hasRecentCharacter ? 'recent' : 'new'
+              }`}
+              horizontal
+              className="pb-4"
+              contentContainerStyle={{
+                gap: CARD_GAP,
+                paddingHorizontal: screenSidePadding,
+              }}
+              decelerationRate="fast"
+              showsHorizontalScrollIndicator={false}
+              snapToInterval={snapInterval}
+              snapToStart
+              onMomentumScrollEnd={(event) => {
+                const nextIndex = Math.round(
+                  event.nativeEvent.contentOffset.x / snapInterval,
+                );
+                setActivePageIndex(Math.min(nextIndex, pageCount - 1));
+              }}
+            >
+              {hasRecentCharacter ? (
+                <RecentObjectCard
+                  cardWidth={cardWidth}
+                  layout={HOME_CARD_LAYOUT}
+                  recentCharacter={recentCharacter}
+                  isStartingConversation={
+                    startConversationMutation.isPending || !selectedProfileId
+                  }
+                  onStartConversationPress={() =>
+                    startConversationMutation.mutate()
+                  }
+                />
+              ) : null}
+
+              <NewFriendCard
                 cardWidth={cardWidth}
                 layout={HOME_CARD_LAYOUT}
-                recentCharacter={recentCharacter}
-                isStartingConversation={
-                  startConversationMutation.isPending || !selectedProfileId
-                }
-                onStartConversationPress={() =>
-                  startConversationMutation.mutate()
-                }
+                onPress={handleNewFriendPress}
               />
+            </ScrollView>
+
+            {pageCount > 1 ? (
+              <View style={styles.pageIndicator}>
+                {Array.from({ length: pageCount }).map((_, index) => (
+                  <View
+                    key={index}
+                    className={`size-4 rounded-full ${
+                      activePageIndex === index ? 'bg-black/70' : 'bg-black/10'
+                    }`}
+                  />
+                ))}
+              </View>
             ) : null}
-
-            <NewFriendCard
-              cardWidth={cardWidth}
-              layout={HOME_CARD_LAYOUT}
-              onPress={handleNewFriendPress}
-            />
           </ScrollView>
-
-          {pageCount > 1 ? (
-            <View style={styles.pageIndicator}>
-              {Array.from({ length: pageCount }).map((_, index) => (
-                <View
-                  key={index}
-                  className={`size-4 rounded-full ${
-                    activePageIndex === index ? 'bg-black/70' : 'bg-black/10'
-                  }`}
-                />
-              ))}
-            </View>
-          ) : null}
-        </ScrollView>
+        )}
       </View>
     </View>
   );

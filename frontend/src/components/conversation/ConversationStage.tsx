@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ImageBackground, type LayoutChangeEvent } from 'react-native';
+
+import LoadingIndicator from '../common/LoadingIndicator';
 
 const DAY_START_HOUR = 6;
 const NIGHT_START_HOUR = 18;
@@ -14,14 +16,23 @@ type ConversationStageProps = {
 
 function ConversationStage({ children, onLayout }: ConversationStageProps) {
   const stage = useMemo(() => getConversationStageBackground(), []);
+  const [isBackgroundLoaded, setIsBackgroundLoaded] = useState(false);
 
   return (
     <ImageBackground
       className="flex-1 px-6 py-8"
       onLayout={onLayout}
+      onLoadEnd={() => setIsBackgroundLoaded(true)}
+      onLoadStart={() => setIsBackgroundLoaded(false)}
       resizeMode="cover"
       source={stage.source}
     >
+      {!isBackgroundLoaded ? (
+        <LoadingIndicator
+          className="absolute inset-0 bg-background-base"
+          label="대화 화면을 불러오는 중이에요."
+        />
+      ) : null}
       {children}
     </ImageBackground>
   );

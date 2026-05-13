@@ -8,6 +8,7 @@ import {
 
 import { usePlazaCrowdController } from '../../hooks/collection/usePlazaCrowdController';
 
+import LoadingIndicator from '../common/LoadingIndicator';
 import { usePlazaSpeechBubbleCycle } from '../../hooks/collection/usePlazaSpeechBubbleCycle';
 import type { CharacterSummary } from '../../types/character';
 import CharacterStateCard from './CharacterStateCard';
@@ -37,6 +38,7 @@ function PlazaMainScreen({
     [characters],
   );
   const [visibleCharacterCount, setVisibleCharacterCount] = useState(0);
+  const [isBackgroundLoaded, setIsBackgroundLoaded] = useState(false);
   const visiblePlazaCharacters = useMemo(
     () => plazaCharacters.slice(0, visibleCharacterCount),
     [plazaCharacters, visibleCharacterCount],
@@ -84,9 +86,17 @@ function PlazaMainScreen({
   return (
     <ImageBackground
       className="flex-1"
+      onLoadEnd={() => setIsBackgroundLoaded(true)}
+      onLoadStart={() => setIsBackgroundLoaded(false)}
       resizeMode="cover"
       source={plazaBackground}
     >
+      {!isBackgroundLoaded && !isLoading ? (
+        <LoadingIndicator
+          className="absolute inset-0 bg-background-base"
+          label="광장 화면을 불러오는 중이에요."
+        />
+      ) : null}
       <View className="flex-1 px-6 pt-12">
         <Pressable
           accessible={false}
@@ -104,7 +114,12 @@ function PlazaMainScreen({
             onPlazaPress={() => {}}
           />
         </View>
-        {isLoading ? null : isError ? (
+        {isLoading ? (
+          <LoadingIndicator
+            className="mt-44"
+            label="광장 친구들을 불러오는 중이에요."
+          />
+        ) : isError ? (
           <View className="mt-44">
             <CharacterStateCard
               description="잠시 후 다시 시도해주세요."

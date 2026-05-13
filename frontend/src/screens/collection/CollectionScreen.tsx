@@ -44,8 +44,10 @@ type ConversationStartRequest = {
 
 function CharacterCollectionScreen({
   navigate,
+  onConversationLoadingChange,
 }: {
   navigate: (screen: ScreenName) => void;
+  onConversationLoadingChange?: (isLoading: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const [viewMode, setViewMode] = useState<CollectionViewMode>('plaza');
@@ -449,6 +451,12 @@ function CharacterCollectionScreen({
     setConversationStartRequest(null);
     navigate('Conversation');
   };
+
+  useEffect(() => {
+    onConversationLoadingChange?.(Boolean(conversationStartRequest));
+
+    return () => onConversationLoadingChange?.(false);
+  }, [conversationStartRequest, onConversationLoadingChange]);
 
   if (conversationStartRequest) {
     return (

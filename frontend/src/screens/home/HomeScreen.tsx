@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   ActivityIndicator,
@@ -26,6 +26,7 @@ const HOME_SCROLL_BOTTOM_PADDING = 28;
 
 type HomeScreenProps = {
   navigate: (screen: ScreenName) => void;
+  onConversationLoadingChange?: (isLoading: boolean) => void;
 };
 
 type ConversationStartRequest = {
@@ -48,7 +49,10 @@ export type HomeCardLayout = {
   titleTopMargin: number;
 };
 
-function HomeScreen({ navigate }: HomeScreenProps) {
+function HomeScreen({
+  navigate,
+  onConversationLoadingChange,
+}: HomeScreenProps) {
   const { width } = useWindowDimensions();
   const [activePageIndex, setActivePageIndex] = useState(0);
   const [conversationStartRequest, setConversationStartRequest] =
@@ -100,6 +104,12 @@ function HomeScreen({ navigate }: HomeScreenProps) {
     setConversationStartRequest(null);
     navigate('Conversation');
   };
+
+  useEffect(() => {
+    onConversationLoadingChange?.(Boolean(conversationStartRequest));
+
+    return () => onConversationLoadingChange?.(false);
+  }, [conversationStartRequest, onConversationLoadingChange]);
 
   if (conversationStartRequest) {
     return (

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   ActivityIndicator,
   ScrollView,
@@ -9,12 +9,12 @@ import {
 } from 'react-native';
 
 import { getRecentCharacter } from '../../api/character/getRecentCharacter';
-import { startConversation } from '../../api/conversation/startConversation';
+import ConversationLoadingScreen from '../../components/conversation/ConversationLoadingScreen';
 import NewFriendCard from '../../components/home/NewFriendCard';
 import ProfileChip from '../../components/home/ProfileChip';
 import RecentObjectCard from '../../components/home/RecentObjectCard';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
-import { useConversationStore } from '../../store/useConversationStore';
+import type { CharacterDetail, CharacterSummary } from '../../types/character';
 import type { ProfileColorTone } from '../../types/mypage';
 import type { ScreenName } from '../../types/navigation';
 
@@ -26,6 +26,12 @@ const HOME_SCROLL_BOTTOM_PADDING = 28;
 
 type HomeScreenProps = {
   navigate: (screen: ScreenName) => void;
+};
+
+type ConversationStartRequest = {
+  character: CharacterDetail | CharacterSummary;
+  profileId: number;
+  requestedTimerMinutes: number;
 };
 
 export type HomeCardLayout = {
@@ -45,14 +51,13 @@ export type HomeCardLayout = {
 function HomeScreen({ navigate }: HomeScreenProps) {
   const { width } = useWindowDimensions();
   const [activePageIndex, setActivePageIndex] = useState(0);
+  const [conversationStartRequest, setConversationStartRequest] =
+    useState<ConversationStartRequest | null>(null);
   const screenSidePadding =
     width < 360 ? COMPACT_SCREEN_SIDE_PADDING : DEFAULT_SCREEN_SIDE_PADDING;
   const cardWidth = Math.max(width - screenSidePadding * 2, 240);
   const snapInterval = cardWidth + CARD_GAP;
 
-  const setConversation = useConversationStore(
-    (state) => state.setConversation,
-  );
   const {
     data: profiles = [],
     selectedProfile,
@@ -79,32 +84,34 @@ function HomeScreen({ navigate }: HomeScreenProps) {
     recentCharacter?.lastTimerMinutes ?? DEFAULT_CONVERSATION_MINUTES;
   const pageCount = hasRecentCharacter ? 2 : 1;
 
-  const startConversationMutation = useMutation({
-    mutationFn: () => {
-      if (!selectedProfileId || !recentCharacter) {
-        throw new Error(
-          'Selected profile and recent character are required to start conversation.',
-        );
-      }
+  const startConversationFromRecentCharacter = () => {
+    if (!selectedProfileId || !recentCharacter) {
+      return;
+    }
 
-      return startConversation(selectedProfileId, {
-        characterId: recentCharacter.characterId,
-        requestedTimerMinutes,
-      });
-    },
-    onError: (error) => {
-      console.log('대화 시작 실패:', error);
-    },
-    onSuccess: (data) => {
-      console.log('대화 시작 성공:', data.chatSessionId);
-      setConversation(
-        selectedProfileId as number,
-        data.chatSessionId,
-        data.character ?? recentCharacter,
-      );
-      navigate('Conversation');
-    },
-  });
+    setConversationStartRequest({
+      character: recentCharacter,
+      profileId: selectedProfileId,
+      requestedTimerMinutes,
+    });
+  };
+
+  const completeConversationStart = () => {
+    setConversationStartRequest(null);
+    navigate('Conversation');
+  };
+
+  if (conversationStartRequest) {
+    return (
+      <ConversationLoadingScreen
+        character={conversationStartRequest.character}
+        onCancel={() => setConversationStartRequest(null)}
+        onReady={completeConversationStart}
+        profileId={conversationStartRequest.profileId}
+        requestedTimerMinutes={conversationStartRequest.requestedTimerMinutes}
+      />
+    );
+  }
 
   return (
     <View className="flex-1 bg-background-base">
@@ -155,11 +162,9 @@ function HomeScreen({ navigate }: HomeScreenProps) {
                   layout={HOME_CARD_LAYOUT}
                   recentCharacter={recentCharacter}
                   isStartingConversation={
-                    startConversationMutation.isPending || !selectedProfileId
+                    conversationStartRequest !== null || !selectedProfileId
                   }
-                  onStartConversationPress={() =>
-                    startConversationMutation.mutate()
-                  }
+                  onStartConversationPress={startConversationFromRecentCharacter}
                 />
               ) : null}
 

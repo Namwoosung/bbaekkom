@@ -224,7 +224,6 @@ class NativeVadRecorderModule(
     val startupDiscardSamples = durationMsToSamples(activeConfig.startupDiscardMs, sampleRate)
     val silenceSamplesToFinalize = durationMsToSamples(activeConfig.silenceMs, sampleRate)
     val silenceKeepSamples = durationMsToSamples(activeConfig.silenceKeepMs, sampleRate)
-    val maxUtteranceSamples = durationMsToSamples(activeConfig.maxUtteranceMs, sampleRate)
     val utteranceSamples = ArrayList<Short>(sampleRate * 4)
     val previewChunkSamples = ArrayList<Short>(activeConfig.outputSampleRate / 5)
     val previewChunkTargetSamples = durationMsToSamples(PREVIEW_CHUNK_MS, activeConfig.outputSampleRate)
@@ -237,6 +236,7 @@ class NativeVadRecorderModule(
     var frameCount = 0
     var utteranceFrameCount = 0
     var utteranceStartedAtNanos = 0L
+    var speechDetectedAtNanos = 0L
     var lastLevelEventNanos = 0L
 
     try {
@@ -296,6 +296,7 @@ class NativeVadRecorderModule(
             previewChunkSamples.clear()
             previewChunkSequence = 0
             utteranceFrameCount = 0
+            speechDetectedAtNanos = now
             utteranceStartedAtNanos = now - samplesToNanos(preRollSampleCount + read, sampleRate)
             preRoll.forEach { samples -> samples.forEach { utteranceSamples.add(it) } }
             emitSpeechStarted(activeConfig.outputSampleRate)
@@ -371,7 +372,7 @@ class NativeVadRecorderModule(
           }
         }
 
-        if (speechActive && utteranceSamples.size >= maxUtteranceSamples) {
+        if (speechActive && now - speechDetectedAtNanos >= activeConfig.maxUtteranceMs * NANOS_PER_MS) {
           finalizeSpeech(
             inputSamples = utteranceSamples,
             inputSampleRate = sampleRate,

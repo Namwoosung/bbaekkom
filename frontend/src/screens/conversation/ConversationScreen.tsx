@@ -579,6 +579,8 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       !isVoiceMonitoringEnabled ||
       isEndingConversation ||
       isSendingVoice ||
+      isAwaitingAiResponse ||
+      isCharacterSpeaking ||
       isMonitoring
     ) {
       return;
@@ -589,12 +591,29 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   }, [
     chatSessionId,
     isMonitoring,
+    isAwaitingAiResponse,
+    isCharacterSpeaking,
     isEndingConversation,
     isSendingVoice,
     isVoiceMonitoringEnabled,
     profileId,
     setErrorMessage,
     startMonitoring,
+  ]);
+
+  useEffect(() => {
+    if (!isMonitoring || (!isAwaitingAiResponse && !isCharacterSpeaking)) {
+      return;
+    }
+
+    discardPendingSpeech();
+    stopMonitoring({ commitPendingSpeech: false }).catch(() => undefined);
+  }, [
+    discardPendingSpeech,
+    isAwaitingAiResponse,
+    isCharacterSpeaking,
+    isMonitoring,
+    stopMonitoring,
   ]);
 
   useEffect(() => {
@@ -777,20 +796,25 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         discardPendingSpeech();
         setIsCharacterSpeaking(true);
         setIsAwaitingAiResponse(false);
-        playConversationTts(completedEvent.system.tts)
-          .catch(() => {
-            showConversationErrorGuide();
-          })
+        stopMonitoring({ commitPendingSpeech: false })
+          .catch(() => undefined)
           .finally(() => {
             discardPendingSpeech();
-            setIsCharacterSpeaking(false);
-            if (
-              isVoiceMonitoringEnabledRef.current &&
-              !isEndingConversationRef.current &&
-              !isSendingVoiceRef.current
-            ) {
-              startMonitoring().catch(() => undefined);
-            }
+            playConversationTts(completedEvent.system.tts)
+              .catch(() => {
+                showConversationErrorGuide();
+              })
+              .finally(() => {
+                discardPendingSpeech();
+                setIsCharacterSpeaking(false);
+                if (
+                  isVoiceMonitoringEnabledRef.current &&
+                  !isEndingConversationRef.current &&
+                  !isSendingVoiceRef.current
+                ) {
+                  startMonitoring().catch(() => undefined);
+                }
+              });
           });
       },
       onEnd: () => {
@@ -829,6 +853,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     setErrorMessage,
     showConversationErrorGuide,
     startMonitoring,
+    stopMonitoring,
   ]);
 
   async function handleVoiceButtonPress() {
@@ -1200,14 +1225,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       <View className="flex-1" pointerEvents="none" />
 
       {!isEndingConversation ? (
-        <ConversationStatusPill
-          info={conversationStatus}
-          notice={statusNotice}
-        />
-      ) : null}
-
-      {!isEndingConversation ? (
-        <View className="relative z-20 mb-6 h-28 items-center justify-center">
+        <View className="relative z-20 mb-6 h-36 items-center justify-center">
           <Pressable
             accessibilityLabel={
               isBubbleModeEnabled ? '비눗방울 끄기' : '비눗방울 켜기'
@@ -1261,6 +1279,11 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
               }
             />
           </Pressable>
+
+          <ConversationStatusPill
+            info={conversationStatus}
+            notice={statusNotice}
+          />
 
           {!isControlsLocked ? (
             <Pressable
@@ -1494,9 +1517,9 @@ function ConversationStatusPill({
       </View>
       <View style={styles.statusPillTextWrap}>
         <Text style={styles.statusPillLabel}>{notice ?? info.label}</Text>
-        <Text style={styles.statusPillDetail}>
-          {notice ? info.label : info.detail}
-        </Text>
+        {notice ? (
+          <Text style={styles.statusPillDetail}>{info.label}</Text>
+        ) : null}
       </View>
     </View>
   );
@@ -1552,15 +1575,15 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     elevation: 3,
     flexDirection: 'row',
-    marginBottom: 12,
-    maxWidth: '88%',
-    minHeight: 58,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
+    marginTop: 4,
+    maxWidth: '78%',
+    minHeight: 38,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     shadowColor: '#000000',
-    shadowOffset: { height: 3, width: 0 },
+    shadowOffset: { height: 2, width: 0 },
     shadowOpacity: 0.08,
-    shadowRadius: 8,
+    shadowRadius: 6,
   },
   readyStatusPill: {
     backgroundColor: '#FFFDF3',
@@ -1589,16 +1612,16 @@ const styles = StyleSheet.create({
   statusPillIconWrap: {
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.72)',
-    borderRadius: 16,
-    height: 32,
+    borderRadius: 11,
+    height: 22,
     justifyContent: 'center',
-    marginRight: 10,
-    width: 32,
+    marginRight: 7,
+    width: 22,
   },
   statusPillDot: {
-    borderRadius: 8,
-    height: 16,
-    width: 16,
+    borderRadius: 6,
+    height: 12,
+    width: 12,
   },
   readyStatusDot: {
     backgroundColor: '#FEDA33',
@@ -1623,16 +1646,15 @@ const styles = StyleSheet.create({
   },
   statusPillLabel: {
     color: '#24324B',
-    fontSize: 17,
+    fontSize: 13,
     fontWeight: '800',
-    lineHeight: 22,
+    lineHeight: 17,
   },
   statusPillDetail: {
     color: 'rgba(36, 50, 75, 0.62)',
-    fontSize: 13,
+    fontSize: 10,
     fontWeight: '700',
-    lineHeight: 18,
-    marginTop: 1,
+    lineHeight: 13,
   },
   micPulseRing: {
     borderColor: 'rgba(102, 212, 255, 0.52)',

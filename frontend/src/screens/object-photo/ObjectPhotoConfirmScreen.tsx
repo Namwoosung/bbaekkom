@@ -6,7 +6,6 @@ import {
   Image,
   KeyboardAvoidingView,
   type LayoutChangeEvent,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -22,6 +21,7 @@ import { createObjectCandidate } from '../../api/character/createObjectCandidate
 import { updateCharacterName } from '../../api/character/updateCharacterName';
 import type { ApiResponse } from '../../api/api';
 import CompositedCharacterArtwork from '../../components/character/CompositedCharacterArtwork';
+import ActionFeedbackModal from '../../components/common/ActionFeedbackModal';
 import DetailHeader from '../../components/common/DetailHeader';
 import { useSelectedProfile } from '../../hooks/profile/useSelectedProfile';
 import { useObjectPhotoStore } from '../../store/useObjectPhotoStore';
@@ -117,7 +117,7 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
     onError: (error) => {
       setIsCreationLoadingVisible(false);
       setCreationErrorMessage(
-        getApiErrorMessage(
+        getCharacterCreationErrorMessage(
           error,
           '캐릭터를 생성하지 못했습니다. 다시 시도해 주세요.',
         ),
@@ -372,12 +372,17 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
         </View>
       </View>
 
-      <CharacterCreationFailureModal
-        errorMessage={creationErrorMessage}
-        isRetrying={isCreatingCharacter}
+      <ActionFeedbackModal
+        isPrimaryLoading={isCreatingCharacter}
+        message={creationErrorMessage || '잠시 후 다시 시도해 주세요.'}
         onClose={handleCloseCreationErrorModal}
-        onRetake={handleRetakePress}
-        onRetry={handleConfirmPress}
+        onPrimaryPress={handleConfirmPress}
+        onSecondaryPress={handleRetakePress}
+        primaryLabel="다시 만들기"
+        primaryLoadingLabel="다시 만드는 중"
+        secondaryLabel="다시 촬영하기"
+        title="새 친구를 만들지 못했어요"
+        tone="error"
         visible={Boolean(creationErrorMessage)}
       />
     </View>
@@ -765,76 +770,6 @@ function LoadingDots() {
   );
 }
 
-function CharacterCreationFailureModal({
-  errorMessage,
-  isRetrying,
-  onClose,
-  onRetake,
-  onRetry,
-  visible,
-}: {
-  errorMessage: string;
-  isRetrying: boolean;
-  onClose: () => void;
-  onRetake: () => void;
-  onRetry: () => void;
-  visible: boolean;
-}) {
-  return (
-    <Modal
-      animationType="fade"
-      onRequestClose={onClose}
-      transparent
-      visible={visible}
-    >
-      <View className="flex-1 items-center justify-center bg-black/45 px-6">
-        <Pressable className="absolute inset-0" onPress={onClose} />
-
-        <View className="w-full rounded-[32px] border border-black/5 bg-white px-6 pb-6 pt-7 shadow-2xl">
-          <View className="items-center">
-            <View className="h-16 w-16 items-center justify-center rounded-full bg-error/10">
-              <Text className="font-extrabold text-3xl text-error">!</Text>
-            </View>
-
-            <Text className="mt-5 text-center font-cafe text-2xl text-black">
-              새 친구를 만들지 못했어요
-            </Text>
-            <Text className="mt-3 text-center font-cafeAir text-base leading-6 text-black/55">
-              {errorMessage || '잠시 후 다시 시도해 주세요.'}
-            </Text>
-          </View>
-
-          <View className="mt-7 gap-3">
-            <Pressable
-              accessibilityRole="button"
-              className={`items-center rounded-2xl bg-primary py-5 ${
-                isRetrying ? 'opacity-50' : ''
-              }`}
-              disabled={isRetrying}
-              onPress={onRetry}
-            >
-              <Text className="font-cafe text-lg text-black">
-                {isRetrying ? '다시 만드는 중' : '다시 만들기'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              className="items-center rounded-2xl bg-background-base py-5"
-              disabled={isRetrying}
-              onPress={onRetake}
-            >
-              <Text className="font-cafe text-lg text-black/60">
-                다시 촬영하기
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
 function getObjectCandidateOverlayBox(
   candidate: ObjectCandidate | null,
   layout: { height: number; width: number },
@@ -931,6 +866,54 @@ function getApiErrorMessage(error: unknown, fallback: string) {
   }
 
   return fallback;
+}
+
+function getCharacterCreationErrorMessage(error: unknown, fallback: string) {
+  if (!axios.isAxiosError<ApiResponse<unknown>>(error)) {
+    return getApiErrorMessage(error, fallback);
+  }
+
+  const status = error.response?.status;
+  const serverMessage = error.response?.data?.message?.trim();
+
+  if (status === 400 || status === 422) {
+    return '사진 속 사물을 새 친구로 만들기 어려워요. 사물이 더 잘 보이는 사진으로 다시 촬영해 주세요.';
+  }
+
+  if (status === 401 || status === 403) {
+    return '로그인 정보가 만료되어 새 친구를 만들 수 없어요. 다시 로그인한 뒤 시도해 주세요.';
+  }
+
+  if (status === 413) {
+    return '사진 용량이 너무 커서 처리하지 못했어요. 조금 더 작은 사진으로 다시 시도해 주세요.';
+  }
+
+  if (status === 429) {
+    return '새 친구를 만들지 못했어요. 잠깐 뒤 다시 시도해 주세요.';
+  }
+
+  if (status && status >= 500) {
+    return '새 친구를 만들지 못했어요. 조금 뒤 다시 시도해 주세요.';
+  }
+
+  if (serverMessage && isFriendlyKoreanMessage(serverMessage)) {
+    return serverMessage;
+  }
+
+  return fallback;
+}
+
+function isFriendlyKoreanMessage(message: string) {
+  const technicalPatterns = [
+    /^[A-Z0-9_:-]+$/,
+    /\b(error|exception|failed|null|undefined|timeout|stack|trace)\b/i,
+    /\b(HTTP|SQL|JSON|S3|500|400|401|403|404|422)\b/i,
+  ];
+
+  return (
+    /[가-힣]/.test(message) &&
+    !technicalPatterns.some((pattern) => pattern.test(message))
+  );
 }
 
 export default ObjectPhotoConfirmScreen;

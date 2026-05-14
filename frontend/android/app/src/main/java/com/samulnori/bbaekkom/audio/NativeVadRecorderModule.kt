@@ -663,7 +663,7 @@ class NativeVadRecorderModule(
     private const val SILENCE_KEEP_MS = 250
     private const val STARTUP_DISCARD_MS = 200
     private const val LEVEL_EVENT_INTERVAL_MS = 250
-    private const val MAX_UTTERANCE_MS = 20000
+    private const val MAX_UTTERANCE_MS = 10000
     private const val PREVIEW_CHUNK_MS = 100
     private const val STOP_JOIN_TIMEOUT_MS = 1500L
     private const val NANOS_PER_MS = 1_000_000.0

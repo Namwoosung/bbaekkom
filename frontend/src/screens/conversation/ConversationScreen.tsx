@@ -87,6 +87,17 @@ const ENDING_CHARACTER_MESSAGES = [
   '오늘도 즐거웠어!',
 ];
 const CONVERSATION_ERROR_GUIDE_MESSAGE = '다시 한번 말해줄래?';
+const STATUS_NOTICE_DISPLAY_MS = 2400;
+
+type ConversationStatusTone = 'ready' | 'listening' | 'waiting' | 'speaking' | 'muted' | 'error';
+
+type ConversationStatusInfo = {
+  label: string;
+  detail: string;
+  tone: ConversationStatusTone;
+  micActive: boolean;
+  pulse: boolean;
+};
 
 type ConversationScreenProps = {
   navigate: (screen: ScreenName) => void;
@@ -127,9 +138,11 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const [isAtEngagedPosition, setIsAtEngagedPosition] = useState(false);
   const [errorReactionKey, setErrorReactionKey] = useState(0);
   const [liveTranscript, setLiveTranscript] = useState('');
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const lastSentUtteranceCountRef = useRef(0);
   const previewWebSocketRef = useRef<PreviewWebSocketClient | null>(null);
   const previewBubbleHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const statusNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isAwaitingAiResponseRef = useRef(false);
   const isEndingConversationRef = useRef(false);
   const isSendingVoiceRef = useRef(false);
@@ -157,6 +170,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     getLastUtteranceFilePath,
     isMonitoring,
     isSpeechActive,
+    lastCaptureMetrics,
     lastPreviewAudioChunk,
     lastUtteranceDurationMs,
     previewSpeechEndCount,
@@ -215,8 +229,10 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     : [];
   const historyMessages = mergeMessages(apiHistoryMessages, messages);
   const areSessionControlsDisabled = !profileId || !chatSessionId;
+  const isVoiceInputTemporarilyBlocked =
+    isSendingVoice || isAwaitingAiResponse || isCharacterSpeaking;
   const isVoiceButtonDisabled =
-    areSessionControlsDisabled || isSendingVoice || isEndingConversation;
+    areSessionControlsDisabled || isEndingConversation;
   const isEndButtonDisabled =
     isControlsLocked || areSessionControlsDisabled || isEndingConversation;
   const canOpenHistory = !isControlsLocked;
@@ -234,6 +250,17 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     !isAwaitingAiResponse &&
     !isCharacterSpeaking &&
     !isEndingConversation;
+  const conversationStatus = getConversationStatusInfo({
+    connectionStatus,
+    isAwaitingAiResponse,
+    isCharacterSpeaking,
+    isEndingConversation,
+    isMonitoring,
+    isSendingVoice,
+    isSpeechActive,
+    isVoiceMonitoringEnabled,
+    recorderError,
+  });
   const remainingSeconds =
     requestedTimerMinutes !== null && startedAt !== null
       ? Math.max(
@@ -271,6 +298,16 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     setErrorMessage(CONVERSATION_ERROR_GUIDE_MESSAGE);
     setErrorReactionKey((key) => key + 1);
   }, [setErrorMessage]);
+  const showStatusNotice = useCallback((message: string) => {
+    setStatusNotice(message);
+    if (statusNoticeTimerRef.current) {
+      clearTimeout(statusNoticeTimerRef.current);
+    }
+    statusNoticeTimerRef.current = setTimeout(() => {
+      statusNoticeTimerRef.current = null;
+      setStatusNotice(null);
+    }, STATUS_NOTICE_DISPLAY_MS);
+  }, []);
   const {
     characterMotionStyle,
     getCurrentCharacterSnapshot,
@@ -464,6 +501,15 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   }, [accessToken, chatSessionId, profileId]);
 
   useEffect(() => {
+    return () => {
+      if (statusNoticeTimerRef.current) {
+        clearTimeout(statusNoticeTimerRef.current);
+        statusNoticeTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (previewSpeechStartCount === 0) {
       return;
     }
@@ -495,6 +541,16 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       setLiveTranscript('');
     }, 1500);
   }, [previewSpeechEndCount]);
+
+  useEffect(() => {
+    if (utteranceCount === 0) {
+      return;
+    }
+
+    if (lastCaptureMetrics?.finalizationReason === 'max_duration') {
+      showStatusNotice('이야기가 길어서 여기까지 먼저 들어줄게요.');
+    }
+  }, [lastCaptureMetrics?.finalizationReason, showStatusNotice, utteranceCount]);
 
   useEffect(() => {
     if (requestedTimerMinutes === null || startedAt === null) {
@@ -779,9 +835,18 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     if (
       !profileId ||
       !chatSessionId ||
-      isSendingVoice ||
       isEndingConversation
     ) {
+      return;
+    }
+
+    if (isCharacterSpeaking) {
+      showStatusNotice('친구가 말할 차례예요. 잠깐만 들어볼까요?');
+      return;
+    }
+
+    if (isSendingVoice || isAwaitingAiResponse) {
+      showStatusNotice('친구가 생각하고 있어요. 조금만 기다려요!');
       return;
     }
 
@@ -1134,10 +1199,11 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       {/* 레이아웃 공간 확보를 위한 투명 flex-1 뷰 */}
       <View className="flex-1" pointerEvents="none" />
 
-      {isAwaitingAiResponse && !isEndingConversation ? (
-        <Text className="mb-3 text-center font-bold text-sm text-black/45">
-          AI 응답을 기다리고 있어요
-        </Text>
+      {!isEndingConversation ? (
+        <ConversationStatusPill
+          info={conversationStatus}
+          notice={statusNotice}
+        />
       ) : null}
 
       {!isEndingConversation ? (
@@ -1169,7 +1235,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           </Pressable>
 
           <Pressable
-            accessibilityLabel={isMonitoring ? '음소거' : '녹음 시작'}
+            accessibilityLabel={conversationStatus.label}
             accessibilityRole="button"
             className={`h-24 w-24 items-center justify-center ${
               isVoiceButtonDisabled ? 'opacity-35' : 'opacity-100'
@@ -1177,11 +1243,19 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
             disabled={isVoiceButtonDisabled}
             onPress={handleVoiceButtonPress}
           >
+            {conversationStatus.pulse ? (
+              <View pointerEvents="none" style={styles.micPulseRing} />
+            ) : null}
+            {isVoiceInputTemporarilyBlocked ? (
+              <View pointerEvents="none" style={styles.micWaitBadge}>
+                <Text style={styles.micWaitBadgeText}>…</Text>
+              </View>
+            ) : null}
             <Image
               className="h-28 w-28"
               resizeMode="contain"
               source={
-                isMonitoring && !isVoiceButtonDisabled
+                conversationStatus.micActive && !isVoiceButtonDisabled
                   ? MIC_ICON
                   : MIC_MUTE_ICON
               }
@@ -1296,6 +1370,138 @@ function clampNumber(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
+function getConversationStatusInfo({
+  connectionStatus,
+  isAwaitingAiResponse,
+  isCharacterSpeaking,
+  isEndingConversation,
+  isMonitoring,
+  isSendingVoice,
+  isSpeechActive,
+  isVoiceMonitoringEnabled,
+  recorderError,
+}: {
+  connectionStatus: string;
+  isAwaitingAiResponse: boolean;
+  isCharacterSpeaking: boolean;
+  isEndingConversation: boolean;
+  isMonitoring: boolean;
+  isSendingVoice: boolean;
+  isSpeechActive: boolean;
+  isVoiceMonitoringEnabled: boolean;
+  recorderError: string | null;
+}): ConversationStatusInfo {
+  if (isEndingConversation) {
+    return {
+      label: '대화를 마무리하고 있어요',
+      detail: '조금만 기다려 주세요.',
+      tone: 'waiting',
+      micActive: false,
+      pulse: false,
+    };
+  }
+
+  if (recorderError || connectionStatus === 'error') {
+    return {
+      label: '마이크를 사용할 수 없어요',
+      detail: '권한이나 연결 상태를 확인해 주세요.',
+      tone: 'error',
+      micActive: false,
+      pulse: false,
+    };
+  }
+
+  if (connectionStatus === 'reconnecting') {
+    return {
+      label: '다시 연결하고 있어요',
+      detail: '연결되면 바로 들을게요.',
+      tone: 'waiting',
+      micActive: false,
+      pulse: false,
+    };
+  }
+
+  if (isCharacterSpeaking) {
+    return {
+      label: '친구가 말하는 중',
+      detail: '이번엔 친구 이야기를 들어봐요.',
+      tone: 'speaking',
+      micActive: false,
+      pulse: false,
+    };
+  }
+
+  if (isSendingVoice || isAwaitingAiResponse) {
+    return {
+      label: '친구가 생각하는 중',
+      detail: '조금만 기다리면 대답할게요.',
+      tone: 'waiting',
+      micActive: false,
+      pulse: false,
+    };
+  }
+
+  if (!isVoiceMonitoringEnabled) {
+    return {
+      label: '마이크를 쉬는 중',
+      detail: '마이크를 누르면 다시 들을게요.',
+      tone: 'muted',
+      micActive: false,
+      pulse: false,
+    };
+  }
+
+  if (isSpeechActive) {
+    return {
+      label: '말을 듣는 중',
+      detail: '하고 싶은 말을 편하게 해봐요.',
+      tone: 'listening',
+      micActive: true,
+      pulse: true,
+    };
+  }
+
+  if (isMonitoring) {
+    return {
+      label: '말해도 좋아요',
+      detail: '마이크가 켜져 있어요.',
+      tone: 'ready',
+      micActive: true,
+      pulse: true,
+    };
+  }
+
+  return {
+    label: '마이크 준비 중',
+    detail: '잠시 후 다시 들을게요.',
+    tone: 'muted',
+    micActive: false,
+    pulse: false,
+  };
+}
+
+function ConversationStatusPill({
+  info,
+  notice,
+}: {
+  info: ConversationStatusInfo;
+  notice: string | null;
+}) {
+  return (
+    <View style={[styles.statusPill, styles[`${info.tone}StatusPill`]]}>
+      <View style={styles.statusPillIconWrap}>
+        <View style={[styles.statusPillDot, styles[`${info.tone}StatusDot`]]} />
+      </View>
+      <View style={styles.statusPillTextWrap}>
+        <Text style={styles.statusPillLabel}>{notice ?? info.label}</Text>
+        <Text style={styles.statusPillDetail}>
+          {notice ? info.label : info.detail}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   characterFieldOverlay: {
     bottom: 0,
@@ -1338,6 +1544,123 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     lineHeight: 22,
+  },
+  statusPill: {
+    alignItems: 'center',
+    alignSelf: 'center',
+    borderRadius: 22,
+    borderWidth: 2,
+    elevation: 3,
+    flexDirection: 'row',
+    marginBottom: 12,
+    maxWidth: '88%',
+    minHeight: 58,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    shadowColor: '#000000',
+    shadowOffset: { height: 3, width: 0 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+  },
+  readyStatusPill: {
+    backgroundColor: '#FFFDF3',
+    borderColor: '#FEDA33',
+  },
+  listeningStatusPill: {
+    backgroundColor: '#EFFBFF',
+    borderColor: '#66D4FF',
+  },
+  waitingStatusPill: {
+    backgroundColor: '#FFF8E2',
+    borderColor: '#FCBB04',
+  },
+  speakingStatusPill: {
+    backgroundColor: '#F4FFE8',
+    borderColor: '#A9E241',
+  },
+  mutedStatusPill: {
+    backgroundColor: '#F6F6F6',
+    borderColor: '#D7D7D7',
+  },
+  errorStatusPill: {
+    backgroundColor: '#FFF0F0',
+    borderColor: '#FF8A8A',
+  },
+  statusPillIconWrap: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.72)',
+    borderRadius: 16,
+    height: 32,
+    justifyContent: 'center',
+    marginRight: 10,
+    width: 32,
+  },
+  statusPillDot: {
+    borderRadius: 8,
+    height: 16,
+    width: 16,
+  },
+  readyStatusDot: {
+    backgroundColor: '#FEDA33',
+  },
+  listeningStatusDot: {
+    backgroundColor: '#00BFFF',
+  },
+  waitingStatusDot: {
+    backgroundColor: '#FCBB04',
+  },
+  speakingStatusDot: {
+    backgroundColor: '#81DD30',
+  },
+  mutedStatusDot: {
+    backgroundColor: '#BDBDBD',
+  },
+  errorStatusDot: {
+    backgroundColor: '#FF5A5A',
+  },
+  statusPillTextWrap: {
+    flexShrink: 1,
+  },
+  statusPillLabel: {
+    color: '#24324B',
+    fontSize: 17,
+    fontWeight: '800',
+    lineHeight: 22,
+  },
+  statusPillDetail: {
+    color: 'rgba(36, 50, 75, 0.62)',
+    fontSize: 13,
+    fontWeight: '700',
+    lineHeight: 18,
+    marginTop: 1,
+  },
+  micPulseRing: {
+    borderColor: 'rgba(102, 212, 255, 0.52)',
+    borderRadius: 58,
+    borderWidth: 4,
+    height: 116,
+    position: 'absolute',
+    width: 116,
+  },
+  micWaitBadge: {
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#FCBB04',
+    borderRadius: 15,
+    borderWidth: 2,
+    height: 30,
+    justifyContent: 'center',
+    position: 'absolute',
+    right: 2,
+    top: 2,
+    width: 30,
+    zIndex: 3,
+  },
+  micWaitBadgeText: {
+    color: '#FC9B04',
+    fontSize: 16,
+    fontWeight: '900',
+    lineHeight: 18,
   },
   endingIrisOverlay: {
     borderColor: '#000000',

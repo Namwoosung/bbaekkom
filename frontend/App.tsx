@@ -1,13 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Animated,
+  AppState,
+  type AppStateStatus,
+  BackHandler,
   Easing,
   Image,
+  Platform,
   type ImageSourcePropType,
   StatusBar,
   StyleSheet,
   Text,
+  ToastAndroid,
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -19,11 +24,19 @@ import {
 import BootSplash from 'react-native-bootsplash';
 import { updatePin } from './src/api/profile/updatePin';
 import QueryProvider from './src/app/providers/QueryProvider';
+import {
+  playBackgroundMusic,
+  preloadBackgroundMusicAssets,
+  stopBackgroundMusic,
+  stopBackgroundMusicImmediately,
+  type BackgroundMusicTrack,
+} from './src/audio/backgroundMusic';
 import BottomBar from './src/components/BottomBar';
 import NewUserPinSetupModal from './src/components/auth/NewUserPinSetupModal';
 import ImageUploadModal from './src/components/ImageUploadModal';
 import { initializeGoogleSignIn } from './src/lib/google';
 import { initializeKakao } from './src/lib/kakao';
+import { setKeepScreenAwakeEnabled } from './src/native/keepAwake';
 import LoginScreen from './src/screens/auth/LoginScreen';
 import CollectionScreen from './src/screens/collection/CollectionScreen';
 import ConversationScreen from './src/screens/conversation/ConversationScreen';
@@ -43,7 +56,8 @@ import {
   bootstrapAuthSession,
   markAuthSessionUnauthenticated,
 } from './src/services/authBootstrap';
-import { useAuthStore } from './src/store/useAuthStore';
+import { useAudioSettingsStore } from './src/store/useAudioSettingsStore';
+import { type AuthStatus, useAuthStore } from './src/store/useAuthStore';
 import { useImageUploadModalStore } from './src/store/useImageUploadModalStore';
 import { useObjectPhotoStore } from './src/store/useObjectPhotoStore';
 import type { ReportVisibleMonth } from './src/types/report';
@@ -52,6 +66,29 @@ import { validateImageAsset } from './src/utils/imageValidation';
 
 const BOOTSPLASH_LOGO = require('./assets/bootsplash/logo.png');
 const BOOTSPLASH_BACKGROUND = '#FEFBEC';
+const ONBOARDING_LOADING_MASCOT = require('./src/assets/images/mascot/fire-wave-onboarding.webp');
+const ONBOARDING_IMAGE_ASSETS: ImageSourcePropType[] = [
+  require('./src/assets/images/profile/background_on.webp'),
+  require('./src/assets/images/profile/onboarding-age.webp'),
+  require('./src/assets/images/profile/onboarding-gender.webp'),
+  require('./src/assets/images/profile/onboarding-language.webp'),
+  require('./src/assets/images/profile/onboarding-name.webp'),
+  require('./src/assets/images/profile/notice.webp'),
+  require('./src/assets/images/profile/language-long-sentences.webp'),
+  require('./src/assets/images/profile/language-nature.webp'),
+  require('./src/assets/images/profile/language-one-word.webp'),
+  require('./src/assets/images/profile/language-short-sentences.webp'),
+  require('./src/assets/images/profile/language-two-word.webp'),
+  ONBOARDING_LOADING_MASCOT,
+];
+const ONBOARDING_LOADING_MIN_MS = 700;
+const APP_EXIT_BACK_PRESS_INTERVAL_MS = 2000;
+const ROOT_BACK_EXIT_SCREENS: ScreenName[] = [
+  'Home',
+  'Collection',
+  'Report',
+  'Profile',
+];
 const STARTUP_IMAGE_ASSETS: ImageSourcePropType[] = [
   BOOTSPLASH_LOGO,
   require('./src/assets/images/conversation/micIcon.png'),
@@ -77,7 +114,7 @@ const STARTUP_IMAGE_ASSETS: ImageSourcePropType[] = [
   require('./src/assets/images/webp/home/camera.webp'),
   require('./src/assets/images/webp/auth/loginImage.webp'),
   require('./src/assets/images/webp/collection/backgound.webp'),
-  require('./src/assets/images/mascot/mascot-fire-wave.png'),
+  ...ONBOARDING_IMAGE_ASSETS,
   require('./src/assets/images/mascot/bear-book.webp'),
   require('./src/assets/images/mascot/happy_bbaekkom.webp'),
   require('./src/assets/images/mascot/mascot-fire-wave.webp'),
@@ -117,6 +154,9 @@ function App() {
 
 function AppContent() {
   const [isStartupReady, setIsStartupReady] = useState(false);
+  const [isAppForeground, setIsAppForeground] = useState(
+    AppState.currentState === 'active',
+  );
   const [needsPinSetup, setNeedsPinSetup] = useState(false);
   const [isPinSaving, setIsPinSaving] = useState(false);
   const [pinErrorMessage, setPinErrorMessage] = useState('');
@@ -136,6 +176,12 @@ function AppContent() {
   >(null);
   const [cameraBackScreen, setCameraBackScreen] = useState<ScreenName>('Home');
   const [isConversationLoading, setIsConversationLoading] = useState(false);
+  const [isOnboardingPreparing, setIsOnboardingPreparing] = useState(false);
+  const onboardingPrepareAttemptRef = useRef(0);
+  const lastRootBackPressAtRef = useRef(0);
+  const rootBackPressResetTimeoutRef = useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
   const authStatus = useAuthStore((state) => state.authStatus);
   const unauthenticatedReason = useAuthStore(
     (state) => state.unauthenticatedReason,
@@ -149,6 +195,79 @@ function AppContent() {
   const setSelectedImage = useObjectPhotoStore(
     (state) => state.setSelectedImage,
   );
+  const loadAudioSettings = useAudioSettingsStore(
+    (state) => state.loadAudioSettings,
+  );
+
+  useEffect(() => {
+    loadAudioSettings().catch(() => undefined);
+  }, [loadAudioSettings]);
+
+  useEffect(() => {
+    const handleAppBackground = () => {
+      setIsAppForeground(false);
+      setKeepScreenAwakeEnabled(false);
+      stopBackgroundMusicImmediately();
+    };
+
+    const handleAppStateChange = (nextAppState: AppStateStatus) => {
+      if (nextAppState === 'active') {
+        setIsAppForeground(true);
+        return;
+      }
+
+      handleAppBackground();
+    };
+
+    const appStateSubscription = AppState.addEventListener(
+      'change',
+      handleAppStateChange,
+    );
+    const appBlurSubscription = AppState.addEventListener(
+      'blur',
+      handleAppBackground,
+    );
+    const appFocusSubscription = AppState.addEventListener('focus', () => {
+      if (AppState.currentState === 'active') {
+        setIsAppForeground(true);
+      }
+    });
+
+    return () => {
+      appStateSubscription.remove();
+      appBlurSubscription.remove();
+      appFocusSubscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    setKeepScreenAwakeEnabled(
+      isAppForeground && activeScreen === 'Conversation',
+    );
+
+    return () => {
+      setKeepScreenAwakeEnabled(false);
+    };
+  }, [activeScreen, isAppForeground]);
+
+  useEffect(() => {
+    lastRootBackPressAtRef.current = 0;
+
+    if (rootBackPressResetTimeoutRef.current) {
+      clearTimeout(rootBackPressResetTimeoutRef.current);
+      rootBackPressResetTimeoutRef.current = null;
+    }
+  }, [activeScreen]);
+
+  useEffect(() => {
+    setKeepScreenAwakeEnabled(
+      isAppForeground && activeScreen === 'Conversation',
+    );
+
+    return () => {
+      setKeepScreenAwakeEnabled(false);
+    };
+  }, [activeScreen, isAppForeground]);
 
   useEffect(() => {
     let isMounted = true;
@@ -157,7 +276,8 @@ function AppContent() {
       try {
         const [result] = await Promise.all([
           bootstrapAuthSession(),
-          preloadStartupImageAssets(),
+          preloadImageAssets(STARTUP_IMAGE_ASSETS),
+          preloadBackgroundMusicAssets(),
         ]);
 
         if (!isMounted) {
@@ -214,31 +334,205 @@ function AppContent() {
     setSelectedChatSessionId(null);
   }, [activeScreen, authStatus, unauthenticatedReason]);
 
+  useEffect(() => {
+    if (!isAppForeground) {
+      stopBackgroundMusicImmediately();
+      return;
+    }
+
+    const nextTrack = getBackgroundMusicTrack({
+      activeScreen,
+      authStatus,
+      isConversationLoading,
+      isStartupReady,
+    });
+
+    if (!nextTrack) {
+      stopBackgroundMusic();
+      return;
+    }
+
+    playBackgroundMusic(nextTrack);
+  }, [
+    activeScreen,
+    authStatus,
+    isAppForeground,
+    isConversationLoading,
+    isStartupReady,
+  ]);
+
   const handleLogin = () => {
     setAuthNoticeMessage('');
     setPreviousScreen(activeScreen);
     setActiveScreen('ProfileSelect');
   };
 
-  const navigate = (screen: ScreenName) => {
-    if (authStatus !== 'authenticated' && screen !== 'Login') {
+  const prepareProfileOnboarding = useCallback(
+    async (fromScreen: ScreenName) => {
+      const attemptId = onboardingPrepareAttemptRef.current + 1;
+      onboardingPrepareAttemptRef.current = attemptId;
+
+      setPreviousScreen(fromScreen);
+      setIsConversationLoading(false);
+      setIsOnboardingPreparing(true);
+
+      await wait(ONBOARDING_LOADING_MIN_MS);
+
+      if (onboardingPrepareAttemptRef.current !== attemptId) {
+        return;
+      }
+
+      setActiveScreen('ProfileOnboarding');
+      setIsOnboardingPreparing(false);
+    },
+    [],
+  );
+
+  const navigate = useCallback(
+    (screen: ScreenName) => {
+      if (authStatus !== 'authenticated' && screen !== 'Login') {
+        setPreviousScreen(activeScreen);
+        setActiveScreen('Login');
+        return;
+      }
+
+      if (screen === 'ProfileOnboarding') {
+        prepareProfileOnboarding(activeScreen).catch(() => undefined);
+        return;
+      }
+
+      onboardingPrepareAttemptRef.current += 1;
+      setIsOnboardingPreparing(false);
       setPreviousScreen(activeScreen);
-      setActiveScreen('Login');
-      return;
-    }
+      setIsConversationLoading(false);
+      setActiveScreen(screen);
+    },
+    [activeScreen, authStatus, prepareProfileOnboarding],
+  );
 
-    setPreviousScreen(activeScreen);
-    setIsConversationLoading(false);
-    setActiveScreen(screen);
-  };
-
-  const goBack = () => {
+  const goBack = useCallback(() => {
     navigate(
       previousScreen && previousScreen !== 'Login' ? previousScreen : 'Profile',
     );
-  };
+  }, [navigate, previousScreen]);
   const canGoBackFromProfileSelect =
     previousScreen !== null && previousScreen !== 'Login';
+
+  useEffect(() => {
+    const handleRootBackExitPress = () => {
+      const now = Date.now();
+
+      if (
+        now - lastRootBackPressAtRef.current <=
+        APP_EXIT_BACK_PRESS_INTERVAL_MS
+      ) {
+        stopBackgroundMusicImmediately();
+        BackHandler.exitApp();
+        return;
+      }
+
+      lastRootBackPressAtRef.current = now;
+
+      if (Platform.OS === 'android') {
+        ToastAndroid.show(
+          '한 번 더 누르면 앱이 종료됩니다.',
+          ToastAndroid.SHORT,
+        );
+      }
+
+      if (rootBackPressResetTimeoutRef.current) {
+        clearTimeout(rootBackPressResetTimeoutRef.current);
+      }
+
+      rootBackPressResetTimeoutRef.current = setTimeout(() => {
+        lastRootBackPressAtRef.current = 0;
+        rootBackPressResetTimeoutRef.current = null;
+      }, APP_EXIT_BACK_PRESS_INTERVAL_MS);
+    };
+
+    const handleHardwareBackPress = () => {
+      if (!isStartupReady || authStatus === 'checking') {
+        return true;
+      }
+
+      if (isImageUploadModalOpen) {
+        closeImageUploadModal();
+        return true;
+      }
+
+      if (needsPinSetup || isPinSaving || isOnboardingPreparing) {
+        return true;
+      }
+
+      if (ROOT_BACK_EXIT_SCREENS.includes(activeScreen)) {
+        handleRootBackExitPress();
+        return true;
+      }
+
+      switch (activeScreen) {
+        case 'Conversation':
+        case 'ObjectPhotoConfirm':
+          navigate('Home');
+          return true;
+        case 'ObjectInAppCamera':
+          navigate(cameraBackScreen);
+          return true;
+        case 'WeeklyReportDetail':
+        case 'ChatReportDetail':
+          navigate('Report');
+          return true;
+        case 'ChatDetail':
+          navigate('ChatReportDetail');
+          return true;
+        case 'ProfileSettings':
+        case 'Settings':
+          navigate('Profile');
+          return true;
+        case 'ProfileOnboarding':
+          navigate('ProfileSelect');
+          return true;
+        case 'ProfileSelect':
+          if (canGoBackFromProfileSelect) {
+            goBack();
+            return true;
+          }
+
+          handleRootBackExitPress();
+          return true;
+        case 'Login':
+          return true;
+        default:
+          return true;
+      }
+    };
+
+    const backSubscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      handleHardwareBackPress,
+    );
+
+    return () => {
+      backSubscription.remove();
+
+      if (rootBackPressResetTimeoutRef.current) {
+        clearTimeout(rootBackPressResetTimeoutRef.current);
+        rootBackPressResetTimeoutRef.current = null;
+      }
+    };
+  }, [
+    activeScreen,
+    authStatus,
+    cameraBackScreen,
+    canGoBackFromProfileSelect,
+    closeImageUploadModal,
+    goBack,
+    isImageUploadModalOpen,
+    isOnboardingPreparing,
+    isPinSaving,
+    isStartupReady,
+    needsPinSetup,
+    navigate,
+  ]);
 
   const handleSubmitPin = async (pin: string) => {
     if (isPinSaving) {
@@ -282,6 +576,7 @@ function AppContent() {
     activeScreen !== 'ChatReportDetail' &&
     activeScreen !== 'ChatDetail' &&
     activeScreen !== 'ProfileSettings' &&
+    !isOnboardingPreparing &&
     !isConversationLoading;
 
   const handleSelectedImage = async (image: Asset) => {
@@ -351,37 +646,41 @@ function AppContent() {
     <SafeAreaView className="flex-1 bg-white" edges={['top', 'bottom']}>
       <View className="flex-1">
         <View className="flex-1">
-          <CurrentScreen
-            screen={activeScreen}
-            navigate={navigate}
-            onConversationLoadingChange={setIsConversationLoading}
-            goBack={goBack}
-            canGoBackFromProfileSelect={canGoBackFromProfileSelect}
-            onLogin={handleLogin}
-            authNoticeMessage={authNoticeMessage}
-            reportSelectedDate={reportSelectedDate}
-            reportVisibleMonth={reportVisibleMonth}
-            selectedChatSessionId={selectedChatSessionId}
-            selectedWeeklyReportId={selectedWeeklyReportId}
-            cameraBackScreen={cameraBackScreen}
-            onChatReportPress={(chatSessionId) => {
-              setSelectedChatSessionId(chatSessionId);
-              navigate('ChatReportDetail');
-            }}
-            onChatDetailPress={(chatSessionId) => {
-              setSelectedChatSessionId(chatSessionId);
-              navigate('ChatDetail');
-            }}
-            onChangeReportSelectedDate={setReportSelectedDate}
-            onChangeReportVisibleMonth={setReportVisibleMonth}
-            onReportBack={() => navigate('Report')}
-            onWeeklyReportPress={(reportId) => {
-              setSelectedWeeklyReportId(reportId);
-              navigate('WeeklyReportDetail');
-            }}
-            onObjectCaptureUploadPress={handleImageUploadPress}
-            onObjectCaptureImageSelected={handleSelectedImage}
-          />
+          {isOnboardingPreparing ? (
+            <OnboardingLoadingScreen />
+          ) : (
+            <CurrentScreen
+              screen={activeScreen}
+              navigate={navigate}
+              onConversationLoadingChange={setIsConversationLoading}
+              goBack={goBack}
+              canGoBackFromProfileSelect={canGoBackFromProfileSelect}
+              onLogin={handleLogin}
+              authNoticeMessage={authNoticeMessage}
+              reportSelectedDate={reportSelectedDate}
+              reportVisibleMonth={reportVisibleMonth}
+              selectedChatSessionId={selectedChatSessionId}
+              selectedWeeklyReportId={selectedWeeklyReportId}
+              cameraBackScreen={cameraBackScreen}
+              onChatReportPress={(chatSessionId) => {
+                setSelectedChatSessionId(chatSessionId);
+                navigate('ChatReportDetail');
+              }}
+              onChatDetailPress={(chatSessionId) => {
+                setSelectedChatSessionId(chatSessionId);
+                navigate('ChatDetail');
+              }}
+              onChangeReportSelectedDate={setReportSelectedDate}
+              onChangeReportVisibleMonth={setReportVisibleMonth}
+              onReportBack={() => navigate('Report')}
+              onWeeklyReportPress={(reportId) => {
+                setSelectedWeeklyReportId(reportId);
+                navigate('WeeklyReportDetail');
+              }}
+              onObjectCaptureUploadPress={handleImageUploadPress}
+              onObjectCaptureImageSelected={handleSelectedImage}
+            />
+          )}
         </View>
         {showBottomBar && (
           <BottomBar
@@ -408,9 +707,9 @@ function AppContent() {
   );
 }
 
-async function preloadStartupImageAssets() {
+async function preloadImageAssets(sources: ImageSourcePropType[]) {
   await Promise.allSettled(
-    STARTUP_IMAGE_ASSETS.map((source) => {
+    sources.map((source) => {
       const resolvedAsset = Image.resolveAssetSource(source);
 
       if (!resolvedAsset?.uri) {
@@ -420,6 +719,12 @@ async function preloadStartupImageAssets() {
       return Image.prefetch(resolvedAsset.uri);
     }),
   );
+}
+
+function wait(duration: number) {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, duration);
+  });
 }
 
 function BootLoadingScreen() {
@@ -476,6 +781,97 @@ function BootLoadingScreen() {
         <Text style={styles.bootLoadingText}>빼꼼이 기다리는 중...</Text>
       </View>
     </SafeAreaView>
+  );
+}
+
+function OnboardingLoadingScreen() {
+  const progress = useRef(new Animated.Value(0)).current;
+  const mascotFloat = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const progressAnimation = Animated.loop(
+      Animated.timing(progress, {
+        duration: 1100,
+        easing: Easing.inOut(Easing.cubic),
+        toValue: 1,
+        useNativeDriver: true,
+      }),
+    );
+    const mascotAnimation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(mascotFloat, {
+          duration: 760,
+          easing: Easing.inOut(Easing.quad),
+          toValue: 1,
+          useNativeDriver: true,
+        }),
+        Animated.timing(mascotFloat, {
+          duration: 760,
+          easing: Easing.inOut(Easing.quad),
+          toValue: 0,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+
+    progressAnimation.start();
+    mascotAnimation.start();
+
+    return () => {
+      progressAnimation.stop();
+      mascotAnimation.stop();
+    };
+  }, [mascotFloat, progress]);
+
+  return (
+    <View style={styles.onboardingLoadingRoot}>
+      <Animated.Image
+        resizeMode="contain"
+        source={ONBOARDING_LOADING_MASCOT}
+        style={[
+          styles.onboardingLoadingMascot,
+          {
+            transform: [
+              {
+                translateY: mascotFloat.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, -10],
+                }),
+              },
+              {
+                rotate: mascotFloat.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: ['-2deg', '3deg'],
+                }),
+              },
+            ],
+          },
+        ]}
+      />
+      <Text style={styles.onboardingLoadingTitle}>
+        아이와 만날 준비를 하고 있어요
+      </Text>
+      <Text style={styles.onboardingLoadingDescription}>
+        필요한 그림들을 미리 불러오는 중이에요.
+      </Text>
+      <View style={styles.onboardingProgressTrack}>
+        <Animated.View
+          style={[
+            styles.onboardingProgressIndicator,
+            {
+              transform: [
+                {
+                  translateX: progress.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [-92, 216],
+                  }),
+                },
+              ],
+            },
+          ]}
+        />
+      </View>
+    </View>
   );
 }
 
@@ -617,6 +1013,36 @@ function getVisibleMonth(date: Date): ReportVisibleMonth {
   };
 }
 
+function getBackgroundMusicTrack({
+  activeScreen,
+  authStatus,
+  isConversationLoading,
+  isStartupReady,
+}: {
+  activeScreen: ScreenName;
+  authStatus: AuthStatus;
+  isConversationLoading: boolean;
+  isStartupReady: boolean;
+}): BackgroundMusicTrack | null {
+  if (
+    !isStartupReady ||
+    authStatus !== 'authenticated' ||
+    activeScreen === 'Login'
+  ) {
+    return null;
+  }
+
+  if (isConversationLoading) {
+    return null;
+  }
+
+  if (activeScreen === 'Conversation') {
+    return 'conversation';
+  }
+
+  return 'main';
+}
+
 const styles = StyleSheet.create({
   bootLoadingContent: {
     alignItems: 'center',
@@ -652,6 +1078,47 @@ const styles = StyleSheet.create({
     marginTop: 36,
     overflow: 'hidden',
     width: 224,
+  },
+  onboardingLoadingDescription: {
+    color: 'rgba(0, 0, 0, 0.48)',
+    fontFamily: 'Cafe24SsurroundAir',
+    fontSize: 15,
+    lineHeight: 22,
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  onboardingLoadingMascot: {
+    height: 156,
+    width: 156,
+  },
+  onboardingLoadingRoot: {
+    alignItems: 'center',
+    backgroundColor: '#FEFBEC',
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+  },
+  onboardingLoadingTitle: {
+    color: '#2F2416',
+    fontFamily: 'Cafe24Ssurround',
+    fontSize: 24,
+    lineHeight: 32,
+    marginTop: 22,
+    textAlign: 'center',
+  },
+  onboardingProgressIndicator: {
+    backgroundColor: '#FFD21E',
+    borderRadius: 999,
+    height: '100%',
+    width: 92,
+  },
+  onboardingProgressTrack: {
+    backgroundColor: 'rgba(0, 0, 0, 0.08)',
+    borderRadius: 999,
+    height: 8,
+    marginTop: 28,
+    overflow: 'hidden',
+    width: 216,
   },
 });
 

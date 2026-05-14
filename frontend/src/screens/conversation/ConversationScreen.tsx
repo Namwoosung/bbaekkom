@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Animated,
+  type GestureResponderEvent,
   Image,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -45,6 +46,7 @@ import CallEndIcon from '../../assets/icons/conversation/callEndIcon.svg';
 import CallEndInactiveIcon from '../../assets/icons/conversation/callEndInactiveIcon.svg';
 import LockIcon from '../../assets/icons/conversation/lockIcon.svg';
 import MessageIcon from '../../assets/icons/conversation/messageIcon.svg';
+import SettingIcon from '../../assets/icons/conversation/settingIcon.svg';
 import UnlockIcon from '../../assets/icons/conversation/unlockIcon.svg';
 import PinVerifyModal from '../../components/collection/PinVerifyModal';
 import AnimatedCharacterPreview from '../../components/conversation/AnimatedCharacterPreview';
@@ -53,6 +55,7 @@ import BubblePlayground, {
   type BubbleTarget,
 } from '../../components/conversation/BubblePlayground';
 import ConversationStage from '../../components/conversation/ConversationStage';
+import SettingToggle from '../../components/mypage/SettingToggle';
 import { ChatMessagesLoadingSkeleton } from '../../components/report/ReportLoadingSkeleton';
 import useCharacterStageMotion, {
   DEFAULT_FIELD_TOP_RATIO,
@@ -60,6 +63,7 @@ import useCharacterStageMotion, {
 } from '../../hooks/conversation/useCharacterStageMotion';
 import { useVerifyPin } from '../../hooks/mypage/useVerifyPin';
 import { useVADRecorder } from '../../hooks/useVADRecorder';
+import { useAudioSettingsStore } from '../../store/useAudioSettingsStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useConversationStore } from '../../store/useConversationStore';
 import type {
@@ -117,6 +121,8 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const [isSendingVoice, setIsSendingVoice] = useState(false);
   const [isAwaitingAiResponse, setIsAwaitingAiResponse] = useState(false);
   const [isHistoryVisible, setIsHistoryVisible] = useState(false);
+  const [isConversationSettingsVisible, setIsConversationSettingsVisible] =
+    useState(false);
   const [isControlsLocked, setIsControlsLocked] = useState(true);
   const [isPinVerifyModalVisible, setIsPinVerifyModalVisible] = useState(false);
   const [isVoiceMonitoringEnabled, setIsVoiceMonitoringEnabled] =
@@ -134,12 +140,16 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const [isEndingCurtainVisible, setIsEndingCurtainVisible] = useState(false);
   const [isEndingMascotVisible, setIsEndingMascotVisible] = useState(false);
   const [endingFocusPoint, setEndingFocusPoint] = useState({ x: 0, y: 0 });
-  const [characterFieldOffset, setCharacterFieldOffset] = useState({ x: 0, y: 0 });
+  const [characterFieldOffset, setCharacterFieldOffset] = useState({
+    x: 0,
+    y: 0,
+  });
   const [endingCharacterMessage, setEndingCharacterMessage] = useState(
     ENDING_CHARACTER_MESSAGES[0],
   );
-  const [bubblePopReactionDirection, setBubblePopReactionDirection] =
-    useState<-1 | 1>(1);
+  const [bubblePopReactionDirection, setBubblePopReactionDirection] = useState<
+    -1 | 1
+  >(1);
   const [bubblePopReactionKey, setBubblePopReactionKey] = useState(0);
   const [isBubblePopReacting, setIsBubblePopReacting] = useState(false);
   const [isAtEngagedPosition, setIsAtEngagedPosition] = useState(false);
@@ -164,6 +174,24 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const endingMascotProgress = useRef(new Animated.Value(0)).current;
   const endingIrisProgress = useSharedValue(0);
   const accessToken = useAuthStore((state) => state.accessToken);
+  const backgroundMusicEnabled = useAudioSettingsStore(
+    (state) => state.backgroundMusicEnabled,
+  );
+  const backgroundMusicVolume = useAudioSettingsStore(
+    (state) => state.backgroundMusicVolume,
+  );
+  const characterVoiceVolume = useAudioSettingsStore(
+    (state) => state.characterVoiceVolume,
+  );
+  const setBackgroundMusicEnabled = useAudioSettingsStore(
+    (state) => state.setBackgroundMusicEnabled,
+  );
+  const setBackgroundMusicVolume = useAudioSettingsStore(
+    (state) => state.setBackgroundMusicVolume,
+  );
+  const setCharacterVoiceVolume = useAudioSettingsStore(
+    (state) => state.setCharacterVoiceVolume,
+  );
   const profileId = useConversationStore((state) => state.profileId);
   const chatSessionId = useConversationStore((state) => state.chatSessionId);
   const character = useConversationStore((state) => state.character);
@@ -282,9 +310,13 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         )
       : null;
   const remainingTimeText =
-    remainingSeconds !== null ? formatRemainingConversationTime(remainingSeconds) : null;
+    remainingSeconds !== null
+      ? formatRemainingConversationTime(remainingSeconds)
+      : null;
   const activeBubbleTarget =
-    characterFocusMode === 'free' && !isBubblePopReacting && !isEndingConversation
+    characterFocusMode === 'free' &&
+    !isBubblePopReacting &&
+    !isEndingConversation
       ? bubbleTarget?.point
       : null;
   const handleEngagedReached = useCallback(() => {
@@ -328,16 +360,15 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     getCurrentCharacterSnapshot,
     handleStageLayout,
     stageSize,
-  } =
-    useCharacterStageMotion({
-      characterSize: 224,
-      focusMode: characterFocusMode,
-      interactionTarget: activeBubbleTarget,
-      interactionReachDistance: 144,
-      isPaused: isBubblePopReacting || isEndingConversation,
-      onInteractionTargetReached: handleBubbleTargetReached,
-      onEngagedReached: handleEngagedReached,
-    });
+  } = useCharacterStageMotion({
+    characterSize: 224,
+    focusMode: characterFocusMode,
+    interactionTarget: activeBubbleTarget,
+    interactionReachDistance: 144,
+    isPaused: isBubblePopReacting || isEndingConversation,
+    onInteractionTargetReached: handleBubbleTargetReached,
+    onEngagedReached: handleEngagedReached,
+  });
   stageWidthRef.current = stageSize.width;
   const handleCharacterFieldLayout = useCallback(
     (event: LayoutChangeEvent) => {
@@ -362,8 +393,14 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const endingInitialRadius = Math.ceil(
     Math.max(
       Math.hypot(activeEndingFocusPoint.x, activeEndingFocusPoint.y),
-      Math.hypot(stageSize.width - activeEndingFocusPoint.x, activeEndingFocusPoint.y),
-      Math.hypot(activeEndingFocusPoint.x, stageSize.height - activeEndingFocusPoint.y),
+      Math.hypot(
+        stageSize.width - activeEndingFocusPoint.x,
+        activeEndingFocusPoint.y,
+      ),
+      Math.hypot(
+        activeEndingFocusPoint.x,
+        stageSize.height - activeEndingFocusPoint.y,
+      ),
       Math.hypot(
         stageSize.width - activeEndingFocusPoint.x,
         stageSize.height - activeEndingFocusPoint.y,
@@ -466,6 +503,12 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       setIsAtEngagedPosition(false);
     }
   }, [characterFocusMode]);
+
+  useEffect(() => {
+    if (isControlsLocked || isEndingConversation) {
+      setIsConversationSettingsVisible(false);
+    }
+  }, [isControlsLocked, isEndingConversation]);
 
   useEffect(() => {
     if (recorderError) {
@@ -996,11 +1039,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   }
 
   const beginConversationEnd = useCallback(async () => {
-    if (
-      !profileId ||
-      !chatSessionId ||
-      isEndingConversation
-    ) {
+    if (!profileId || !chatSessionId || isEndingConversation) {
       return;
     }
 
@@ -1120,7 +1159,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
 
   return (
     <ConversationStage onLayout={handleCharacterFieldLayout}>
-      <View className="z-20 flex-row items-center justify-between">
+      <View className="z-20 flex-row items-start justify-between">
         <Pressable
           accessibilityLabel={isControlsLocked ? '잠금 해제' : '화면 잠금'}
           accessibilityRole="button"
@@ -1136,23 +1175,55 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         </Pressable>
 
         {!isControlsLocked ? (
-          <Pressable
-            accessibilityLabel="대화 기록"
-            accessibilityRole="button"
-            className={`h-16 w-16 items-center justify-center ${
-              canOpenHistory ? 'opacity-100' : 'opacity-35'
-            }`}
-            disabled={!canOpenHistory || isEndingConversation}
-            onPress={() => setIsHistoryVisible(true)}
-          >
-            <MessageIcon height={24} width={24} />
-          </Pressable>
+          <View className="items-center">
+            <Pressable
+              accessibilityLabel="대화 설정"
+              accessibilityRole="button"
+              className={`h-12 w-16 items-center justify-center ${
+                isEndingConversation ? 'opacity-35' : 'opacity-100'
+              }`}
+              disabled={isEndingConversation}
+              onPress={() =>
+                setIsConversationSettingsVisible((isVisible) => !isVisible)
+              }
+            >
+              <SettingIcon height={24} width={24} />
+            </Pressable>
+            <Pressable
+              accessibilityLabel="대화 기록"
+              accessibilityRole="button"
+              className={`h-12 w-16 items-center justify-center ${
+                canOpenHistory ? 'opacity-100' : 'opacity-35'
+              }`}
+              disabled={!canOpenHistory || isEndingConversation}
+              onPress={() => setIsHistoryVisible(true)}
+            >
+              <MessageIcon height={24} width={24} />
+            </Pressable>
+          </View>
         ) : null}
       </View>
+      {isConversationSettingsVisible ? (
+        <>
+          <Pressable
+            accessibilityLabel="대화 설정 닫기"
+            className="absolute inset-0 z-30"
+            onPress={() => setIsConversationSettingsVisible(false)}
+          />
+          <ConversationAudioSettingsPopover
+            backgroundMusicEnabled={backgroundMusicEnabled}
+            backgroundMusicVolume={backgroundMusicVolume}
+            characterVoiceVolume={characterVoiceVolume}
+            onChangeBackgroundMusicEnabled={setBackgroundMusicEnabled}
+            onChangeBackgroundMusicVolume={setBackgroundMusicVolume}
+            onChangeCharacterVoiceVolume={setCharacterVoiceVolume}
+          />
+        </>
+      ) : null}
       {!isControlsLocked && remainingTimeText ? (
         <View className="absolute left-0 right-0 top-6 z-10 items-center">
           <View className="rounded-full bg-white/90 px-5 py-2 shadow-sm">
-            <Text className="font-extrabold text-base text-black/70">
+            <Text className="text-base font-extrabold text-black/70">
               남은 시간 {remainingTimeText}
             </Text>
           </View>
@@ -1160,14 +1231,14 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       ) : null}
       {connectionStatus === 'reconnecting' ? (
         <View className="mt-4 rounded-2xl bg-white px-5 py-4">
-          <Text className="font-extrabold text-base text-black/45">
+          <Text className="text-base font-extrabold text-black/45">
             다시 연결 중입니다...
           </Text>
         </View>
       ) : null}
 
       <View style={styles.characterFieldOverlay} pointerEvents="box-none">
-        {/* 캐릭터 이동 범위 경계선 (확인 때만 주석 해제해서 확인) */}
+        {/* 캐릭터 이동 범위 경계선 확인용 디버그 오버레이 */}
         {/* <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
           <View style={{
             position: 'absolute',
@@ -1179,7 +1250,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
             opacity: 0.7,
           }}>
             <Text style={{ color: 'red', fontSize: 10, position: 'absolute', right: 8, top: 3 }}>
-              ↑ 최상단 (40%)
+              위쪽 경계(40%)
             </Text>
           </View>
 
@@ -1193,11 +1264,11 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
             opacity: 0.7,
           }}>
             <Text style={{ color: 'blue', fontSize: 10, position: 'absolute', right: 8, top: 3 }}>
-              ↓ 최하단 (80%)
+              아래쪽 경계(80%)
             </Text>
           </View>
         </View> */}
-        {/* 여기까지가 임시 경계선 */}
+        {/* 여기까지가 임시 디버그 경계선 */}
 
         <BubblePlayground
           enabled={isBubbleModeEnabled && !isEndingConversation}
@@ -1225,7 +1296,9 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
             laughAnimationKey={laughAnimationKey}
             errorReactionKey={isEndingConversation ? 0 : errorReactionKey}
             errorReactionMessage={CONVERSATION_ERROR_GUIDE_MESSAGE}
-            isListening={!isEndingConversation && isAtEngagedPosition && isSpeechActive}
+            isListening={
+              !isEndingConversation && isAtEngagedPosition && isSpeechActive
+            }
             isThinking={!isEndingConversation && isThinking}
           />
         </Animated.View>
@@ -1276,7 +1349,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
               >
                 <View className="rounded-3xl border border-white/70 bg-white/95 px-5 py-3 shadow-sm">
                   <Text className="text-center font-cafe text-xl leading-7 text-[#3F5F2C]">
-                    다음에 또 놀자!
+                    다음에 또 봐!
                   </Text>
                   <View style={styles.endingMascotBubbleTailBorder} />
                   <View style={styles.endingMascotBubbleTailFill} />
@@ -1291,86 +1364,106 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           )}
         </View>
       ) : null}
-      
+
       {/* 레이아웃 공간 확보를 위한 투명 flex-1 뷰 */}
       <View className="flex-1" pointerEvents="none" />
 
+      {isAwaitingAiResponse && !isEndingConversation ? (
+        <Text className="mb-3 text-center text-sm font-bold text-black/45">
+          AI 응답을 기다리고 있어요
+        </Text>
+      ) : null}
+
       {!isEndingConversation ? (
-        <View className="relative z-20 mb-6 h-36 items-center justify-center">
-          <Pressable
-            accessibilityLabel={
-              isBubbleModeEnabled ? '비눗방울 끄기' : '비눗방울 켜기'
-            }
-            accessibilityRole="button"
-            className={`absolute bottom-0 left-0 h-16 w-16 items-center justify-center rounded-full shadow-sm ${
-              isBubbleModeEnabled
-                ? 'border-2 border-sky-300 bg-sky-100/95'
-                : 'border border-white/70 bg-white/55 opacity-75'
-            }`}
-            disabled={isEndingConversation}
-            onPress={() => setIsBubbleModeEnabled((isEnabled) => !isEnabled)}
-          >
-            <View className="h-11 w-11 items-center justify-center">
-              <BubbleGraphic size={44} />
-              {isBubbleModeEnabled ? (
-                <>
-                  <View className="absolute h-14 w-14 rounded-full border-2 border-sky-300" />
-                  <View className="absolute -right-2 -top-2 h-5 w-5 rounded-full border-2 border-white bg-sky-400" />
-                </>
-              ) : (
-                <View className="absolute h-12 w-12 rounded-full bg-white/35" />
-              )}
+        <View className="relative z-20 mb-6 h-28 w-full items-center justify-center">
+          <View className="w-80 flex-row items-center justify-between">
+            <View className="h-16 w-16 items-center justify-center">
+              <Pressable
+                accessibilityLabel={
+                  isBubbleModeEnabled ? '비눗방울 끄기' : '비눗방울 켜기'
+                }
+                accessibilityRole="button"
+                className={`h-16 w-16 items-center justify-center rounded-full shadow-sm ${
+                  isBubbleModeEnabled
+                    ? 'border-2 border-sky-300 bg-sky-100/95'
+                    : 'border border-white/70 bg-white/55 opacity-75'
+                }`}
+                disabled={isEndingConversation}
+                onPress={() =>
+                  setIsBubbleModeEnabled((isEnabled) => !isEnabled)
+                }
+              >
+                <View className="h-11 w-11 items-center justify-center">
+                  <BubbleGraphic size={44} />
+                  {isBubbleModeEnabled ? (
+                    <>
+                      <View className="absolute h-14 w-14 rounded-full border-2 border-sky-300" />
+                      <View className="absolute -right-2 -top-2 h-5 w-5 rounded-full border-2 border-white bg-sky-400" />
+                    </>
+                  ) : (
+                    <View className="absolute h-12 w-12 rounded-full bg-white/35" />
+                  )}
+                </View>
+              </Pressable>
             </View>
-          </Pressable>
 
-          <Pressable
-            accessibilityLabel={conversationStatus.label}
-            accessibilityRole="button"
-            className={`h-24 w-24 items-center justify-center ${
-              isVoiceButtonDisabled ? 'opacity-35' : 'opacity-100'
-            }`}
-            disabled={isVoiceButtonDisabled}
-            onPress={handleVoiceButtonPress}
+            <View className="h-24 w-24 items-center justify-center">
+              <Pressable
+                accessibilityLabel={conversationStatus.label}
+                accessibilityRole="button"
+                className={`h-24 w-24 items-center justify-center ${
+                  isVoiceButtonDisabled ? 'opacity-35' : 'opacity-100'
+                }`}
+                disabled={isVoiceButtonDisabled}
+                onPress={handleVoiceButtonPress}
+              >
+                {conversationStatus.pulse ? (
+                  <View pointerEvents="none" style={styles.micPulseRing} />
+                ) : null}
+                {isVoiceInputTemporarilyBlocked ? (
+                  <View pointerEvents="none" style={styles.micWaitBadge}>
+                    <Text style={styles.micWaitBadgeText}>!</Text>
+                  </View>
+                ) : null}
+                <Image
+                  className="h-28 w-28"
+                  resizeMode="contain"
+                  source={
+                    conversationStatus.micActive && !isVoiceButtonDisabled
+                      ? MIC_ICON
+                      : MIC_MUTE_ICON
+                  }
+                />
+              </Pressable>
+            </View>
+
+            <View className="h-16 w-16 items-center justify-center">
+              {!isControlsLocked ? (
+                <Pressable
+                  accessibilityLabel="대화 종료"
+                  accessibilityRole="button"
+                  className="h-16 w-16 items-center justify-center"
+                  disabled={isEndButtonDisabled}
+                  onPress={handleEndConversationPress}
+                >
+                  {isEndButtonDisabled ? (
+                    <CallEndInactiveIcon height={56} width={56} />
+                  ) : (
+                    <CallEndIcon height={56} width={56} />
+                  )}
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+          <View
+            className="absolute left-0 right-0 top-24 items-center"
+            pointerEvents="none"
           >
-            {conversationStatus.pulse ? (
-              <View pointerEvents="none" style={styles.micPulseRing} />
-            ) : null}
-            {isVoiceInputTemporarilyBlocked ? (
-              <View pointerEvents="none" style={styles.micWaitBadge}>
-                <Text style={styles.micWaitBadgeText}>…</Text>
-              </View>
-            ) : null}
-            <Image
-              className="h-28 w-28"
-              resizeMode="contain"
-              source={
-                conversationStatus.micActive && !isVoiceButtonDisabled
-                  ? MIC_ICON
-                  : MIC_MUTE_ICON
-              }
+            <ConversationStatusPill
+              info={conversationStatus}
+              notice={statusNotice}
             />
-          </Pressable>
-
-          <ConversationStatusPill
-            info={conversationStatus}
-            notice={statusNotice}
-          />
-
-          {!isControlsLocked ? (
-            <Pressable
-              accessibilityLabel="대화 종료"
-              accessibilityRole="button"
-              className="absolute left-1/2 ml-24 h-16 w-16 items-center justify-center"
-              disabled={isEndButtonDisabled}
-              onPress={handleEndConversationPress}
-            >
-              {isEndButtonDisabled ? (
-                <CallEndInactiveIcon height={56} width={56} />
-              ) : (
-                <CallEndIcon height={56} width={56} />
-              )}
-            </Pressable>
-          ) : null}
+          </View>
         </View>
       ) : (
         <View className="mb-6 h-28" pointerEvents="none" />
@@ -1760,6 +1853,24 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     lineHeight: 18,
   },
+  conversationSettingsPopover: {
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderColor: 'rgba(255, 255, 255, 0.8)',
+    borderRadius: 18,
+    borderWidth: 1,
+    elevation: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    position: 'absolute',
+    right: 18,
+    shadowColor: '#000000',
+    shadowOffset: { height: 4, width: 0 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    top: 72,
+    width: 228,
+    zIndex: 35,
+  },
   endingIrisOverlay: {
     borderColor: '#000000',
     position: 'absolute',
@@ -1826,8 +1937,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
   },
-  endingMascotContainer: {
-  },
+  endingMascotContainer: {},
 });
 
 function ConversationHistoryModal({
@@ -1869,7 +1979,7 @@ function ConversationHistoryModal({
       <View className="flex-1 bg-black/45 px-5 py-10">
         <View className="flex-1 rounded-2xl bg-white px-4 py-4">
           <View className="mb-4 flex-row items-center justify-between">
-            <Text className="p-3 font-cafe text-2xl text-black">지난 대화</Text>
+            <Text className="p-3 font-cafe text-2xl text-black">대화 기록</Text>
             <Pressable
               accessibilityRole="button"
               className="h-9 w-9 items-center justify-center rounded-full bg-background-base"
@@ -1894,7 +2004,7 @@ function ConversationHistoryModal({
             ) : errorMessage ? (
               <HistoryStateText isError text={errorMessage} />
             ) : messages.length === 0 ? (
-              <HistoryStateText text="아직 대화 기록이 없어요" />
+              <HistoryStateText text="아직 나눈 이야기가 없어요." />
             ) : (
               messages.map((message) => (
                 <View
@@ -1915,6 +2025,107 @@ function ConversationHistoryModal({
         </View>
       </View>
     </Modal>
+  );
+}
+
+function ConversationAudioSettingsPopover({
+  backgroundMusicEnabled,
+  backgroundMusicVolume,
+  characterVoiceVolume,
+  onChangeBackgroundMusicEnabled,
+  onChangeBackgroundMusicVolume,
+  onChangeCharacterVoiceVolume,
+}: {
+  backgroundMusicEnabled: boolean;
+  backgroundMusicVolume: number;
+  characterVoiceVolume: number;
+  onChangeBackgroundMusicEnabled: (enabled: boolean) => void;
+  onChangeBackgroundMusicVolume: (volume: number) => void;
+  onChangeCharacterVoiceVolume: (volume: number) => void;
+}) {
+  return (
+    <View style={styles.conversationSettingsPopover}>
+      <View className="mb-3 flex-row items-center justify-between">
+        <Text className="font-bold text-base text-black">배경음악</Text>
+        <SettingToggle
+          value={backgroundMusicEnabled}
+          onValueChange={onChangeBackgroundMusicEnabled}
+        />
+      </View>
+
+      <CompactVolumeControl
+        disabled={!backgroundMusicEnabled}
+        label="배경음악"
+        onChange={onChangeBackgroundMusicVolume}
+        value={backgroundMusicVolume}
+      />
+      <View className="mt-4">
+        <CompactVolumeControl
+          label="캐릭터 음량"
+          onChange={onChangeCharacterVoiceVolume}
+          value={characterVoiceVolume}
+        />
+      </View>
+    </View>
+  );
+}
+
+function CompactVolumeControl({
+  disabled = false,
+  label,
+  onChange,
+  value,
+}: {
+  disabled?: boolean;
+  label: string;
+  onChange: (value: number) => void;
+  value: number;
+}) {
+  const [trackWidth, setTrackWidth] = useState(0);
+  const percentage = Math.round(value * 100);
+
+  function handleTrackLayout(event: LayoutChangeEvent) {
+    setTrackWidth(event.nativeEvent.layout.width);
+  }
+
+  function updateValueFromGesture(event: GestureResponderEvent) {
+    if (disabled || !trackWidth) {
+      return;
+    }
+
+    onChange(clampNumber(event.nativeEvent.locationX / trackWidth, 0, 1));
+  }
+
+  return (
+    <View className={disabled ? 'opacity-45' : 'opacity-100'}>
+      <View className="mb-2 flex-row items-center justify-between">
+        <Text className="font-bold text-sm text-black/70">{label}</Text>
+        <Text className="font-bold text-xs text-black/40">{percentage}%</Text>
+      </View>
+      <View
+        className="h-8 justify-center"
+        onLayout={handleTrackLayout}
+        onMoveShouldSetResponder={() => !disabled}
+        onResponderGrant={updateValueFromGesture}
+        onResponderMove={updateValueFromGesture}
+        onStartShouldSetResponder={() => !disabled}
+      >
+        <View className="h-2 overflow-hidden rounded-full bg-black/10">
+          <View
+            className="h-full rounded-full bg-primary"
+            style={{ width: `${percentage}%` }}
+          />
+        </View>
+        <View
+          className="absolute h-5 w-5 rounded-full border-2 border-white bg-primary shadow-sm"
+          pointerEvents="none"
+          style={{
+            left: `${percentage}%`,
+            marginLeft: -10,
+          }}
+        />
+      </View>
+    </View>
   );
 }
 

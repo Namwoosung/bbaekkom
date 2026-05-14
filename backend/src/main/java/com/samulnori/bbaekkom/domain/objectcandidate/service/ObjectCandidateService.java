@@ -52,7 +52,7 @@ public class ObjectCandidateService {
 
         MultipartFile image = request.getImage();
         validateImage(image);
-        log.info(
+        log.debug(
                 "Object candidate detection started - profileId={}, fileName={}, contentType={}, imageBytes={}",
                 profileId,
                 image.getOriginalFilename(),
@@ -65,7 +65,7 @@ public class ObjectCandidateService {
                         .fileName(image.getOriginalFilename())
                         .contentType(image.getContentType())
                         .build());
-        log.info(
+        log.debug(
                 "Object candidate AI response received - profileId={}, candidates={}, imageSize={}x{}, originalImageSize={}x{}",
                 profileId,
                 aiResponse == null || aiResponse.getCandidates() == null ? null : aiResponse.getCandidates().size(),
@@ -76,7 +76,7 @@ public class ObjectCandidateService {
 
         ObjectCandidateAiCandidateResponse aiCandidate = selectCandidate(aiResponse);
         if (aiCandidate == null) {
-            log.info(
+            log.debug(
                     "Object candidate not found - profileId={}, elapsedMs={}",
                     profileId,
                     System.currentTimeMillis() - startedAt);
@@ -88,7 +88,7 @@ public class ObjectCandidateService {
         String candidateId = UUID.randomUUID().toString();
         String s3Key = createS3Key(profileId, candidateId);
         ObjectCandidateAiImageResponse cutoutImage = aiCandidate.getCutoutImage();
-        log.info(
+        log.debug(
                 "Object candidate selected - profileId={}, candidateId={}, objectName={}, confidence={}, s3Key={}",
                 profileId,
                 candidateId,
@@ -100,7 +100,7 @@ public class ObjectCandidateService {
                 s3Key,
                 cutoutImage.getBase64(),
                 cutoutImage.getContentType());
-        log.info(
+        log.debug(
                 "Object candidate cutout uploaded - profileId={}, candidateId={}, contentType={}, s3Key={}",
                 profileId,
                 candidateId,
@@ -116,7 +116,7 @@ public class ObjectCandidateService {
 
             cacheCandidate(profileId, s3Key, candidateResponse);
 
-            log.info(
+            log.debug(
                     "Object candidate detection completed - profileId={}, candidateId={}, objectName={}, elapsedMs={}",
                     profileId,
                     candidateId,

@@ -66,7 +66,7 @@ public class CharacterCreateService {
         String candidateId = request.getCandidateId();
         String stage = "start";
         try {
-            log.info(
+            log.debug(
                     "Character creation confirm started - profileId={}, candidateId={}",
                     profileId,
                     candidateId);
@@ -76,7 +76,7 @@ public class CharacterCreateService {
 
             stage = "find_object_candidate";
             ObjectCandidateCacheValue candidate = findObjectCandidate(profileId, candidateId);
-            log.info(
+            log.debug(
                     "Character creation candidate loaded - profileId={}, candidateId={}, objectName={}, confidence={}, cutoutS3Key={}, createdAt={}, expiresAt={}",
                     profileId,
                     candidateId,
@@ -88,7 +88,7 @@ public class CharacterCreateService {
 
             stage = "download_cutout_image";
             byte[] cutoutImageBytes = objectCandidateS3Storage.downloadImage(candidate.getCutoutImageS3Key());
-            log.info(
+            log.debug(
                     "Character creation cutout downloaded - profileId={}, candidateId={}, cutoutBytes={}",
                     profileId,
                     candidateId,
@@ -99,7 +99,7 @@ public class CharacterCreateService {
 
             stage = "validate_ai_response";
             validateAiResponse(aiResponse);
-            log.info(
+            log.debug(
                     "Character creation AI response validated - profileId={}, candidateId={}, objectName={}, personalityId={}, voiceType={}, imageSize={}x{}, faceParts={}",
                     profileId,
                     candidateId,
@@ -114,7 +114,7 @@ public class CharacterCreateService {
 
             stage = "find_face_style";
             FaceStyle faceStyle = findFaceStyle(aiCharacter.getPersonality().getPersonalityId());
-            log.info(
+            log.debug(
                     "Character creation face style loaded - profileId={}, candidateId={}, faceStyleId={}, personalityId={}",
                     profileId,
                     candidateId,
@@ -123,7 +123,7 @@ public class CharacterCreateService {
 
             stage = "find_default_face";
             Face defaultFace = findDefaultFace(faceStyle);
-            log.info(
+            log.debug(
                     "Character creation default face loaded - profileId={}, candidateId={}, faceId={}, emotion={}",
                     profileId,
                     candidateId,
@@ -135,7 +135,7 @@ public class CharacterCreateService {
 
             stage = "store_generated_images";
             StoredCharacterImages storedImages = storeGeneratedImages(profileId, aiResponse, defaultFace, partMetadata);
-            log.info(
+            log.debug(
                     "Character creation images stored - profileId={}, candidateId={}, baseImageUrlPresent={}, thumbnailImageUrlPresent={}",
                     profileId,
                     candidateId,
@@ -144,7 +144,7 @@ public class CharacterCreateService {
 
             stage = "save_character";
             Character character = saveCharacter(profile, faceStyle, aiResponse, storedImages);
-            log.info(
+            log.debug(
                     "Character creation entity saved - profileId={}, candidateId={}, characterId={}, objectName={}",
                     profileId,
                     candidateId,
@@ -162,7 +162,7 @@ public class CharacterCreateService {
             stage = "delete_object_candidate_cache";
             objectCandidateCacheRepository.delete(profileId, candidateId);
 
-            log.info(
+            log.debug(
                     "Character creation confirm completed - profileId={}, candidateId={}, characterId={}, elapsedMs={}",
                     profileId,
                     candidateId,
@@ -195,7 +195,7 @@ public class CharacterCreateService {
             throw new BbaekkomException(ErrorCode.AI_SERVER_RESPONSE_ERROR);
         }
 
-        log.info(
+        log.debug(
                 "Character generation AI request started - objectName={}, cutoutBytes={}, availablePersonalities={}",
                 candidate.getObjectName(),
                 cutoutImageBytes.length,
@@ -209,7 +209,7 @@ public class CharacterCreateService {
                         .map(CharacterAiPersonalityRequest::from)
                         .toList())
                 .build());
-        log.info(
+        log.debug(
                 "Character generation AI request completed - objectName={}, responsePresent={}",
                 candidate.getObjectName(),
                 response != null);
@@ -236,7 +236,7 @@ public class CharacterCreateService {
         String baseImageKey = createCharacterImageKey(profileId, resourceId, "base.png");
         String thumbnailImageKey = createCharacterImageKey(profileId, resourceId, "thumbnail.png");
         byte[] baseImageBytes = decodeBase64(aiImage.getBase64());
-        log.info(
+        log.debug(
                 "Character image storage started - profileId={}, resourceId={}, imageMimeType={}, imageBytes={}",
                 profileId,
                 resourceId,
@@ -248,7 +248,7 @@ public class CharacterCreateService {
                     baseImageKey,
                     baseImageBytes,
                     aiImage.getMimeType());
-            log.info(
+            log.debug(
                     "Character base image uploaded - profileId={}, resourceId={}, key={}",
                     profileId,
                     resourceId,
@@ -262,7 +262,7 @@ public class CharacterCreateService {
                     thumbnailImageKey,
                     thumbnailBytes,
                     DEFAULT_THUMBNAIL_CONTENT_TYPE);
-            log.info(
+            log.debug(
                     "Character thumbnail image uploaded - profileId={}, resourceId={}, key={}, thumbnailBytes={}",
                     profileId,
                     resourceId,

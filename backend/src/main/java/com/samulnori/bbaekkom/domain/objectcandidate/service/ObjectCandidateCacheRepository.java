@@ -29,7 +29,7 @@ public class ObjectCandidateCacheRepository {
                     key,
                     objectMapper.writeValueAsString(cacheValue),
                     ttl);
-            log.info(
+            log.debug(
                     "Object candidate cache saved - key={}, profileId={}, candidateId={}, objectName={}, ttlSeconds={}, expiresAt={}",
                     key,
                     cacheValue.getProfileId(),
@@ -51,7 +51,7 @@ public class ObjectCandidateCacheRepository {
         try {
             String value = redisTemplate.opsForValue().get(key);
             if (value == null || value.isBlank()) {
-                log.info(
+                log.debug(
                         "Object candidate cache miss - key={}, profileId={}, candidateId={}",
                         key,
                         profileId,
@@ -59,7 +59,7 @@ public class ObjectCandidateCacheRepository {
                 return Optional.empty();
             }
             ObjectCandidateCacheValue cacheValue = objectMapper.readValue(value, ObjectCandidateCacheValue.class);
-            log.info(
+            log.debug(
                     "Object candidate cache hit - key={}, profileId={}, candidateId={}, objectName={}, expiresAt={}",
                     key,
                     profileId,
@@ -80,7 +80,7 @@ public class ObjectCandidateCacheRepository {
         String key = createKey(profileId, candidateId);
         try {
             Boolean deleted = redisTemplate.delete(key);
-            log.info(
+            log.debug(
                     "Object candidate cache delete requested - key={}, profileId={}, candidateId={}, deleted={}",
                     key,
                     profileId,

@@ -6,6 +6,7 @@ import {
   Image,
   KeyboardAvoidingView,
   type LayoutChangeEvent,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -45,6 +46,7 @@ type ObjectPhotoConfirmScreenProps = {
 
 function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
   const [characterName, setCharacterName] = useState('');
+  const [creationErrorMessage, setCreationErrorMessage] = useState('');
   const [isCreationLoadingVisible, setIsCreationLoadingVisible] =
     useState(false);
   const requestedImageKeyRef = useRef<string | null>(null);
@@ -114,8 +116,7 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
     },
     onError: (error) => {
       setIsCreationLoadingVisible(false);
-      Alert.alert(
-        '캐릭터 생성 실패',
+      setCreationErrorMessage(
         getApiErrorMessage(
           error,
           '캐릭터를 생성하지 못했습니다. 다시 시도해 주세요.',
@@ -253,6 +254,7 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
       return;
     }
 
+    setCreationErrorMessage('');
     setIsCreationLoadingVisible(true);
     characterMutation.mutate();
   }
@@ -263,8 +265,13 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
   }
 
   function handleRetakePress() {
+    setCreationErrorMessage('');
     clearSelectedImage();
     navigate('ObjectInAppCamera');
+  }
+
+  function handleCloseCreationErrorModal() {
+    setCreationErrorMessage('');
   }
 
   if (isCreationLoadingVisible) {
@@ -364,6 +371,15 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
           </View>
         </View>
       </View>
+
+      <CharacterCreationFailureModal
+        errorMessage={creationErrorMessage}
+        isRetrying={isCreatingCharacter}
+        onClose={handleCloseCreationErrorModal}
+        onRetake={handleRetakePress}
+        onRetry={handleConfirmPress}
+        visible={Boolean(creationErrorMessage)}
+      />
     </View>
   );
 }
@@ -746,6 +762,76 @@ function LoadingDots() {
         />
       ))}
     </View>
+  );
+}
+
+function CharacterCreationFailureModal({
+  errorMessage,
+  isRetrying,
+  onClose,
+  onRetake,
+  onRetry,
+  visible,
+}: {
+  errorMessage: string;
+  isRetrying: boolean;
+  onClose: () => void;
+  onRetake: () => void;
+  onRetry: () => void;
+  visible: boolean;
+}) {
+  return (
+    <Modal
+      animationType="fade"
+      onRequestClose={onClose}
+      transparent
+      visible={visible}
+    >
+      <View className="flex-1 items-center justify-center bg-black/45 px-6">
+        <Pressable className="absolute inset-0" onPress={onClose} />
+
+        <View className="w-full rounded-[32px] border border-black/5 bg-white px-6 pb-6 pt-7 shadow-2xl">
+          <View className="items-center">
+            <View className="h-16 w-16 items-center justify-center rounded-full bg-error/10">
+              <Text className="font-extrabold text-3xl text-error">!</Text>
+            </View>
+
+            <Text className="mt-5 text-center font-cafe text-2xl text-black">
+              새 친구를 만들지 못했어요
+            </Text>
+            <Text className="mt-3 text-center font-cafeAir text-base leading-6 text-black/55">
+              {errorMessage || '잠시 후 다시 시도해 주세요.'}
+            </Text>
+          </View>
+
+          <View className="mt-7 gap-3">
+            <Pressable
+              accessibilityRole="button"
+              className={`items-center rounded-2xl bg-primary py-5 ${
+                isRetrying ? 'opacity-50' : ''
+              }`}
+              disabled={isRetrying}
+              onPress={onRetry}
+            >
+              <Text className="font-cafe text-lg text-black">
+                {isRetrying ? '다시 만드는 중' : '다시 만들기'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              className="items-center rounded-2xl bg-background-base py-5"
+              disabled={isRetrying}
+              onPress={onRetake}
+            >
+              <Text className="font-cafe text-lg text-black/60">
+                다시 촬영하기
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
 

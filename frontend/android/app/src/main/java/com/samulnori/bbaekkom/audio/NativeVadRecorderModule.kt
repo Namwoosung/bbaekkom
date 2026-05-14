@@ -233,6 +233,7 @@ class NativeVadRecorderModule(
     var noiseFloorDb: Double? = null
     var speechActive = false
     var silentSamples = 0
+    var speechResumeFrameCount = 0
     var frameCount = 0
     var utteranceFrameCount = 0
     var utteranceStartedAtNanos = 0L
@@ -292,6 +293,7 @@ class NativeVadRecorderModule(
           if (!speechActive) {
             speechActive = true
             silentSamples = 0
+            speechResumeFrameCount = 0
             utteranceSamples.clear()
             previewChunkSamples.clear()
             previewChunkSequence = 0
@@ -323,12 +325,21 @@ class NativeVadRecorderModule(
             emitChunk = { samples, sequence -> emitAudioChunk(samples, activeConfig.outputSampleRate, sequence) },
           )
           utteranceFrameCount += 1
-          silentSamples = 0
+          if (silentSamples > 0) {
+            speechResumeFrameCount += 1
+            if (speechResumeFrameCount >= SPEECH_RESUME_FRAME_COUNT) {
+              silentSamples = 0
+              speechResumeFrameCount = 0
+            }
+          } else {
+            speechResumeFrameCount = 0
+          }
           appendPreRoll()
         } else {
           appendPreRoll()
 
           if (speechActive) {
+            speechResumeFrameCount = 0
             frame.forEach { utteranceSamples.add(it) }
             emitPreviewSamples(
               inputSamples = frame,
@@ -364,6 +375,7 @@ class NativeVadRecorderModule(
               )
               speechActive = false
               silentSamples = 0
+              speechResumeFrameCount = 0
               utteranceSamples.clear()
               preRoll.clear()
               preRollSampleCount = 0
@@ -394,6 +406,7 @@ class NativeVadRecorderModule(
           )
           speechActive = false
           silentSamples = 0
+          speechResumeFrameCount = 0
           utteranceSamples.clear()
           preRoll.clear()
           preRollSampleCount = 0
@@ -655,17 +668,18 @@ class NativeVadRecorderModule(
     private const val OUTPUT_SAMPLE_RATE = 16000
     private const val DEFAULT_FRAME_LENGTH = 1024
     private const val BYTES_PER_SAMPLE = 2
-    private const val VOICE_THRESHOLD_DB = -38.0
-    private const val NOISE_FLOOR_MARGIN_DB = 12.0
+    private const val VOICE_THRESHOLD_DB = -40.0
+    private const val NOISE_FLOOR_MARGIN_DB = 10.0
     private const val NOISE_FLOOR_RISE_ALPHA = 0.02
     private const val NOISE_FLOOR_FALL_ALPHA = 0.12
     private const val PRE_ROLL_MS = 500
-    private const val SILENCE_MS = 2400
-    private const val SILENCE_KEEP_MS = 650
+    private const val SILENCE_MS = 1900
+    private const val SILENCE_KEEP_MS = 450
     private const val STARTUP_DISCARD_MS = 200
     private const val LEVEL_EVENT_INTERVAL_MS = 250
     private const val MAX_UTTERANCE_MS = 15000
     private const val PREVIEW_CHUNK_MS = 100
+    private const val SPEECH_RESUME_FRAME_COUNT = 3
     private const val STOP_JOIN_TIMEOUT_MS = 1500L
     private const val NANOS_PER_MS = 1_000_000.0
     private val SAMPLE_RATE_CANDIDATES = intArrayOf(48000, 44100, 32000, 16000)

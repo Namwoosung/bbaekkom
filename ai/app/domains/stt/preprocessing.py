@@ -45,6 +45,9 @@ class AudioMetrics:
     peak: int
     silence_ratio: float
 
+    def to_log_dict(self) -> dict:
+        return asdict(self)
+
 
 @dataclass(frozen=True)
 class PreprocessResult:

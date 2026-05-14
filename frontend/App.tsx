@@ -35,6 +35,7 @@ import NewUserPinSetupModal from './src/components/auth/NewUserPinSetupModal';
 import ImageUploadModal from './src/components/ImageUploadModal';
 import { initializeGoogleSignIn } from './src/lib/google';
 import { initializeKakao } from './src/lib/kakao';
+import { setKeepScreenAwakeEnabled } from './src/native/keepAwake';
 import LoginScreen from './src/screens/auth/LoginScreen';
 import CollectionScreen from './src/screens/collection/CollectionScreen';
 import ConversationScreen from './src/screens/conversation/ConversationScreen';
@@ -202,17 +203,39 @@ function AppContent() {
   }, [loadAudioSettings]);
 
   useEffect(() => {
+    const handleAppBackground = () => {
+      setIsAppForeground(false);
+      setKeepScreenAwakeEnabled(false);
+      stopBackgroundMusicImmediately();
+    };
+
     const handleAppStateChange = (nextAppState: AppStateStatus) => {
-      setIsAppForeground(nextAppState === 'active');
+      if (nextAppState === 'active') {
+        setIsAppForeground(true);
+        return;
+      }
+
+      handleAppBackground();
     };
 
     const appStateSubscription = AppState.addEventListener(
       'change',
       handleAppStateChange,
     );
+    const appBlurSubscription = AppState.addEventListener(
+      'blur',
+      handleAppBackground,
+    );
+    const appFocusSubscription = AppState.addEventListener('focus', () => {
+      if (AppState.currentState === 'active') {
+        setIsAppForeground(true);
+      }
+    });
 
     return () => {
       appStateSubscription.remove();
+      appBlurSubscription.remove();
+      appFocusSubscription.remove();
     };
   }, []);
 
@@ -224,6 +247,16 @@ function AppContent() {
       rootBackPressResetTimeoutRef.current = null;
     }
   }, [activeScreen]);
+
+  useEffect(() => {
+    setKeepScreenAwakeEnabled(
+      isAppForeground && activeScreen === 'Conversation',
+    );
+
+    return () => {
+      setKeepScreenAwakeEnabled(false);
+    };
+  }, [activeScreen, isAppForeground]);
 
   useEffect(() => {
     let isMounted = true;
@@ -291,7 +324,7 @@ function AppContent() {
 
   useEffect(() => {
     if (!isAppForeground) {
-      stopBackgroundMusic();
+      stopBackgroundMusicImmediately();
       return;
     }
 

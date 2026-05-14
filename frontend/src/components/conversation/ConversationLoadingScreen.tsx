@@ -277,7 +277,7 @@ function ConversationLoadingScreen({
           sseResult.status !== 'fulfilled' ||
           previewResult.status !== 'fulfilled'
         ) {
-          throw new Error('???以鍮?以?臾몄젣媛 諛쒖깮?덉뼱??');
+          throw new Error('대화 준비 중 문제가 발생했어요.');
         }
 
         const sseSubscription = sseResult.value;
@@ -627,7 +627,7 @@ function waitForConversationPreviewReady({
       const timeoutId = setTimeout(() => {
         didSettle = true;
         previewClient?.close();
-        reject(new Error('?ㅼ떆媛?誘몃━蹂닿린 ?곌껐 以鍮??쒓컙??珥덇낵?섏뿀?댁슂.'));
+        reject(new Error('실시간 미리보기 연결 준비 시간이 초과되었어요.'));
       }, CONVERSATION_PREVIEW_WS_READY_TIMEOUT_MS);
 
       const settleConnected = () => {

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Animated,
+  AppState,
+  type AppStateStatus,
   BackHandler,
   Easing,
   Image,
@@ -25,6 +27,7 @@ import QueryProvider from './src/app/providers/QueryProvider';
 import {
   playBackgroundMusic,
   stopBackgroundMusic,
+  stopBackgroundMusicImmediately,
   type BackgroundMusicTrack,
 } from './src/audio/backgroundMusic';
 import BottomBar from './src/components/BottomBar';
@@ -149,6 +152,9 @@ function App() {
 
 function AppContent() {
   const [isStartupReady, setIsStartupReady] = useState(false);
+  const [isAppForeground, setIsAppForeground] = useState(
+    AppState.currentState === 'active',
+  );
   const [needsPinSetup, setNeedsPinSetup] = useState(false);
   const [isPinSaving, setIsPinSaving] = useState(false);
   const [pinErrorMessage, setPinErrorMessage] = useState('');
@@ -194,6 +200,21 @@ function AppContent() {
   useEffect(() => {
     loadAudioSettings().catch(() => undefined);
   }, [loadAudioSettings]);
+
+  useEffect(() => {
+    const handleAppStateChange = (nextAppState: AppStateStatus) => {
+      setIsAppForeground(nextAppState === 'active');
+    };
+
+    const appStateSubscription = AppState.addEventListener(
+      'change',
+      handleAppStateChange,
+    );
+
+    return () => {
+      appStateSubscription.remove();
+    };
+  }, []);
 
   useEffect(() => {
     lastRootBackPressAtRef.current = 0;
@@ -269,6 +290,11 @@ function AppContent() {
   }, [activeScreen, authStatus, unauthenticatedReason]);
 
   useEffect(() => {
+    if (!isAppForeground) {
+      stopBackgroundMusic();
+      return;
+    }
+
     const nextTrack = getBackgroundMusicTrack({
       activeScreen,
       authStatus,
@@ -282,7 +308,13 @@ function AppContent() {
     }
 
     playBackgroundMusic(nextTrack);
-  }, [activeScreen, authStatus, isConversationLoading, isStartupReady]);
+  }, [
+    activeScreen,
+    authStatus,
+    isAppForeground,
+    isConversationLoading,
+    isStartupReady,
+  ]);
 
   const handleLogin = () => {
     setAuthNoticeMessage('');
@@ -349,6 +381,7 @@ function AppContent() {
         now - lastRootBackPressAtRef.current <=
         APP_EXIT_BACK_PRESS_INTERVAL_MS
       ) {
+        stopBackgroundMusicImmediately();
         BackHandler.exitApp();
         return;
       }

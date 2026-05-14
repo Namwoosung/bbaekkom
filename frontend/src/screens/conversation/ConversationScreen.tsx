@@ -84,6 +84,7 @@ const MIC_ICON = require('../../assets/images/conversation/micIcon.png');
 const MIC_MUTE_ICON = require('../../assets/images/conversation/micMuteICon.png');
 const MASCOT_BEAR_PEEK_LOADING = require('../../assets/images/mascot/mascot-bear-peek-loading.png');
 const MIN_VOICE_MESSAGE_DURATION_MS = 800;
+const CONVERSATION_SURFACE_RAISE_OFFSET = 32;
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 const ENDING_FADE_OUT_ANIMATION_MS = 5200;
@@ -1476,13 +1477,19 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       <View className="flex-1" pointerEvents="none" />
 
       {isAwaitingAiResponse && !isEndingConversation ? (
-        <Text className="mb-3 text-center text-sm font-bold text-black/45">
+        <Text
+          className="mb-3 text-center text-sm font-bold text-black/45"
+          style={styles.raisedConversationSurface}
+        >
           AI 응답을 기다리고 있어요
         </Text>
       ) : null}
 
       {!isEndingConversation ? (
-        <View className="relative z-20 mb-6 h-28 w-full items-center justify-center">
+        <View
+          className="relative z-20 mb-6 h-28 w-full items-center justify-center"
+          style={styles.raisedConversationSurface}
+        >
           <View className="w-80 flex-row items-center justify-between">
             <View className="h-16 w-16 items-center justify-center">
               <Pressable
@@ -1573,7 +1580,11 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           </View>
         </View>
       ) : (
-        <View className="mb-6 h-28" pointerEvents="none" />
+        <View
+          className="mb-6 h-28"
+          pointerEvents="none"
+          style={styles.raisedConversationSurface}
+        />
       )}
 
       {!isControlsLocked ? (
@@ -1824,6 +1835,9 @@ function ConversationStatusPill({
 }
 
 const styles = StyleSheet.create({
+  raisedConversationSurface: {
+    transform: [{ translateY: -CONVERSATION_SURFACE_RAISE_OFFSET }],
+  },
   characterFieldOverlay: {
     bottom: 0,
     left: 0,

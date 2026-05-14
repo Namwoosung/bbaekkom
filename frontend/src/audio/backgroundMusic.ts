@@ -7,8 +7,8 @@ const TRACK_FILES: Record<BackgroundMusicTrack, string> = {
   main: 'main_bgm.mp3',
 };
 
-const MAX_DUCKED_VOLUME = 0.08;
-const DUCKED_VOLUME_RATIO = 0.18;
+const MAX_DUCKED_VOLUME = 0.4;
+const DUCKED_VOLUME_RATIO = 0.6;
 const DEFAULT_BACKGROUND_MUSIC_VOLUME = 0.32;
 const LOOP_FADE_MS = 1400;
 const TRANSITION_FADE_MS = 700;
@@ -64,7 +64,10 @@ function transitionToTrack(track: BackgroundMusicTrack) {
   });
 }
 
-function loadAndPlayTrack(track: BackgroundMusicTrack, activeTransitionId: number) {
+function loadAndPlayTrack(
+  track: BackgroundMusicTrack,
+  activeTransitionId: number,
+) {
   const sound = new Sound(TRACK_FILES[track], Sound.MAIN_BUNDLE, (error) => {
     if (error || !canUseTransition(activeTransitionId, track)) {
       sound.release();

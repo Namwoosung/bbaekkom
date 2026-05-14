@@ -1,5 +1,6 @@
 import RNFS from 'react-native-fs';
 import { create } from 'zustand';
+import { setCharacterVoiceVolumeValue } from '../ai/ttsAudioPlayback';
 import {
   setBackgroundMusicEnabledValue,
   setBackgroundMusicVolumeValue,
@@ -8,6 +9,7 @@ import {
 const SETTINGS_PATH = `${RNFS.DocumentDirectoryPath}/audio-settings.json`;
 const DEFAULT_BACKGROUND_MUSIC_ENABLED = true;
 const DEFAULT_BACKGROUND_MUSIC_VOLUME = 0.32;
+const DEFAULT_CHARACTER_VOICE_VOLUME = 1;
 const PERSIST_DEBOUNCE_MS = 250;
 
 let persistTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -15,20 +17,24 @@ let persistTimeout: ReturnType<typeof setTimeout> | null = null;
 type PersistedAudioSettings = {
   backgroundMusicEnabled?: boolean;
   backgroundMusicVolume?: number;
+  characterVoiceVolume?: number;
 };
 
 type AudioSettingsState = {
   backgroundMusicEnabled: boolean;
   backgroundMusicVolume: number;
+  characterVoiceVolume: number;
   hasLoadedAudioSettings: boolean;
   loadAudioSettings: () => Promise<void>;
   setBackgroundMusicEnabled: (enabled: boolean) => void;
   setBackgroundMusicVolume: (volume: number) => void;
+  setCharacterVoiceVolume: (volume: number) => void;
 };
 
 export const useAudioSettingsStore = create<AudioSettingsState>((set, get) => ({
   backgroundMusicEnabled: DEFAULT_BACKGROUND_MUSIC_ENABLED,
   backgroundMusicVolume: DEFAULT_BACKGROUND_MUSIC_VOLUME,
+  characterVoiceVolume: DEFAULT_CHARACTER_VOICE_VOLUME,
   hasLoadedAudioSettings: false,
   loadAudioSettings: async () => {
     if (get().hasLoadedAudioSettings) {
@@ -49,14 +55,20 @@ export const useAudioSettingsStore = create<AudioSettingsState>((set, get) => ({
       );
       const nextBackgroundMusicEnabled =
         settings.backgroundMusicEnabled ?? DEFAULT_BACKGROUND_MUSIC_ENABLED;
+      const nextCharacterVoiceVolume = normalizeVolume(
+        settings.characterVoiceVolume,
+        DEFAULT_CHARACTER_VOICE_VOLUME,
+      );
 
       set({
         backgroundMusicEnabled: nextBackgroundMusicEnabled,
         backgroundMusicVolume: nextBackgroundMusicVolume,
+        characterVoiceVolume: nextCharacterVoiceVolume,
         hasLoadedAudioSettings: true,
       });
       setBackgroundMusicEnabledValue(nextBackgroundMusicEnabled);
       setBackgroundMusicVolumeValue(nextBackgroundMusicVolume);
+      setCharacterVoiceVolumeValue(nextCharacterVoiceVolume);
     } catch {
       set({ hasLoadedAudioSettings: true });
     }
@@ -67,6 +79,7 @@ export const useAudioSettingsStore = create<AudioSettingsState>((set, get) => ({
     persistAudioSettingsSoon({
       backgroundMusicEnabled: enabled,
       backgroundMusicVolume: get().backgroundMusicVolume,
+      characterVoiceVolume: get().characterVoiceVolume,
     });
   },
   setBackgroundMusicVolume: (volume) => {
@@ -77,6 +90,18 @@ export const useAudioSettingsStore = create<AudioSettingsState>((set, get) => ({
     persistAudioSettingsSoon({
       backgroundMusicEnabled: get().backgroundMusicEnabled,
       backgroundMusicVolume: nextVolume,
+      characterVoiceVolume: get().characterVoiceVolume,
+    });
+  },
+  setCharacterVoiceVolume: (volume) => {
+    const nextVolume = normalizeVolume(volume, DEFAULT_CHARACTER_VOICE_VOLUME);
+
+    set({ characterVoiceVolume: nextVolume });
+    setCharacterVoiceVolumeValue(nextVolume);
+    persistAudioSettingsSoon({
+      backgroundMusicEnabled: get().backgroundMusicEnabled,
+      backgroundMusicVolume: get().backgroundMusicVolume,
+      characterVoiceVolume: nextVolume,
     });
   },
 }));

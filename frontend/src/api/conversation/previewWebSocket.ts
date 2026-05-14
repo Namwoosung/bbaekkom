@@ -1,9 +1,11 @@
 import { BASE_URL } from '../api';
 import type { PreviewAudioChunk } from '../../hooks/useVADRecorder';
+import { AppState, type AppStateStatus } from 'react-native';
 
 const PREVIEW_WS_RECONNECT_INITIAL_DELAY_MS = 800;
 const PREVIEW_WS_RECONNECT_MAX_DELAY_MS = 8000;
 const PREVIEW_WS_HEARTBEAT_INTERVAL_MS = 20000;
+const PREVIEW_WS_STALE_TIMEOUT_MS = PREVIEW_WS_HEARTBEAT_INTERVAL_MS * 2.5;
 const MAX_PENDING_PREVIEW_MESSAGES = 80;
 
 export type PreviewConnectionStatus =
@@ -58,8 +60,14 @@ export function openConversationPreviewWebSocket({
   let reconnectAttempt = 0;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  let appState: AppStateStatus = AppState.currentState;
+  let lastPongAt = Date.now();
   const pendingMessages: Array<string | ArrayBuffer> = [];
   let ws: WebSocket | null = null;
+  const appStateSubscription = AppState.addEventListener(
+    'change',
+    handleAppStateChange,
+  );
 
   openSocket();
 
@@ -80,10 +88,11 @@ export function openConversationPreviewWebSocket({
       }
 
       reconnectAttempt = 0;
+      lastPongAt = Date.now();
       clearReconnectTimer();
-      handlers.onStatusChange?.('connected');
       startHeartbeat();
       if (speechStarted) {
+        latestSequence = 0;
         nextSocket.send(JSON.stringify(createSpeechStartPayload()));
       }
       flushPendingMessages();
@@ -103,6 +112,16 @@ export function openConversationPreviewWebSocket({
         if (message.type === 'error') {
           handlers.onError?.(String(message.data?.message ?? 'Preview is unavailable.'));
           handlers.onStatusChange?.('unavailable');
+          return;
+        }
+
+        if (message.type === 'connected' || message.type === 'listening') {
+          handlers.onStatusChange?.('connected');
+          return;
+        }
+
+        if (message.type === 'pong') {
+          lastPongAt = Date.now();
           return;
         }
 
@@ -185,6 +204,12 @@ export function openConversationPreviewWebSocket({
       if (pendingMessages.length > MAX_PENDING_PREVIEW_MESSAGES) {
         pendingMessages.shift();
       }
+      return;
+    }
+
+    pendingMessages.push(payload);
+    if (pendingMessages.length > MAX_PENDING_PREVIEW_MESSAGES) {
+      pendingMessages.shift();
     }
   }
 
@@ -225,6 +250,16 @@ export function openConversationPreviewWebSocket({
   function startHeartbeat() {
     stopHeartbeat();
     heartbeatTimer = setInterval(() => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        return;
+      }
+
+      if (Date.now() - lastPongAt > PREVIEW_WS_STALE_TIMEOUT_MS) {
+        ws.close();
+        scheduleReconnect(0);
+        return;
+      }
+
       sendJson({ type: 'ping' });
     }, PREVIEW_WS_HEARTBEAT_INTERVAL_MS);
   }
@@ -250,11 +285,23 @@ export function openConversationPreviewWebSocket({
     };
   }
 
+  function handleAppStateChange(nextAppState: AppStateStatus) {
+    appState = nextAppState;
+    if (didClose || appState !== 'active') {
+      return;
+    }
+
+    if (!ws || ws.readyState === WebSocket.CLOSING || ws.readyState === WebSocket.CLOSED) {
+      scheduleReconnect(0);
+    }
+  }
+
   return {
     close: () => {
       didClose = true;
       clearReconnectTimer();
       stopHeartbeat();
+      appStateSubscription.remove();
       pendingMessages.length = 0;
       handlers.onStatusChange?.('closed');
       ws?.close();
@@ -267,7 +314,12 @@ export function openConversationPreviewWebSocket({
 
       speechStarted = true;
       latestSequence = 0;
-      sendJson(createSpeechStartPayload());
+      if (ws?.readyState === WebSocket.OPEN) {
+        sendJson(createSpeechStartPayload());
+        return;
+      }
+
+      scheduleReconnect(0);
     },
     sendAudioChunk: (chunk: PreviewAudioChunk) => {
       if (!speechStarted || didClose) {

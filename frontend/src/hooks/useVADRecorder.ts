@@ -120,7 +120,7 @@ const SILENCE_KEEP_DURATION_MS = 250;
 const MAX_UTTERANCE_DURATION_MS = 10000;
 const STARTUP_DISCARD_DURATION_MS = 200;
 const LEVEL_EVENT_INTERVAL_MS = 250;
-const TTS_ROUTE_SETTLE_DELAY_MS = 450;
+const TTS_ROUTE_SETTLE_DELAY_MS = 200;
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
@@ -206,7 +206,11 @@ export function useVADRecorder(): VADRecorderState {
   }, []);
 
   const startMonitoring = useCallback(async () => {
-    if (isMonitoringRef.current || isStartingRecorderRef.current) {
+    if (
+      isMonitoringRef.current ||
+      isStartingRecorderRef.current ||
+      isStoppingRecorderRef.current
+    ) {
       return;
     }
 
@@ -351,6 +355,7 @@ export function useVADRecorder(): VADRecorderState {
             return;
           }
 
+          isMonitoringRef.current = event.state !== 'stopped';
           setIsRecording(event.state === 'recording' || event.state === 'speech');
           setIsMonitoring(event.state !== 'stopped');
           setIsSpeechActive(event.state === 'speech');
@@ -404,6 +409,12 @@ export function useVADRecorder(): VADRecorderState {
         'NativeVadRecorderError',
         (event: { message?: string }) => {
           if (isMountedRef.current) {
+            isMonitoringRef.current = false;
+            isStartingRecorderRef.current = false;
+            isStoppingRecorderRef.current = false;
+            setIsMonitoring(false);
+            setIsRecording(false);
+            setIsSpeechActive(false);
             setError(getErrorMessage(new Error(event.message ?? '')));
           }
         },

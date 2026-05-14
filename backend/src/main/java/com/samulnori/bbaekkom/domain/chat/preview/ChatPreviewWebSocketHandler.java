@@ -13,6 +13,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Queue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -98,6 +99,9 @@ public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
                 sendErrorQuietly(session, "INVALID_PREVIEW_CONTROL_MESSAGE", "Invalid preview control message.");
                 return;
             }
+            if ("speech_start".equals(type)) {
+                reconnectAiWebSocketIfNeeded(state);
+            }
         } catch (IOException e) {
             sendErrorQuietly(session, "INVALID_PREVIEW_CONTROL_MESSAGE", "Invalid preview control message.");
             return;
@@ -109,7 +113,7 @@ public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
     @Override
     protected void handleBinaryMessage(WebSocketSession session, BinaryMessage message) {
         PreviewSessionState state = sessions.get(session.getId());
-        if (state == null || state.aiClosed) {
+        if (state == null) {
             return;
         }
 
@@ -126,7 +130,7 @@ public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
             offerPendingBinaryMessage(state, copy);
             return;
         }
-        state.aiWebSocket.sendBinary(copy, true);
+        enqueueAiBinary(state, copy);
     }
 
     @Override
@@ -146,6 +150,7 @@ public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
     }
 
     private void connectAiWebSocket(PreviewSessionState state) {
+        state.aiClosed = false;
         URI aiUri = createAiPreviewUri(state.validatedSession.chatSessionId());
         httpClient.newWebSocketBuilder()
                 .connectTimeout(java.time.Duration.ofMillis(aiClientProperties.getConnectTimeoutMs()))
@@ -169,6 +174,18 @@ public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
                 });
     }
 
+    private void reconnectAiWebSocketIfNeeded(PreviewSessionState state) {
+        if (state.aiWebSocket != null && !state.aiClosed) {
+            return;
+        }
+
+        state.aiWebSocket = null;
+        synchronized (state.sendLock) {
+            state.sendChain = CompletableFuture.completedFuture(null);
+        }
+        connectAiWebSocket(state);
+    }
+
     private void forwardTextToAi(PreviewSessionState state, String payload) {
         if (state.aiClosed) {
             return;
@@ -177,7 +194,7 @@ public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
             offerPendingTextMessage(state, payload);
             return;
         }
-        state.aiWebSocket.sendText(payload, true);
+        enqueueAiText(state, payload);
     }
 
     private void flushPendingMessages(PreviewSessionState state) {
@@ -187,13 +204,60 @@ public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
 
         String textPayload;
         while ((textPayload = state.pendingTextMessages.poll()) != null) {
-            state.aiWebSocket.sendText(textPayload, true);
+            enqueueAiText(state, textPayload);
         }
 
         ByteBuffer binaryPayload;
         while ((binaryPayload = state.pendingBinaryMessages.poll()) != null) {
-            state.aiWebSocket.sendBinary(binaryPayload, true);
+            enqueueAiBinary(state, binaryPayload);
         }
+    }
+
+    private void enqueueAiText(PreviewSessionState state, String payload) {
+        synchronized (state.sendLock) {
+            state.sendChain = state.sendChain
+                    .thenCompose(ignored -> {
+                        if (state.aiWebSocket == null || state.aiClosed) {
+                            return CompletableFuture.<Void>completedFuture(null);
+                        }
+                        return state.aiWebSocket.sendText(payload, true).thenApply(webSocket -> (Void) null);
+                    })
+                    .exceptionally(error -> {
+                        handleAiSendFailure(state, error);
+                        return null;
+                    });
+        }
+    }
+
+    private void enqueueAiBinary(PreviewSessionState state, ByteBuffer payload) {
+        ByteBuffer copy = ByteBuffer.allocate(payload.remaining());
+        copy.put(payload);
+        copy.flip();
+        synchronized (state.sendLock) {
+            state.sendChain = state.sendChain
+                    .thenCompose(ignored -> {
+                        if (state.aiWebSocket == null || state.aiClosed) {
+                            return CompletableFuture.<Void>completedFuture(null);
+                        }
+                        return state.aiWebSocket.sendBinary(copy, true).thenApply(webSocket -> (Void) null);
+                    })
+                    .exceptionally(error -> {
+                        handleAiSendFailure(state, error);
+                        return null;
+                    });
+        }
+    }
+
+    private void handleAiSendFailure(PreviewSessionState state, Throwable error) {
+        state.aiClosed = true;
+        log.warn(
+                "AI preview websocket send failed - chatSessionId: {}",
+                state.validatedSession.chatSessionId(),
+                error);
+        sendErrorQuietly(
+                state.clientSession,
+                "STREAMING_STT_PROVIDER_ERROR",
+                "Preview is temporarily unavailable.");
     }
 
     private URI createAiPreviewUri(Long chatSessionId) {
@@ -294,8 +358,10 @@ public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
         private final ChatPreviewSessionValidator.ValidatedPreviewSession validatedSession;
         private final Queue<String> pendingTextMessages = new ConcurrentLinkedQueue<>();
         private final Queue<ByteBuffer> pendingBinaryMessages = new ConcurrentLinkedQueue<>();
+        private final Object sendLock = new Object();
         private volatile WebSocket aiWebSocket;
         private volatile boolean aiClosed;
+        private CompletableFuture<Void> sendChain = CompletableFuture.completedFuture(null);
 
         private PreviewSessionState(
                 WebSocketSession clientSession,
@@ -315,6 +381,11 @@ public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
 
         @Override
         public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+            if (state.aiWebSocket != webSocket) {
+                webSocket.request(1);
+                return null;
+            }
+
             textBuffer.append(data);
             if (last) {
                 String payload = textBuffer.toString();
@@ -327,12 +398,18 @@ public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
 
         @Override
         public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
-            state.aiClosed = true;
+            if (state.aiWebSocket == webSocket) {
+                state.aiClosed = true;
+            }
             return WebSocket.Listener.super.onClose(webSocket, statusCode, reason);
         }
 
         @Override
         public void onError(WebSocket webSocket, Throwable error) {
+            if (state.aiWebSocket != webSocket) {
+                return;
+            }
+
             state.aiClosed = true;
             log.warn(
                     "AI preview websocket error - chatSessionId: {}",

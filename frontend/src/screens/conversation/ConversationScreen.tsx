@@ -28,7 +28,6 @@ import { endConversation } from '../../api/conversation/endConversation';
 import { getConversationMessages } from '../../api/conversation/getConversationMessages';
 import { sendConversationMessage } from '../../api/conversation/sendConversationMessage';
 import { subscribeConversation } from '../../api/conversation/subscribeConversation';
-import { deleteTempWavFile, writeTempWavFile } from '../../ai/tempWavFile';
 import {
   playConversationTts,
   stopConversationTts,
@@ -67,7 +66,6 @@ const MAX_MISSED_MESSAGE_SYNC_PAGES = 10;
 const MIC_ICON = require('../../assets/images/conversation/micIcon.png');
 const MIC_MUTE_ICON = require('../../assets/images/conversation/micMuteICon.png');
 const MASCOT_BEAR_PEEK_LOADING = require('../../assets/images/mascot/mascot-bear-peek-loading.png');
-const MIN_VOICE_MESSAGE_BYTES = 44;
 const MIN_VOICE_MESSAGE_DURATION_MS = 800;
 const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
@@ -149,7 +147,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const {
     discardPendingSpeech,
     error: recorderError,
-    getLastUtteranceWavBytes,
+    getLastUtteranceFilePath,
     isMonitoring,
     isSpeechActive,
     lastUtteranceDurationMs,
@@ -492,27 +490,23 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     const activeChatSessionId = chatSessionId;
     lastSentUtteranceCountRef.current = nextUtteranceCount;
 
-    let tempWavPath: string | null = null;
-
     async function sendDetectedVoiceMessage() {
       try {
         isSendingVoiceRef.current = true;
         setIsSendingVoice(true);
 
-        const wavBytes = getLastUtteranceWavBytes();
+        const utteranceFilePath = getLastUtteranceFilePath();
         if (
-          wavBytes.byteLength <= MIN_VOICE_MESSAGE_BYTES ||
+          !utteranceFilePath ||
           lastUtteranceDurationMs < MIN_VOICE_MESSAGE_DURATION_MS
         ) {
           return;
         }
 
-        tempWavPath = await writeTempWavFile(wavBytes);
-
         await sendConversationMessage({
           profileId: activeProfileId,
           chatSessionId: activeChatSessionId,
-          audioUri: tempWavPath,
+          audioUri: utteranceFilePath,
           isInterrupted: isAwaitingAiResponseRef.current,
           accessToken,
         });
@@ -528,9 +522,6 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
 
         showConversationErrorGuide();
       } finally {
-        if (tempWavPath) {
-          await deleteTempWavFile(tempWavPath);
-        }
         isSendingVoiceRef.current = false;
         setIsSendingVoice(false);
       }
@@ -544,7 +535,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     isCharacterSpeaking,
     isEndingConversation,
     isMonitoring,
-    getLastUtteranceWavBytes,
+    getLastUtteranceFilePath,
     lastUtteranceDurationMs,
     profileId,
     setErrorMessage,

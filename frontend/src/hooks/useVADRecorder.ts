@@ -63,11 +63,13 @@ type VADRecorderState = {
   previewSpeechStartCount: number;
   previewSpeechEndCount: number;
   lastPreviewAudioChunk: PreviewAudioChunk | null;
+  previewAudioChunkQueueVersion: number;
   utteranceCount: number;
   error: string | null;
   getLastUtteranceSamples: () => number[];
   getLastUtteranceWavBytes: () => Uint8Array;
   getLastUtteranceFilePath: () => string | null;
+  drainPreviewAudioChunks: () => PreviewAudioChunk[];
   discardPendingSpeech: () => void;
   startMonitoring: () => Promise<void>;
   stopMonitoring: (options?: StopMonitoringOptions) => Promise<void>;
@@ -115,9 +117,9 @@ const FRAME_LENGTH = 1024;
 const VOICE_THRESHOLD_DB = -38;
 const NOISE_FLOOR_MARGIN_DB = 12;
 const PRE_ROLL_DURATION_MS = 500;
-const SILENCE_DURATION_MS = 1500;
-const SILENCE_KEEP_DURATION_MS = 250;
-const MAX_UTTERANCE_DURATION_MS = 10000;
+const SILENCE_DURATION_MS = 2400;
+const SILENCE_KEEP_DURATION_MS = 650;
+const MAX_UTTERANCE_DURATION_MS = 15000;
 const STARTUP_DISCARD_DURATION_MS = 200;
 const LEVEL_EVENT_INTERVAL_MS = 250;
 const TTS_ROUTE_SETTLE_DELAY_MS = 200;
@@ -169,6 +171,8 @@ export function useVADRecorder(): VADRecorderState {
   const [previewSpeechEndCount, setPreviewSpeechEndCount] = useState(0);
   const [lastPreviewAudioChunk, setLastPreviewAudioChunk] =
     useState<PreviewAudioChunk | null>(null);
+  const [previewAudioChunkQueueVersion, setPreviewAudioChunkQueueVersion] =
+    useState(0);
   const [utteranceCount, setUtteranceCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
@@ -177,6 +181,7 @@ export function useVADRecorder(): VADRecorderState {
   const isStartingRecorderRef = useRef(false);
   const isStoppingRecorderRef = useRef(false);
   const lastUtteranceFilePathRef = useRef<string | null>(null);
+  const previewAudioChunksRef = useRef<PreviewAudioChunk[]>([]);
   const ttsRouteSettleTimerRef = useRef<TimeoutHandle | null>(null);
   const ttsRouteSettleResolveRef = useRef<(() => void) | null>(null);
   const startGenerationRef = useRef(0);
@@ -324,6 +329,12 @@ export function useVADRecorder(): VADRecorderState {
     return lastUtteranceFilePathRef.current;
   }, []);
 
+  const drainPreviewAudioChunks = useCallback(() => {
+    const chunks = previewAudioChunksRef.current;
+    previewAudioChunksRef.current = [];
+    return chunks;
+  }, []);
+
   useEffect(() => {
     if (!nativeRecorderEmitter) {
       return undefined;
@@ -372,7 +383,9 @@ export function useVADRecorder(): VADRecorderState {
           }
 
           setPreviewSpeechStartCount((previous) => previous + 1);
+          previewAudioChunksRef.current = [];
           setLastPreviewAudioChunk(null);
+          setPreviewAudioChunkQueueVersion((previous) => previous + 1);
         },
       ),
       nativeRecorderEmitter.addListener(
@@ -382,7 +395,9 @@ export function useVADRecorder(): VADRecorderState {
             return;
           }
 
+          previewAudioChunksRef.current.push(event);
           setLastPreviewAudioChunk(event);
+          setPreviewAudioChunkQueueVersion((previous) => previous + 1);
         },
       ),
       nativeRecorderEmitter.addListener(
@@ -450,11 +465,13 @@ export function useVADRecorder(): VADRecorderState {
     previewSpeechStartCount,
     previewSpeechEndCount,
     lastPreviewAudioChunk,
+    previewAudioChunkQueueVersion,
     utteranceCount,
     error,
     getLastUtteranceSamples,
     getLastUtteranceWavBytes,
     getLastUtteranceFilePath,
+    drainPreviewAudioChunks,
     discardPendingSpeech,
     startMonitoring,
     stopMonitoring,

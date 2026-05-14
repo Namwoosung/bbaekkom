@@ -32,23 +32,38 @@ class PreviewControlState:
     utterance_id: int = 0
 
 
+@dataclass
+class PreviewWorkerSession:
+    utterance_id: int
+    audio_queue: queue.Queue[bytes | None]
+    stop_event: threading.Event
+    thread: threading.Thread
+
+
 async def handle_chat_preview_stream(websocket: WebSocket, chat_session_id: int) -> None:
     await websocket.accept()
 
-    audio_queue: queue.Queue[bytes | None] = queue.Queue(maxsize=PREVIEW_AUDIO_QUEUE_MAX_CHUNKS)
     event_queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
-    stop_event = threading.Event()
     loop = asyncio.get_running_loop()
     state = PreviewControlState()
-    worker_thread: threading.Thread | None = None
+    current_worker: PreviewWorkerSession | None = None
     sender_task = asyncio.create_task(_send_preview_events(websocket, event_queue))
 
-    def start_worker_if_needed() -> None:
-        nonlocal worker_thread
-        if worker_thread and worker_thread.is_alive():
+    def stop_worker(worker: PreviewWorkerSession | None) -> None:
+        if not worker:
             return
+        worker.stop_event.set()
+        _signal_audio_queue_end(worker.audio_queue)
 
-        stop_event.clear()
+    def start_worker_for_current_utterance() -> PreviewWorkerSession:
+        nonlocal current_worker
+        stop_worker(current_worker)
+
+        audio_queue: queue.Queue[bytes | None] = queue.Queue(
+            maxsize=PREVIEW_AUDIO_QUEUE_MAX_CHUNKS
+        )
+        stop_event = threading.Event()
+        utterance_id = state.utterance_id
         worker_thread = threading.Thread(
             target=_run_google_streaming_worker,
             kwargs={
@@ -58,12 +73,19 @@ async def handle_chat_preview_stream(websocket: WebSocket, chat_session_id: int)
                 "stop_event": stop_event,
                 "chat_session_id": chat_session_id,
                 "state": state,
-                "utterance_id": state.utterance_id,
+                "utterance_id": utterance_id,
             },
             name=f"google-stt-preview-{chat_session_id}",
             daemon=True,
         )
+        current_worker = PreviewWorkerSession(
+            utterance_id=utterance_id,
+            audio_queue=audio_queue,
+            stop_event=stop_event,
+            thread=worker_thread,
+        )
         worker_thread.start()
+        return current_worker
 
     try:
         while True:
@@ -99,11 +121,7 @@ async def handle_chat_preview_stream(websocket: WebSocket, chat_session_id: int)
                     state.speech_started = True
                     state.sequence = 0
                     state.utterance_id += 1
-                    if worker_thread and worker_thread.is_alive():
-                        _signal_audio_queue_end(audio_queue)
-                        worker_thread.join(timeout=0.5)
-                    audio_queue = queue.Queue(maxsize=PREVIEW_AUDIO_QUEUE_MAX_CHUNKS)
-                    stop_event.clear()
+                    start_worker_for_current_utterance()
                     await websocket.send_json(
                         {
                             "type": "listening",
@@ -114,7 +132,7 @@ async def handle_chat_preview_stream(websocket: WebSocket, chat_session_id: int)
 
                 if message_type == "speech_end":
                     state.speech_started = False
-                    _signal_audio_queue_end(audio_queue)
+                    stop_worker(current_worker)
                     continue
 
                 if message_type == "ping":
@@ -123,6 +141,13 @@ async def handle_chat_preview_stream(websocket: WebSocket, chat_session_id: int)
 
             if "bytes" in message and message["bytes"] is not None:
                 if state.speech_started:
+                    worker = current_worker
+                    if (
+                        worker is None
+                        or worker.utterance_id != state.utterance_id
+                        or not worker.thread.is_alive()
+                    ):
+                        worker = start_worker_for_current_utterance()
                     chunk = message["bytes"]
                     if len(chunk) == 0 or len(chunk) > MAX_PREVIEW_AUDIO_CHUNK_BYTES or len(chunk) % 2 != 0:
                         await websocket.send_json(
@@ -133,14 +158,13 @@ async def handle_chat_preview_stream(websocket: WebSocket, chat_session_id: int)
                         )
                         continue
                     try:
-                        audio_queue.put_nowait(chunk)
+                        worker.audio_queue.put_nowait(chunk)
                     except queue.Full:
                         logger.debug(
                             "Preview audio queue full; dropping chunk - chatSessionId=%s",
                             chat_session_id,
                         )
                         continue
-                    start_worker_if_needed()
                 continue
 
             if message.get("type") == "websocket.disconnect":
@@ -160,11 +184,10 @@ async def handle_chat_preview_stream(websocket: WebSocket, chat_session_id: int)
         except Exception:
             pass
     finally:
-        stop_event.set()
-        _signal_audio_queue_end(audio_queue)
+        stop_worker(current_worker)
         sender_task.cancel()
-        if worker_thread and worker_thread.is_alive():
-            worker_thread.join(timeout=1.0)
+        if current_worker and current_worker.thread.is_alive():
+            current_worker.thread.join(timeout=1.0)
 
 
 async def _send_preview_events(

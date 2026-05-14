@@ -343,6 +343,12 @@ class NativeVadRecorderModule(
             silentSamples += read
 
             if (silentSamples >= silenceSamplesToFinalize) {
+              flushPreviewSamples(
+                chunkSamples = previewChunkSamples,
+                outputSampleRate = activeConfig.outputSampleRate,
+                sequenceProvider = { previewChunkSequence++ },
+                emitChunk = { samples, sequence -> emitAudioChunk(samples, activeConfig.outputSampleRate, sequence) },
+              )
               finalizeSpeech(
                 inputSamples = utteranceSamples,
                 inputSampleRate = sampleRate,
@@ -356,12 +362,6 @@ class NativeVadRecorderModule(
                 trailingSamplesToTrim = max(0, silentSamples - silenceKeepSamples),
                 debugArtifactsEnabled = activeConfig.debugArtifactsEnabled,
               )
-              flushPreviewSamples(
-                chunkSamples = previewChunkSamples,
-                outputSampleRate = activeConfig.outputSampleRate,
-                sequenceProvider = { previewChunkSequence++ },
-                emitChunk = { samples, sequence -> emitAudioChunk(samples, activeConfig.outputSampleRate, sequence) },
-              )
               speechActive = false
               silentSamples = 0
               utteranceSamples.clear()
@@ -373,6 +373,12 @@ class NativeVadRecorderModule(
         }
 
         if (speechActive && now - speechDetectedAtNanos >= activeConfig.maxUtteranceMs * NANOS_PER_MS) {
+          flushPreviewSamples(
+            chunkSamples = previewChunkSamples,
+            outputSampleRate = activeConfig.outputSampleRate,
+            sequenceProvider = { previewChunkSequence++ },
+            emitChunk = { samples, sequence -> emitAudioChunk(samples, activeConfig.outputSampleRate, sequence) },
+          )
           finalizeSpeech(
             inputSamples = utteranceSamples,
             inputSampleRate = sampleRate,
@@ -386,12 +392,6 @@ class NativeVadRecorderModule(
             trailingSamplesToTrim = 0,
             debugArtifactsEnabled = activeConfig.debugArtifactsEnabled,
           )
-          flushPreviewSamples(
-            chunkSamples = previewChunkSamples,
-            outputSampleRate = activeConfig.outputSampleRate,
-            sequenceProvider = { previewChunkSequence++ },
-            emitChunk = { samples, sequence -> emitAudioChunk(samples, activeConfig.outputSampleRate, sequence) },
-          )
           speechActive = false
           silentSamples = 0
           utteranceSamples.clear()
@@ -402,6 +402,12 @@ class NativeVadRecorderModule(
       }
 
       if (speechActive && commitOnStop) {
+        flushPreviewSamples(
+          chunkSamples = previewChunkSamples,
+          outputSampleRate = activeConfig.outputSampleRate,
+          sequenceProvider = { previewChunkSequence++ },
+          emitChunk = { samples, sequence -> emitAudioChunk(samples, activeConfig.outputSampleRate, sequence) },
+        )
         finalizeSpeech(
           inputSamples = utteranceSamples,
           inputSampleRate = sampleRate,
@@ -414,12 +420,6 @@ class NativeVadRecorderModule(
           finalizationReason = "stop",
           trailingSamplesToTrim = 0,
           debugArtifactsEnabled = activeConfig.debugArtifactsEnabled,
-        )
-        flushPreviewSamples(
-          chunkSamples = previewChunkSamples,
-          outputSampleRate = activeConfig.outputSampleRate,
-          sequenceProvider = { previewChunkSequence++ },
-          emitChunk = { samples, sequence -> emitAudioChunk(samples, activeConfig.outputSampleRate, sequence) },
         )
       }
     } catch (error: Throwable) {
@@ -660,11 +660,11 @@ class NativeVadRecorderModule(
     private const val NOISE_FLOOR_RISE_ALPHA = 0.02
     private const val NOISE_FLOOR_FALL_ALPHA = 0.12
     private const val PRE_ROLL_MS = 500
-    private const val SILENCE_MS = 1500
-    private const val SILENCE_KEEP_MS = 250
+    private const val SILENCE_MS = 2400
+    private const val SILENCE_KEEP_MS = 650
     private const val STARTUP_DISCARD_MS = 200
     private const val LEVEL_EVENT_INTERVAL_MS = 250
-    private const val MAX_UTTERANCE_MS = 10000
+    private const val MAX_UTTERANCE_MS = 15000
     private const val PREVIEW_CHUNK_MS = 100
     private const val STOP_JOIN_TIMEOUT_MS = 1500L
     private const val NANOS_PER_MS = 1_000_000.0

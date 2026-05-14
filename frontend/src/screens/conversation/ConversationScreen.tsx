@@ -78,6 +78,7 @@ const HISTORY_PAGE_SIZE = 20;
 const MISSED_MESSAGES_PAGE_SIZE = 50;
 const MAX_MISSED_MESSAGE_SYNC_PAGES = 10;
 const PREVIEW_FINAL_HOLD_MS = 3000;
+const PREVIEW_FINAL_GRACE_MS = 450;
 const RECORDER_RECOVERY_RETRY_MS = 1200;
 const MIC_ICON = require('../../assets/images/conversation/micIcon.png');
 const MIC_MUTE_ICON = require('../../assets/images/conversation/micMuteICon.png');
@@ -164,6 +165,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const lastSentUtteranceCountRef = useRef(0);
   const previewTranscriptRef = useRef('');
+  const lastStablePreviewTranscriptRef = useRef('');
   const previewWebSocketRef = useRef<PreviewWebSocketClient | null>(null);
   const preparedConnectionsRef = useRef<PreparedConversationConnections | null>(null);
   const previewBubbleHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -210,13 +212,14 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const recorder = useVADRecorder();
   const {
     discardPendingSpeech,
+    drainPreviewAudioChunks,
     error: recorderError,
     getLastUtteranceFilePath,
     isMonitoring,
     isSpeechActive,
     lastCaptureMetrics,
-    lastPreviewAudioChunk,
     lastUtteranceDurationMs,
+    previewAudioChunkQueueVersion,
     previewSpeechEndCount,
     previewSpeechStartCount,
     startMonitoring,
@@ -293,7 +296,6 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       isPreviewSpeechInProgress ||
       isSendingVoice ||
       isPreviewHoldVisible) &&
-    liveTranscript.trim().length > 0 &&
     !isCharacterSpeaking;
   const conversationStatus = getConversationStatusInfo({
     connectionStatus,
@@ -352,8 +354,13 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     previewWebSocketRef.current?.sendSpeechEnd();
   }, []);
   const holdPreviewBubble = useCallback(() => {
-    const transcript = previewTranscriptRef.current.trim() || liveTranscript.trim();
+    const transcript =
+      previewTranscriptRef.current.trim() ||
+      lastStablePreviewTranscriptRef.current.trim();
     if (!transcript) {
+      setIsPreviewHoldVisible(false);
+      setIsPreviewSpeechInProgress(false);
+      setLiveTranscript('');
       return;
     }
 
@@ -368,9 +375,24 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       previewBubbleHideTimerRef.current = null;
       setIsPreviewHoldVisible(false);
       previewTranscriptRef.current = '';
+      lastStablePreviewTranscriptRef.current = '';
       setLiveTranscript('');
     }, PREVIEW_FINAL_HOLD_MS);
-  }, [liveTranscript]);
+  }, []);
+  const schedulePreviewHold = useCallback(
+    (delayMs = PREVIEW_FINAL_GRACE_MS) => {
+      if (previewBubbleHideTimerRef.current) {
+        clearTimeout(previewBubbleHideTimerRef.current);
+        previewBubbleHideTimerRef.current = null;
+      }
+
+      previewBubbleHideTimerRef.current = setTimeout(() => {
+        previewBubbleHideTimerRef.current = null;
+        holdPreviewBubble();
+      }, delayMs);
+    },
+    [holdPreviewBubble],
+  );
   const showStatusNotice = useCallback((message: string) => {
     setStatusNotice(message);
     if (statusNoticeTimerRef.current) {
@@ -606,6 +628,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       previewWebSocketRef.current?.close();
       previewWebSocketRef.current = null;
       previewTranscriptRef.current = '';
+      lastStablePreviewTranscriptRef.current = '';
       setLiveTranscript('');
       return;
     }
@@ -628,6 +651,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         }
 
         previewTranscriptRef.current = transcript;
+        lastStablePreviewTranscriptRef.current = transcript;
         setLiveTranscript(transcript);
       },
       onStatusChange: setPreviewConnectionStatus,
@@ -654,6 +678,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         previewWebSocketRef.current = null;
       }
       previewTranscriptRef.current = '';
+      lastStablePreviewTranscriptRef.current = '';
     };
   }, [accessToken, chatSessionId, profileId]);
 
@@ -680,6 +705,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       previewBubbleHideTimerRef.current = null;
     }
     previewTranscriptRef.current = '';
+    lastStablePreviewTranscriptRef.current = '';
     setIsPreviewSpeechInProgress(false);
     setIsPreviewHoldVisible(false);
     setLiveTranscript('');
@@ -688,12 +714,10 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   }, [previewSpeechStartCount]);
 
   useEffect(() => {
-    if (!lastPreviewAudioChunk) {
-      return;
-    }
-
-    previewWebSocketRef.current?.sendAudioChunk(lastPreviewAudioChunk);
-  }, [lastPreviewAudioChunk]);
+    drainPreviewAudioChunks().forEach((chunk) => {
+      previewWebSocketRef.current?.sendAudioChunk(chunk);
+    });
+  }, [drainPreviewAudioChunks, previewAudioChunkQueueVersion]);
 
   useEffect(() => {
     if (previewSpeechEndCount === 0) {
@@ -702,8 +726,8 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
 
     previewWebSocketRef.current?.sendSpeechEnd();
     setIsPreviewSpeechInProgress(false);
-    holdPreviewBubble();
-  }, [holdPreviewBubble, previewSpeechEndCount]);
+    schedulePreviewHold();
+  }, [previewSpeechEndCount, schedulePreviewHold]);
 
   useEffect(() => {
     if (utteranceCount === 0) {
@@ -1062,7 +1086,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       if (isMonitoring) {
         setIsVoiceMonitoringEnabled(false);
         endPreviewSpeechIfNeeded();
-        holdPreviewBubble();
+        schedulePreviewHold();
         await stopMonitoring({ commitPendingSpeech: true });
         return;
       }
@@ -1357,7 +1381,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         {shouldShowPreviewBubble ? (
           <View pointerEvents="none" style={styles.previewBubble}>
             <View style={styles.previewBubbleTail} />
-            <Text style={styles.previewBubbleText}>{liveTranscript}</Text>
+            <Text style={styles.previewBubbleText}>{liveTranscript || '...'}</Text>
           </View>
         ) : null}
         <Animated.View pointerEvents="none" style={characterMotionStyle}>
@@ -1389,7 +1413,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           {shouldShowPreviewBubble ? (
             <View pointerEvents="none" style={styles.previewBubble}>
               <View style={styles.previewBubbleTail} />
-              <Text style={styles.previewBubbleText}>{liveTranscript}</Text>
+              <Text style={styles.previewBubbleText}>{liveTranscript || '...'}</Text>
             </View>
           ) : null}
           {!isEndingMascotVisible ? (

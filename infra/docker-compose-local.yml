@@ -27,7 +27,7 @@ services:
     environment:
       - TZ=Asia/Seoul
       - JAVA_OPTS=-Xms512m -Xmx512m
-      - SPRING_PROFILES_ACTIVE=prod
+      - SPRING_PROFILES_ACTIVE=local
       - REDIS_HOST=bbaekkom-redis
       - REDIS_PORT=6379
     depends_on:

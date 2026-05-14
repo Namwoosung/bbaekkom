@@ -284,6 +284,10 @@ def _get_silero_vad_model() -> Any:
     return _silero_vad_model
 
 
+def preload_silero_vad_model() -> None:
+    _get_silero_vad_model()
+
+
 def _get_silero_speech_timestamps(pcm: bytes, sample_rate: int) -> list[dict[str, int]]:
     if not pcm:
         return []

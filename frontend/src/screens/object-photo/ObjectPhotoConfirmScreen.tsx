@@ -47,6 +47,8 @@ type ObjectPhotoConfirmScreenProps = {
 function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
   const [characterName, setCharacterName] = useState('');
   const [creationErrorMessage, setCreationErrorMessage] = useState('');
+  const [isCreationErrorModalVisible, setIsCreationErrorModalVisible] =
+    useState(false);
   const [isCreationLoadingVisible, setIsCreationLoadingVisible] =
     useState(false);
   const requestedImageKeyRef = useRef<string | null>(null);
@@ -122,6 +124,7 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
           '캐릭터를 생성하지 못했습니다. 다시 시도해 주세요.',
         ),
       );
+      setIsCreationErrorModalVisible(true);
     },
     onSuccess: (character) => {
       setCreatedCharacter(character);
@@ -255,6 +258,7 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
     }
 
     setCreationErrorMessage('');
+    setIsCreationErrorModalVisible(false);
     setIsCreationLoadingVisible(true);
     characterMutation.mutate();
   }
@@ -266,12 +270,13 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
 
   function handleRetakePress() {
     setCreationErrorMessage('');
+    setIsCreationErrorModalVisible(false);
     clearSelectedImage();
     navigate('ObjectInAppCamera');
   }
 
   function handleCloseCreationErrorModal() {
-    setCreationErrorMessage('');
+    setIsCreationErrorModalVisible(false);
   }
 
   if (isCreationLoadingVisible) {
@@ -383,7 +388,7 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
         secondaryLabel="다시 촬영하기"
         title="새 친구를 만들지 못했어요"
         tone="error"
-        visible={Boolean(creationErrorMessage)}
+        visible={isCreationErrorModalVisible}
       />
     </View>
   );

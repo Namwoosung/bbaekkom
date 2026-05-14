@@ -1,5 +1,6 @@
 import RNFS from 'react-native-fs';
 import SoundPlayer from 'react-native-sound-player';
+import { setBackgroundMusicDucked } from '../audio/backgroundMusic';
 import type { ChatConversationTts } from '../types/conversation';
 
 let currentAudioPath: string | null = null;
@@ -49,6 +50,7 @@ export async function stopConversationTts() {
   const audioPathToDelete = currentAudioPath;
   const resolvePlayback = currentPlaybackResolve;
 
+  setBackgroundMusicDucked(false);
   currentAudioPath = null;
   currentPlaybackResolve = null;
   playbackSubscription?.remove();
@@ -98,8 +100,10 @@ export async function playConversationTts(tts: ChatConversationTts | null) {
   });
 
   try {
+    setBackgroundMusicDucked(true);
     SoundPlayer.playUrl(`file://${audioPath}`);
   } catch (error) {
+    setBackgroundMusicDucked(false);
     currentPlaybackResolve = null;
     playbackSubscription?.remove();
     playbackSubscription = null;
@@ -113,4 +117,5 @@ export async function playConversationTts(tts: ChatConversationTts | null) {
   }
 
   await playbackPromise;
+  setBackgroundMusicDucked(false);
 }

@@ -247,10 +247,7 @@ function AppContent() {
     setIsConversationLoading(false);
     setIsOnboardingPreparing(true);
 
-    await Promise.allSettled([
-      preloadImageAssets(ONBOARDING_IMAGE_ASSETS),
-      wait(ONBOARDING_LOADING_MIN_MS),
-    ]);
+    await wait(ONBOARDING_LOADING_MIN_MS);
 
     if (onboardingPrepareAttemptRef.current !== attemptId) {
       return;

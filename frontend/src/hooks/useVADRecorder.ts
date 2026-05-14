@@ -39,6 +39,15 @@ type DebugFiles = {
   trace?: string;
 };
 
+export type PreviewAudioChunk = {
+  sequence: number;
+  durationMs: number;
+  sampleRate: 16000;
+  sampleCount: number;
+  encoding: 'PCM16LE';
+  pcmBase64: string;
+};
+
 type VADRecorderState = {
   isMonitoring: boolean;
   isRecording: boolean;
@@ -51,6 +60,9 @@ type VADRecorderState = {
   lastUtteranceFilePath: string | null;
   lastCaptureMetrics: CaptureMetrics | null;
   lastDebugFiles: DebugFiles | null;
+  previewSpeechStartCount: number;
+  previewSpeechEndCount: number;
+  lastPreviewAudioChunk: PreviewAudioChunk | null;
   utteranceCount: number;
   error: string | null;
   getLastUtteranceSamples: () => number[];
@@ -87,6 +99,8 @@ type NativeSpeechFinalizedEvent = {
   metrics?: CaptureMetrics;
   debugFiles?: DebugFiles;
 };
+
+type NativeAudioChunkEvent = PreviewAudioChunk;
 
 const NativeVadRecorder = NativeModules.NativeVadRecorder as
   | NativeVadRecorderModule
@@ -151,6 +165,10 @@ export function useVADRecorder(): VADRecorderState {
   const [lastCaptureMetrics, setLastCaptureMetrics] =
     useState<CaptureMetrics | null>(null);
   const [lastDebugFiles, setLastDebugFiles] = useState<DebugFiles | null>(null);
+  const [previewSpeechStartCount, setPreviewSpeechStartCount] = useState(0);
+  const [previewSpeechEndCount, setPreviewSpeechEndCount] = useState(0);
+  const [lastPreviewAudioChunk, setLastPreviewAudioChunk] =
+    useState<PreviewAudioChunk | null>(null);
   const [utteranceCount, setUtteranceCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
@@ -342,6 +360,27 @@ export function useVADRecorder(): VADRecorderState {
         },
       ),
       nativeRecorderEmitter.addListener(
+        'NativeVadRecorderSpeechStarted',
+        () => {
+          if (!isMountedRef.current) {
+            return;
+          }
+
+          setPreviewSpeechStartCount((previous) => previous + 1);
+          setLastPreviewAudioChunk(null);
+        },
+      ),
+      nativeRecorderEmitter.addListener(
+        'NativeVadRecorderAudioChunk',
+        (event: NativeAudioChunkEvent) => {
+          if (!isMountedRef.current || event.encoding !== 'PCM16LE') {
+            return;
+          }
+
+          setLastPreviewAudioChunk(event);
+        },
+      ),
+      nativeRecorderEmitter.addListener(
         'NativeVadRecorderSpeechFinalized',
         (event: NativeSpeechFinalizedEvent) => {
           const filePath = event.filePath ?? null;
@@ -357,6 +396,7 @@ export function useVADRecorder(): VADRecorderState {
           setSpeechSampleCount(0);
           setLastCaptureMetrics(event.metrics ?? null);
           setLastDebugFiles(event.debugFiles ?? null);
+          setPreviewSpeechEndCount((previous) => previous + 1);
           setUtteranceCount((previous) => previous + 1);
         },
       ),
@@ -396,6 +436,9 @@ export function useVADRecorder(): VADRecorderState {
     lastUtteranceFilePath,
     lastCaptureMetrics,
     lastDebugFiles,
+    previewSpeechStartCount,
+    previewSpeechEndCount,
+    lastPreviewAudioChunk,
     utteranceCount,
     error,
     getLastUtteranceSamples,

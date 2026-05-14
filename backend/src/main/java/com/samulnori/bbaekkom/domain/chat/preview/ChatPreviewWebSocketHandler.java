@@ -1,0 +1,318 @@
+package com.samulnori.bbaekkom.domain.chat.preview;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.samulnori.bbaekkom.common.exception.BbaekkomException;
+import com.samulnori.bbaekkom.config.AiClientProperties;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.Queue;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.BinaryMessage;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.BinaryWebSocketHandler;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
+
+    private static final Pattern PREVIEW_PATH_PATTERN = Pattern.compile(
+            "/ws/v1/profiles/(\\d+)/chats/([^/]+)/preview");
+
+    private final ChatPreviewSessionValidator sessionValidator;
+    private final AiClientProperties aiClientProperties;
+    private final ObjectMapper objectMapper;
+    private final HttpClient httpClient = HttpClient.newHttpClient();
+    private final Map<String, PreviewSessionState> sessions = new ConcurrentHashMap<>();
+
+    @Override
+    public void afterConnectionEstablished(WebSocketSession session) throws Exception {
+        try {
+            PreviewPath previewPath = parsePath(session);
+            ChatPreviewSessionValidator.ValidatedPreviewSession validatedSession =
+                    sessionValidator.validate(
+                            previewPath.profileId(),
+                            previewPath.encodedChatSessionId(),
+                            extractToken(session.getUri()));
+            PreviewSessionState state = new PreviewSessionState(session, validatedSession);
+            sessions.put(session.getId(), state);
+            connectAiWebSocket(state);
+            sendJson(session, Map.of(
+                    "type", "connected",
+                    "data", Map.of("chatSessionId", validatedSession.encodedChatSessionId())));
+            sendJson(session, Map.of(
+                    "type", "listening",
+                    "data", Map.of("chatSessionId", validatedSession.encodedChatSessionId())));
+            log.info(
+                    "Chat preview websocket connected - chatSessionId: {}",
+                    validatedSession.chatSessionId());
+        } catch (BbaekkomException e) {
+            sendError(session, e.getErrorCode().name(), e.getMessage());
+            session.close(CloseStatus.POLICY_VIOLATION);
+        } catch (RuntimeException e) {
+            log.warn("Chat preview websocket validation failed", e);
+            sendError(session, "PREVIEW_SESSION_VALIDATION_FAILED", "Preview connection failed.");
+            session.close(CloseStatus.POLICY_VIOLATION);
+        }
+    }
+
+    @Override
+    protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+        PreviewSessionState state = sessions.get(session.getId());
+        if (state == null) {
+            return;
+        }
+
+        try {
+            JsonNode root = objectMapper.readTree(message.getPayload());
+            String type = root.path("type").asText("");
+            if ("ping".equals(type)) {
+                sendJson(session, Map.of("type", "pong"));
+                return;
+            }
+            if ("session_end".equals(type)) {
+                session.close(CloseStatus.NORMAL);
+                return;
+            }
+        } catch (IOException e) {
+            sendErrorQuietly(session, "INVALID_PREVIEW_CONTROL_MESSAGE", "Invalid preview control message.");
+        }
+
+        forwardTextToAi(state, message.getPayload());
+    }
+
+    @Override
+    protected void handleBinaryMessage(WebSocketSession session, BinaryMessage message) {
+        PreviewSessionState state = sessions.get(session.getId());
+        if (state == null || state.aiClosed) {
+            return;
+        }
+
+        ByteBuffer payload = message.getPayload();
+        ByteBuffer copy = ByteBuffer.allocate(payload.remaining());
+        copy.put(payload);
+        copy.flip();
+        if (state.aiWebSocket == null) {
+            state.pendingBinaryMessages.add(copy);
+            return;
+        }
+        state.aiWebSocket.sendBinary(copy, true);
+    }
+
+    @Override
+    public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        PreviewSessionState state = sessions.remove(session.getId());
+        if (state != null && state.aiWebSocket != null) {
+            state.aiClosed = true;
+            state.aiWebSocket.sendClose(WebSocket.NORMAL_CLOSURE, "client closed");
+        }
+        log.info("Chat preview websocket closed - sessionId: {}, status: {}", session.getId(), status);
+    }
+
+    @Override
+    public void handleTransportError(WebSocketSession session, Throwable exception) throws Exception {
+        log.warn("Chat preview websocket transport error - sessionId: {}", session.getId(), exception);
+        session.close(CloseStatus.SERVER_ERROR);
+    }
+
+    private void connectAiWebSocket(PreviewSessionState state) {
+        URI aiUri = createAiPreviewUri(state.validatedSession.chatSessionId());
+        httpClient.newWebSocketBuilder()
+                .connectTimeout(java.time.Duration.ofMillis(aiClientProperties.getConnectTimeoutMs()))
+                .buildAsync(aiUri, new AiPreviewWebSocketListener(state))
+                .orTimeout(aiClientProperties.getConnectTimeoutMs(), TimeUnit.MILLISECONDS)
+                .whenComplete((webSocket, throwable) -> {
+                    if (throwable != null) {
+                        state.aiClosed = true;
+                        log.warn(
+                                "AI preview websocket connection failed - chatSessionId: {}",
+                                state.validatedSession.chatSessionId(),
+                                throwable);
+                        sendErrorQuietly(
+                                state.clientSession,
+                                "PREVIEW_AI_CONNECTION_FAILED",
+                                "Preview is temporarily unavailable.");
+                        return;
+                    }
+                    state.aiWebSocket = webSocket;
+                    flushPendingMessages(state);
+                });
+    }
+
+    private void forwardTextToAi(PreviewSessionState state, String payload) {
+        if (state.aiClosed) {
+            return;
+        }
+        if (state.aiWebSocket == null) {
+            state.pendingTextMessages.add(payload);
+            return;
+        }
+        state.aiWebSocket.sendText(payload, true);
+    }
+
+    private void flushPendingMessages(PreviewSessionState state) {
+        if (state.aiWebSocket == null || state.aiClosed) {
+            return;
+        }
+
+        String textPayload;
+        while ((textPayload = state.pendingTextMessages.poll()) != null) {
+            state.aiWebSocket.sendText(textPayload, true);
+        }
+
+        ByteBuffer binaryPayload;
+        while ((binaryPayload = state.pendingBinaryMessages.poll()) != null) {
+            state.aiWebSocket.sendBinary(binaryPayload, true);
+        }
+    }
+
+    private URI createAiPreviewUri(Long chatSessionId) {
+        String baseUrl = aiClientProperties.getBaseUrl()
+                .replaceFirst("^http:", "ws:")
+                .replaceFirst("^https:", "wss:")
+                .replaceAll("/+$", "");
+        return URI.create(baseUrl + "/api/v1/chats/" + chatSessionId + "/messages/preview/stream");
+    }
+
+    private PreviewPath parsePath(WebSocketSession session) {
+        URI uri = session.getUri();
+        if (uri == null) {
+            throw new IllegalArgumentException("Missing websocket URI.");
+        }
+        Matcher matcher = PREVIEW_PATH_PATTERN.matcher(uri.getPath());
+        if (!matcher.matches()) {
+            throw new IllegalArgumentException("Invalid preview websocket path.");
+        }
+        return new PreviewPath(Long.parseLong(matcher.group(1)), matcher.group(2));
+    }
+
+    private String extractToken(URI uri) {
+        if (uri == null || uri.getRawQuery() == null) {
+            return null;
+        }
+        for (String pair : uri.getRawQuery().split("&")) {
+            int separator = pair.indexOf('=');
+            String key = separator >= 0 ? pair.substring(0, separator) : pair;
+            if (!"token".equals(URLDecoder.decode(key, StandardCharsets.UTF_8))) {
+                continue;
+            }
+            String value = separator >= 0 ? pair.substring(separator + 1) : "";
+            return URLDecoder.decode(value, StandardCharsets.UTF_8);
+        }
+        return null;
+    }
+
+    private void sendJson(WebSocketSession session, Object payload) throws IOException {
+        if (session.isOpen()) {
+            session.sendMessage(new TextMessage(objectMapper.writeValueAsString(payload)));
+        }
+    }
+
+    private void sendError(WebSocketSession session, String code, String message) throws IOException {
+        sendJson(session, Map.of(
+                "type", "error",
+                "data", Map.of(
+                        "code", code,
+                        "message", message)));
+    }
+
+    private void sendErrorQuietly(WebSocketSession session, String code, String message) {
+        try {
+            sendError(session, code, message);
+        } catch (IOException e) {
+            log.debug("Preview websocket error event send failed - sessionId: {}", session.getId(), e);
+        }
+    }
+
+    private record PreviewPath(Long profileId, String encodedChatSessionId) {
+    }
+
+    private static class PreviewSessionState {
+        private final WebSocketSession clientSession;
+        private final ChatPreviewSessionValidator.ValidatedPreviewSession validatedSession;
+        private final Queue<String> pendingTextMessages = new ConcurrentLinkedQueue<>();
+        private final Queue<ByteBuffer> pendingBinaryMessages = new ConcurrentLinkedQueue<>();
+        private volatile WebSocket aiWebSocket;
+        private volatile boolean aiClosed;
+
+        private PreviewSessionState(
+                WebSocketSession clientSession,
+                ChatPreviewSessionValidator.ValidatedPreviewSession validatedSession) {
+            this.clientSession = clientSession;
+            this.validatedSession = validatedSession;
+        }
+    }
+
+    private class AiPreviewWebSocketListener implements WebSocket.Listener {
+        private final PreviewSessionState state;
+        private final StringBuilder textBuffer = new StringBuilder();
+
+        private AiPreviewWebSocketListener(PreviewSessionState state) {
+            this.state = state;
+        }
+
+        @Override
+        public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+            textBuffer.append(data);
+            if (last) {
+                String payload = textBuffer.toString();
+                textBuffer.setLength(0);
+                forwardPreviewEvent(payload);
+            }
+            webSocket.request(1);
+            return null;
+        }
+
+        @Override
+        public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
+            state.aiClosed = true;
+            return WebSocket.Listener.super.onClose(webSocket, statusCode, reason);
+        }
+
+        @Override
+        public void onError(WebSocket webSocket, Throwable error) {
+            state.aiClosed = true;
+            log.warn(
+                    "AI preview websocket error - chatSessionId: {}",
+                    state.validatedSession.chatSessionId(),
+                    error);
+            sendErrorQuietly(
+                    state.clientSession,
+                    "STREAMING_STT_PROVIDER_ERROR",
+                    "Preview is temporarily unavailable.");
+        }
+
+        private void forwardPreviewEvent(String payload) {
+            try {
+                JsonNode root = objectMapper.readTree(payload);
+                String type = root.path("type").asText("");
+                if (!"stt_preview".equals(type)) {
+                    return;
+                }
+                sendJson(state.clientSession, root);
+            } catch (IOException e) {
+                log.debug(
+                        "AI preview event proxy failed - chatSessionId: {}",
+                        state.validatedSession.chatSessionId(),
+                        e);
+            }
+        }
+    }
+}

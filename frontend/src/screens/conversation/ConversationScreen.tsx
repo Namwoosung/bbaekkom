@@ -26,6 +26,10 @@ import Reanimated, {
 
 import { endConversation } from '../../api/conversation/endConversation';
 import { getConversationMessages } from '../../api/conversation/getConversationMessages';
+import {
+  openConversationPreviewWebSocket,
+  type PreviewWebSocketClient,
+} from '../../api/conversation/previewWebSocket';
 import { sendConversationMessage } from '../../api/conversation/sendConversationMessage';
 import { subscribeConversation } from '../../api/conversation/subscribeConversation';
 import {
@@ -122,7 +126,10 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const [isBubblePopReacting, setIsBubblePopReacting] = useState(false);
   const [isAtEngagedPosition, setIsAtEngagedPosition] = useState(false);
   const [errorReactionKey, setErrorReactionKey] = useState(0);
+  const [liveTranscript, setLiveTranscript] = useState('');
   const lastSentUtteranceCountRef = useRef(0);
+  const previewWebSocketRef = useRef<PreviewWebSocketClient | null>(null);
+  const previewBubbleHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isAwaitingAiResponseRef = useRef(false);
   const isEndingConversationRef = useRef(false);
   const isSendingVoiceRef = useRef(false);
@@ -150,7 +157,10 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     getLastUtteranceFilePath,
     isMonitoring,
     isSpeechActive,
+    lastPreviewAudioChunk,
     lastUtteranceDurationMs,
+    previewSpeechEndCount,
+    previewSpeechStartCount,
     startMonitoring,
     stopMonitoring,
     utteranceCount,
@@ -218,6 +228,12 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         : 'free';
   const isThinking =
     (isSendingVoice || isAwaitingAiResponse) && !isCharacterSpeaking;
+  const shouldShowPreviewBubble =
+    (isSpeechActive || isSendingVoice) &&
+    liveTranscript.trim().length > 0 &&
+    !isAwaitingAiResponse &&
+    !isCharacterSpeaking &&
+    !isEndingConversation;
   const remainingSeconds =
     requestedTimerMinutes !== null && startedAt !== null
       ? Math.max(
@@ -416,6 +432,69 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   useEffect(() => {
     isVoiceMonitoringEnabledRef.current = isVoiceMonitoringEnabled;
   }, [isVoiceMonitoringEnabled]);
+
+  useEffect(() => {
+    if (!profileId || !chatSessionId) {
+      previewWebSocketRef.current?.close();
+      previewWebSocketRef.current = null;
+      setLiveTranscript('');
+      return;
+    }
+
+    const previewClient = openConversationPreviewWebSocket({
+      profileId,
+      chatSessionId,
+      accessToken,
+      onPreview: (event) => {
+        setLiveTranscript(event.transcript);
+      },
+    });
+    previewWebSocketRef.current = previewClient;
+
+    return () => {
+      previewClient.close();
+      if (previewBubbleHideTimerRef.current) {
+        clearTimeout(previewBubbleHideTimerRef.current);
+        previewBubbleHideTimerRef.current = null;
+      }
+      if (previewWebSocketRef.current === previewClient) {
+        previewWebSocketRef.current = null;
+      }
+    };
+  }, [accessToken, chatSessionId, profileId]);
+
+  useEffect(() => {
+    if (previewSpeechStartCount === 0) {
+      return;
+    }
+
+    if (previewBubbleHideTimerRef.current) {
+      clearTimeout(previewBubbleHideTimerRef.current);
+      previewBubbleHideTimerRef.current = null;
+    }
+    setLiveTranscript('');
+    previewWebSocketRef.current?.sendSpeechStart();
+  }, [previewSpeechStartCount]);
+
+  useEffect(() => {
+    if (!lastPreviewAudioChunk) {
+      return;
+    }
+
+    previewWebSocketRef.current?.sendAudioChunk(lastPreviewAudioChunk);
+  }, [lastPreviewAudioChunk]);
+
+  useEffect(() => {
+    if (previewSpeechEndCount === 0) {
+      return;
+    }
+
+    previewWebSocketRef.current?.sendSpeechEnd();
+    previewBubbleHideTimerRef.current = setTimeout(() => {
+      previewBubbleHideTimerRef.current = null;
+      setLiveTranscript('');
+    }, 1500);
+  }, [previewSpeechEndCount]);
 
   useEffect(() => {
     if (requestedTimerMinutes === null || startedAt === null) {
@@ -627,6 +706,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
 
         const completedEvent = event as ChatConversationCompletedEvent;
         console.log('AI animation:', completedEvent.system.animation);
+        setLiveTranscript('');
         addConversationPair(completedEvent.user, completedEvent.system);
         setCurrentEmotion(completedEvent.system.emotion);
         if (isWaveAnimation(completedEvent.system.animation)) {
@@ -965,6 +1045,12 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           onTargetChange={setBubbleTarget}
           poppedBubbleId={poppedBubbleId}
         />
+        {shouldShowPreviewBubble ? (
+          <View pointerEvents="none" style={styles.previewBubble}>
+            <View style={styles.previewBubbleTail} />
+            <Text style={styles.previewBubbleText}>{liveTranscript}</Text>
+          </View>
+        ) : null}
         <Animated.View pointerEvents="none" style={characterMotionStyle}>
           <AnimatedCharacterPreview
             character={character}
@@ -1217,6 +1303,41 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 0,
     top: 0,
+  },
+  previewBubble: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#D9E7FF',
+    borderRadius: 18,
+    borderWidth: 2,
+    elevation: 3,
+    left: 28,
+    maxWidth: '72%',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    position: 'absolute',
+    shadowColor: '#000000',
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    top: '42%',
+    zIndex: 12,
+  },
+  previewBubbleTail: {
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 2,
+    borderColor: '#D9E7FF',
+    borderLeftWidth: 2,
+    height: 14,
+    left: -8,
+    position: 'absolute',
+    top: 18,
+    transform: [{ rotate: '45deg' }],
+    width: 14,
+  },
+  previewBubbleText: {
+    color: '#24324B',
+    fontSize: 16,
+    fontWeight: '700',
+    lineHeight: 22,
   },
   endingIrisOverlay: {
     borderColor: '#000000',

@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Process
+import android.util.Base64
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.facebook.react.bridge.Arguments
@@ -225,6 +226,9 @@ class NativeVadRecorderModule(
     val silenceKeepSamples = durationMsToSamples(activeConfig.silenceKeepMs, sampleRate)
     val maxUtteranceSamples = durationMsToSamples(activeConfig.maxUtteranceMs, sampleRate)
     val utteranceSamples = ArrayList<Short>(sampleRate * 4)
+    val previewChunkSamples = ArrayList<Short>(activeConfig.outputSampleRate / 5)
+    val previewChunkTargetSamples = durationMsToSamples(PREVIEW_CHUNK_MS, activeConfig.outputSampleRate)
+    var previewChunkSequence = 0
     var discardedStartupFrameCount = 0
     var totalReadSamples = 0L
     var noiseFloorDb: Double? = null
@@ -289,13 +293,34 @@ class NativeVadRecorderModule(
             speechActive = true
             silentSamples = 0
             utteranceSamples.clear()
+            previewChunkSamples.clear()
+            previewChunkSequence = 0
             utteranceFrameCount = 0
             utteranceStartedAtNanos = now - samplesToNanos(preRollSampleCount + read, sampleRate)
             preRoll.forEach { samples -> samples.forEach { utteranceSamples.add(it) } }
+            emitSpeechStarted(activeConfig.outputSampleRate)
+            emitPreviewSamples(
+              inputSamples = flattenShortArrays(preRoll),
+              inputSampleRate = sampleRate,
+              outputSampleRate = activeConfig.outputSampleRate,
+              chunkTargetSamples = previewChunkTargetSamples,
+              chunkSamples = previewChunkSamples,
+              sequenceProvider = { previewChunkSequence++ },
+              emitChunk = { samples, sequence -> emitAudioChunk(samples, activeConfig.outputSampleRate, sequence) },
+            )
             emitState("speech", db, sampleRate)
           }
 
           frame.forEach { utteranceSamples.add(it) }
+          emitPreviewSamples(
+            inputSamples = frame,
+            inputSampleRate = sampleRate,
+            outputSampleRate = activeConfig.outputSampleRate,
+            chunkTargetSamples = previewChunkTargetSamples,
+            chunkSamples = previewChunkSamples,
+            sequenceProvider = { previewChunkSequence++ },
+            emitChunk = { samples, sequence -> emitAudioChunk(samples, activeConfig.outputSampleRate, sequence) },
+          )
           utteranceFrameCount += 1
           silentSamples = 0
           appendPreRoll()
@@ -304,6 +329,15 @@ class NativeVadRecorderModule(
 
           if (speechActive) {
             frame.forEach { utteranceSamples.add(it) }
+            emitPreviewSamples(
+              inputSamples = frame,
+              inputSampleRate = sampleRate,
+              outputSampleRate = activeConfig.outputSampleRate,
+              chunkTargetSamples = previewChunkTargetSamples,
+              chunkSamples = previewChunkSamples,
+              sequenceProvider = { previewChunkSequence++ },
+              emitChunk = { samples, sequence -> emitAudioChunk(samples, activeConfig.outputSampleRate, sequence) },
+            )
             utteranceFrameCount += 1
             silentSamples += read
 
@@ -320,6 +354,12 @@ class NativeVadRecorderModule(
                 finalizationReason = "silence",
                 trailingSamplesToTrim = max(0, silentSamples - silenceKeepSamples),
                 debugArtifactsEnabled = activeConfig.debugArtifactsEnabled,
+              )
+              flushPreviewSamples(
+                chunkSamples = previewChunkSamples,
+                outputSampleRate = activeConfig.outputSampleRate,
+                sequenceProvider = { previewChunkSequence++ },
+                emitChunk = { samples, sequence -> emitAudioChunk(samples, activeConfig.outputSampleRate, sequence) },
               )
               speechActive = false
               silentSamples = 0
@@ -345,6 +385,12 @@ class NativeVadRecorderModule(
             trailingSamplesToTrim = 0,
             debugArtifactsEnabled = activeConfig.debugArtifactsEnabled,
           )
+          flushPreviewSamples(
+            chunkSamples = previewChunkSamples,
+            outputSampleRate = activeConfig.outputSampleRate,
+            sequenceProvider = { previewChunkSequence++ },
+            emitChunk = { samples, sequence -> emitAudioChunk(samples, activeConfig.outputSampleRate, sequence) },
+          )
           speechActive = false
           silentSamples = 0
           utteranceSamples.clear()
@@ -367,6 +413,12 @@ class NativeVadRecorderModule(
           finalizationReason = "stop",
           trailingSamplesToTrim = 0,
           debugArtifactsEnabled = activeConfig.debugArtifactsEnabled,
+        )
+        flushPreviewSamples(
+          chunkSamples = previewChunkSamples,
+          outputSampleRate = activeConfig.outputSampleRate,
+          sequenceProvider = { previewChunkSequence++ },
+          emitChunk = { samples, sequence -> emitAudioChunk(samples, activeConfig.outputSampleRate, sequence) },
         )
       }
     } catch (error: Throwable) {
@@ -527,6 +579,30 @@ class NativeVadRecorderModule(
     emitEvent(EVENT_LEVEL, payload)
   }
 
+  private fun emitSpeechStarted(outputSampleRate: Int) {
+    val payload = Arguments.createMap()
+    payload.putInt("sampleRate", outputSampleRate)
+    payload.putInt("channelCount", 1)
+    payload.putString("encoding", "PCM16LE")
+    payload.putDouble("timestamp", System.currentTimeMillis().toDouble())
+    emitEvent(EVENT_SPEECH_STARTED, payload)
+  }
+
+  private fun emitAudioChunk(samples: ShortArray, outputSampleRate: Int, sequence: Int) {
+    if (samples.isEmpty()) {
+      return
+    }
+
+    val payload = Arguments.createMap()
+    payload.putInt("sequence", sequence)
+    payload.putDouble("durationMs", samples.size.toDouble() * 1000.0 / outputSampleRate.toDouble())
+    payload.putInt("sampleRate", outputSampleRate)
+    payload.putInt("sampleCount", samples.size)
+    payload.putString("encoding", "PCM16LE")
+    payload.putString("pcmBase64", pcm16leToBase64(samples))
+    emitEvent(EVENT_AUDIO_CHUNK, payload)
+  }
+
   private fun emitState(nextState: String, db: Double?, sampleRate: Int) {
     val payload = Arguments.createMap()
     payload.putString("state", nextState)
@@ -572,6 +648,8 @@ class NativeVadRecorderModule(
     private const val EVENT_STATE = "NativeVadRecorderState"
     private const val EVENT_LEVEL = "NativeVadRecorderLevel"
     private const val EVENT_ERROR = "NativeVadRecorderError"
+    private const val EVENT_SPEECH_STARTED = "NativeVadRecorderSpeechStarted"
+    private const val EVENT_AUDIO_CHUNK = "NativeVadRecorderAudioChunk"
     private const val EVENT_SPEECH_FINALIZED = "NativeVadRecorderSpeechFinalized"
     private const val OUTPUT_SAMPLE_RATE = 16000
     private const val DEFAULT_FRAME_LENGTH = 1024
@@ -586,6 +664,7 @@ class NativeVadRecorderModule(
     private const val STARTUP_DISCARD_MS = 200
     private const val LEVEL_EVENT_INTERVAL_MS = 250
     private const val MAX_UTTERANCE_MS = 20000
+    private const val PREVIEW_CHUNK_MS = 100
     private const val STOP_JOIN_TIMEOUT_MS = 1500L
     private const val NANOS_PER_MS = 1_000_000.0
     private val SAMPLE_RATE_CANDIDATES = intArrayOf(48000, 44100, 32000, 16000)
@@ -652,6 +731,66 @@ private fun resampleLinear(input: ShortArray, inputRate: Int, outputRate: Int): 
   }
 
   return output
+}
+
+private fun emitPreviewSamples(
+  inputSamples: ShortArray,
+  inputSampleRate: Int,
+  outputSampleRate: Int,
+  chunkTargetSamples: Int,
+  chunkSamples: MutableList<Short>,
+  sequenceProvider: () -> Int,
+  emitChunk: (ShortArray, Int) -> Unit,
+) {
+  if (inputSamples.isEmpty()) {
+    return
+  }
+
+  val outputSamples = resampleLinear(inputSamples, inputSampleRate, outputSampleRate)
+  outputSamples.forEach { sample -> chunkSamples.add(sample) }
+
+  while (chunkSamples.size >= chunkTargetSamples) {
+    val chunk = ShortArray(chunkTargetSamples)
+    for (index in 0 until chunkTargetSamples) {
+      chunk[index] = chunkSamples[index]
+    }
+    chunkSamples.subList(0, chunkTargetSamples).clear()
+    emitChunk(chunk, sequenceProvider())
+  }
+}
+
+private fun flushPreviewSamples(
+  chunkSamples: MutableList<Short>,
+  outputSampleRate: Int,
+  sequenceProvider: () -> Int,
+  emitChunk: (ShortArray, Int) -> Unit,
+) {
+  if (chunkSamples.isEmpty()) {
+    return
+  }
+
+  val chunk = chunkSamples.toShortArray()
+  chunkSamples.clear()
+  emitChunk(chunk, sequenceProvider())
+}
+
+private fun flattenShortArrays(frames: Iterable<ShortArray>): ShortArray {
+  val totalSize = frames.sumOf { it.size }
+  val output = ShortArray(totalSize)
+  var offset = 0
+
+  frames.forEach { frame ->
+    frame.copyInto(output, offset)
+    offset += frame.size
+  }
+
+  return output
+}
+
+private fun pcm16leToBase64(samples: ShortArray): String {
+  val sampleBuffer = ByteBuffer.allocate(samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+  samples.forEach { sample -> sampleBuffer.putShort(sample) }
+  return Base64.encodeToString(sampleBuffer.array(), Base64.NO_WRAP)
 }
 
 private fun writeWav(file: File, samples: ShortArray, sampleRate: Int) {

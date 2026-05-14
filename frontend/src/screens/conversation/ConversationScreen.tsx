@@ -27,7 +27,12 @@ import Reanimated, {
 import { endConversation } from '../../api/conversation/endConversation';
 import { getConversationMessages } from '../../api/conversation/getConversationMessages';
 import {
+  consumePreparedConversationConnections,
+  type PreparedConversationConnections,
+} from '../../api/conversation/preparedConversationConnections';
+import {
   openConversationPreviewWebSocket,
+  type PreviewWebSocketParams,
   type PreviewWebSocketClient,
 } from '../../api/conversation/previewWebSocket';
 import { sendConversationMessage } from '../../api/conversation/sendConversationMessage';
@@ -61,12 +66,14 @@ import type {
   ChatConversationCompletedEvent,
   ChatConversationMessage,
   ConversationMessage,
+  SubscribeConversationParams,
 } from '../../types/conversation';
 import type { ScreenName } from '../../types/navigation';
 
 const HISTORY_PAGE_SIZE = 20;
 const MISSED_MESSAGES_PAGE_SIZE = 50;
 const MAX_MISSED_MESSAGE_SYNC_PAGES = 10;
+const PREVIEW_FINAL_HOLD_MS = 3000;
 const MIC_ICON = require('../../assets/images/conversation/micIcon.png');
 const MIC_MUTE_ICON = require('../../assets/images/conversation/micMuteICon.png');
 const MASCOT_BEAR_PEEK_LOADING = require('../../assets/images/mascot/mascot-bear-peek-loading.png');
@@ -138,9 +145,14 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const [isAtEngagedPosition, setIsAtEngagedPosition] = useState(false);
   const [errorReactionKey, setErrorReactionKey] = useState(0);
   const [liveTranscript, setLiveTranscript] = useState('');
+  const [previewConnectionStatus, setPreviewConnectionStatus] =
+    useState<'idle' | 'connecting' | 'connected' | 'unavailable' | 'closed'>('idle');
+  const [isPreviewHoldVisible, setIsPreviewHoldVisible] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const lastSentUtteranceCountRef = useRef(0);
+  const previewTranscriptRef = useRef('');
   const previewWebSocketRef = useRef<PreviewWebSocketClient | null>(null);
+  const preparedConnectionsRef = useRef<PreparedConversationConnections | null>(null);
   const previewBubbleHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const statusNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isAwaitingAiResponseRef = useRef(false);
@@ -245,9 +257,8 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
   const isThinking =
     (isSendingVoice || isAwaitingAiResponse) && !isCharacterSpeaking;
   const shouldShowPreviewBubble =
-    (isSpeechActive || isSendingVoice) &&
+    (isSpeechActive || isSendingVoice || isPreviewHoldVisible) &&
     liveTranscript.trim().length > 0 &&
-    !isAwaitingAiResponse &&
     !isCharacterSpeaking &&
     !isEndingConversation;
   const conversationStatus = getConversationStatusInfo({
@@ -259,6 +270,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     isSendingVoice,
     isSpeechActive,
     isVoiceMonitoringEnabled,
+    previewConnectionStatus,
     recorderError,
   });
   const remainingSeconds =
@@ -298,6 +310,9 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     setErrorMessage(CONVERSATION_ERROR_GUIDE_MESSAGE);
     setErrorReactionKey((key) => key + 1);
   }, [setErrorMessage]);
+  const endPreviewSpeechIfNeeded = useCallback(() => {
+    previewWebSocketRef.current?.sendSpeechEnd();
+  }, []);
   const showStatusNotice = useCallback((message: string) => {
     setStatusNotice(message);
     if (statusNoticeTimerRef.current) {
@@ -474,18 +489,43 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     if (!profileId || !chatSessionId) {
       previewWebSocketRef.current?.close();
       previewWebSocketRef.current = null;
+      previewTranscriptRef.current = '';
       setLiveTranscript('');
       return;
     }
 
-    const previewClient = openConversationPreviewWebSocket({
-      profileId,
-      chatSessionId,
-      accessToken,
-      onPreview: (event) => {
-        setLiveTranscript(event.transcript);
+    if (!preparedConnectionsRef.current) {
+      preparedConnectionsRef.current = consumePreparedConversationConnections({
+        chatSessionId,
+        profileId,
+      });
+    }
+
+    const previewHandlers: Partial<PreviewWebSocketParams> = {
+      onError: () => {
+        setPreviewConnectionStatus('unavailable');
       },
-    });
+      onPreview: (event) => {
+        const transcript = event.transcript.trim();
+        if (!transcript) {
+          return;
+        }
+
+        previewTranscriptRef.current = transcript;
+        setLiveTranscript(transcript);
+      },
+      onStatusChange: setPreviewConnectionStatus,
+    };
+    const previewClient =
+      preparedConnectionsRef.current?.previewClient ??
+      openConversationPreviewWebSocket({
+        profileId,
+        chatSessionId,
+        accessToken,
+        ...previewHandlers,
+      });
+
+    previewClient.updateHandlers(previewHandlers);
     previewWebSocketRef.current = previewClient;
 
     return () => {
@@ -497,6 +537,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       if (previewWebSocketRef.current === previewClient) {
         previewWebSocketRef.current = null;
       }
+      previewTranscriptRef.current = '';
     };
   }, [accessToken, chatSessionId, profileId]);
 
@@ -518,6 +559,8 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       clearTimeout(previewBubbleHideTimerRef.current);
       previewBubbleHideTimerRef.current = null;
     }
+    previewTranscriptRef.current = '';
+    setIsPreviewHoldVisible(false);
     setLiveTranscript('');
     previewWebSocketRef.current?.sendSpeechStart();
   }, [previewSpeechStartCount]);
@@ -536,10 +579,13 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     }
 
     previewWebSocketRef.current?.sendSpeechEnd();
+    setIsPreviewHoldVisible(true);
     previewBubbleHideTimerRef.current = setTimeout(() => {
       previewBubbleHideTimerRef.current = null;
+      setIsPreviewHoldVisible(false);
+      previewTranscriptRef.current = '';
       setLiveTranscript('');
-    }, 1500);
+    }, PREVIEW_FINAL_HOLD_MS);
   }, [previewSpeechEndCount]);
 
   useEffect(() => {
@@ -606,10 +652,12 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       return;
     }
 
+    endPreviewSpeechIfNeeded();
     discardPendingSpeech();
     stopMonitoring({ commitPendingSpeech: false }).catch(() => undefined);
   }, [
     discardPendingSpeech,
+    endPreviewSpeechIfNeeded,
     isAwaitingAiResponse,
     isCharacterSpeaking,
     isMonitoring,
@@ -756,7 +804,14 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
       }
     }
 
-    const subscription = subscribeConversation({
+    if (!preparedConnectionsRef.current) {
+      preparedConnectionsRef.current = consumePreparedConversationConnections({
+        chatSessionId: activeChatSessionId,
+        profileId: activeProfileId,
+      });
+    }
+
+    const subscriptionHandlers: SubscribeConversationParams = {
       profileId: activeProfileId,
       chatSessionId: activeChatSessionId,
       accessToken,
@@ -793,6 +848,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         if (isHappyJumpAnimation(completedEvent.system.animation)) {
           setHappyJumpAnimationKey((key) => key + 1);
         }
+        endPreviewSpeechIfNeeded();
         discardPendingSpeech();
         setIsCharacterSpeaking(true);
         setIsAwaitingAiResponse(false);
@@ -833,7 +889,15 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         setConnectionStatus('reconnecting');
         setErrorMessage(null);
       },
-    });
+    };
+    const subscription =
+      preparedConnectionsRef.current?.sseSubscription ??
+      subscribeConversation(subscriptionHandlers);
+
+    subscription.updateHandlers?.(subscriptionHandlers);
+    if (preparedConnectionsRef.current?.sseSubscription === subscription) {
+      setConnectionStatus('connected');
+    }
 
     return () => {
       subscription.close();
@@ -846,6 +910,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     addConversationMessages,
     chatSessionId,
     discardPendingSpeech,
+    endPreviewSpeechIfNeeded,
     profileId,
     setConnectionStatus,
     setConversationCharacter,
@@ -960,8 +1025,13 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     setGreetingAnimationKey((key) => key + 1);
 
     if (isMonitoring) {
+      endPreviewSpeechIfNeeded();
       stopMonitoring({ commitPendingSpeech: false }).catch(() => undefined);
     }
+    endPreviewSpeechIfNeeded();
+    previewWebSocketRef.current?.close();
+    previewWebSocketRef.current = null;
+    setPreviewConnectionStatus('closed');
     discardPendingSpeech();
     stopConversationTts().catch(() => undefined);
 
@@ -1016,6 +1086,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
     navigate,
     profileId,
     queryClient,
+    endPreviewSpeechIfNeeded,
     setErrorMessage,
     stopMonitoring,
   ]);
@@ -1402,6 +1473,7 @@ function getConversationStatusInfo({
   isSendingVoice,
   isSpeechActive,
   isVoiceMonitoringEnabled,
+  previewConnectionStatus,
   recorderError,
 }: {
   connectionStatus: string;
@@ -1412,6 +1484,7 @@ function getConversationStatusInfo({
   isSendingVoice: boolean;
   isSpeechActive: boolean;
   isVoiceMonitoringEnabled: boolean;
+  previewConnectionStatus: string;
   recorderError: string | null;
 }): ConversationStatusInfo {
   if (isEndingConversation) {
@@ -1477,7 +1550,10 @@ function getConversationStatusInfo({
   if (isSpeechActive) {
     return {
       label: '말을 듣는 중',
-      detail: '하고 싶은 말을 편하게 해봐요.',
+      detail:
+        previewConnectionStatus === 'unavailable'
+          ? '실시간 자막은 잠시 쉬고 있어요.'
+          : '하고 싶은 말을 편하게 해봐요.',
       tone: 'listening',
       micActive: true,
       pulse: true,

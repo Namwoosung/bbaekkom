@@ -1,6 +1,11 @@
 import { BASE_URL } from '../api';
 import type { PreviewAudioChunk } from '../../hooks/useVADRecorder';
 
+const PREVIEW_WS_RECONNECT_INITIAL_DELAY_MS = 800;
+const PREVIEW_WS_RECONNECT_MAX_DELAY_MS = 8000;
+const PREVIEW_WS_HEARTBEAT_INTERVAL_MS = 20000;
+const MAX_PENDING_PREVIEW_MESSAGES = 80;
+
 export type PreviewConnectionStatus =
   | 'idle'
   | 'connecting'
@@ -17,10 +22,11 @@ export type SttPreviewEvent = {
   provider?: string;
 };
 
-type PreviewWebSocketParams = {
+export type PreviewWebSocketParams = {
   profileId: number;
   chatSessionId: string;
   accessToken?: string | null;
+  onError?: (message: string) => void;
   onStatusChange?: (status: PreviewConnectionStatus) => void;
   onPreview?: (event: SttPreviewEvent) => void;
 };
@@ -30,92 +36,229 @@ export type PreviewWebSocketClient = {
   sendSpeechStart: () => void;
   sendAudioChunk: (chunk: PreviewAudioChunk) => void;
   sendSpeechEnd: () => void;
+  updateHandlers: (handlers: Partial<PreviewWebSocketParams>) => void;
 };
 
 export function openConversationPreviewWebSocket({
   profileId,
   chatSessionId,
   accessToken,
+  onError,
   onStatusChange,
   onPreview,
 }: PreviewWebSocketParams): PreviewWebSocketClient {
+  let handlers: Partial<PreviewWebSocketParams> = {
+    onError,
+    onStatusChange,
+    onPreview,
+  };
   let didClose = false;
   let speechStarted = false;
   let latestSequence = 0;
-  const ws = new WebSocket(
-    createPreviewWebSocketUrl({ accessToken, chatSessionId, profileId }),
-  );
+  let reconnectAttempt = 0;
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  const pendingMessages: Array<string | ArrayBuffer> = [];
+  let ws: WebSocket | null = null;
 
-  onStatusChange?.('connecting');
+  openSocket();
 
-  ws.onopen = () => {
-    if (!didClose) {
-      onStatusChange?.('connected');
-    }
-  };
-
-  ws.onmessage = (event) => {
-    if (didClose || typeof event.data !== 'string') {
+  function openSocket() {
+    if (didClose) {
       return;
     }
 
-    try {
-      const message = JSON.parse(event.data) as {
-        type?: string;
-        data?: Partial<SttPreviewEvent>;
-      };
+    const nextSocket = new WebSocket(
+      createPreviewWebSocketUrl({ accessToken, chatSessionId, profileId }),
+    );
+    ws = nextSocket;
+    handlers.onStatusChange?.('connecting');
 
-      if (message.type !== 'stt_preview') {
+    nextSocket.onopen = () => {
+      if (didClose || ws !== nextSocket) {
         return;
       }
 
-      const sequence = Number(message.data?.sequence ?? 0);
-      if (sequence < latestSequence) {
+      reconnectAttempt = 0;
+      clearReconnectTimer();
+      handlers.onStatusChange?.('connected');
+      startHeartbeat();
+      if (speechStarted) {
+        nextSocket.send(JSON.stringify(createSpeechStartPayload()));
+      }
+      flushPendingMessages();
+    };
+
+    nextSocket.onmessage = (event) => {
+      if (didClose || ws !== nextSocket || typeof event.data !== 'string') {
         return;
       }
 
-      latestSequence = sequence;
-      onPreview?.({
-        chatSessionId,
-        transcript: String(message.data?.transcript ?? ''),
-        isFinal: Boolean(message.data?.isFinal ?? false),
-        sequence,
-        stability:
-          typeof message.data?.stability === 'number'
-            ? message.data.stability
-            : undefined,
-        provider: message.data?.provider,
-      });
-    } catch {
-      // Preview is best-effort; malformed preview frames must not affect final STT.
-    }
-  };
+      try {
+        const message = JSON.parse(event.data) as {
+          type?: string;
+          data?: Partial<SttPreviewEvent> & { message?: string };
+        };
 
-  ws.onerror = () => {
-    if (!didClose) {
-      onStatusChange?.('unavailable');
-    }
-  };
+        if (message.type === 'error') {
+          handlers.onError?.(String(message.data?.message ?? 'Preview is unavailable.'));
+          handlers.onStatusChange?.('unavailable');
+          return;
+        }
 
-  ws.onclose = () => {
-    if (!didClose) {
-      onStatusChange?.('closed');
-    }
-  };
+        if (message.type !== 'stt_preview') {
+          return;
+        }
+
+        const sequence = Number(message.data?.sequence ?? 0);
+        if (sequence < latestSequence) {
+          return;
+        }
+
+        latestSequence = sequence;
+        handlers.onPreview?.({
+          chatSessionId,
+          transcript: String(message.data?.transcript ?? ''),
+          isFinal: Boolean(message.data?.isFinal ?? false),
+          sequence,
+          stability:
+            typeof message.data?.stability === 'number'
+              ? message.data.stability
+              : undefined,
+          provider: message.data?.provider,
+        });
+      } catch {
+        // Preview is best-effort; malformed preview frames must not affect final STT.
+      }
+    };
+
+    nextSocket.onerror = () => {
+      if (didClose || ws !== nextSocket) {
+        return;
+      }
+
+      handlers.onError?.('Preview websocket connection failed.');
+      handlers.onStatusChange?.('unavailable');
+    };
+
+    nextSocket.onclose = () => {
+      if (ws !== nextSocket) {
+        return;
+      }
+
+      stopHeartbeat();
+      ws = null;
+      if (didClose) {
+        pendingMessages.length = 0;
+        return;
+      }
+
+      handlers.onStatusChange?.('closed');
+      scheduleReconnect();
+    };
+  }
 
   function sendJson(payload: unknown) {
-    if (didClose || ws.readyState !== WebSocket.OPEN) {
+    if (didClose) {
       return;
     }
 
-    ws.send(JSON.stringify(payload));
+    sendOrQueue(JSON.stringify(payload));
+  }
+
+  function sendOrQueue(payload: string | ArrayBuffer) {
+    if (didClose) {
+      return;
+    }
+
+    if (!ws || ws.readyState === WebSocket.CLOSING || ws.readyState === WebSocket.CLOSED) {
+      scheduleReconnect(0);
+    }
+
+    if (ws?.readyState === WebSocket.OPEN) {
+      ws.send(payload);
+      return;
+    }
+
+    if (ws?.readyState === WebSocket.CONNECTING) {
+      pendingMessages.push(payload);
+      if (pendingMessages.length > MAX_PENDING_PREVIEW_MESSAGES) {
+        pendingMessages.shift();
+      }
+    }
+  }
+
+  function flushPendingMessages() {
+    while (!didClose && ws?.readyState === WebSocket.OPEN && pendingMessages.length > 0) {
+      const payload = pendingMessages.shift();
+      if (payload) {
+        ws.send(payload);
+      }
+    }
+  }
+
+  function scheduleReconnect(delayOverrideMs?: number) {
+    if (didClose || reconnectTimer) {
+      return;
+    }
+
+    const delay = delayOverrideMs ?? Math.min(
+      PREVIEW_WS_RECONNECT_INITIAL_DELAY_MS * 2 ** reconnectAttempt,
+      PREVIEW_WS_RECONNECT_MAX_DELAY_MS,
+    );
+    reconnectAttempt += 1;
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      openSocket();
+    }, delay);
+  }
+
+  function clearReconnectTimer() {
+    if (!reconnectTimer) {
+      return;
+    }
+
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+
+  function startHeartbeat() {
+    stopHeartbeat();
+    heartbeatTimer = setInterval(() => {
+      sendJson({ type: 'ping' });
+    }, PREVIEW_WS_HEARTBEAT_INTERVAL_MS);
+  }
+
+  function stopHeartbeat() {
+    if (!heartbeatTimer) {
+      return;
+    }
+
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+
+  function createSpeechStartPayload() {
+    return {
+      type: 'speech_start',
+      data: {
+        sampleRate: 16000,
+        channelCount: 1,
+        encoding: 'PCM16LE',
+        timestamp: Date.now(),
+      },
+    };
   }
 
   return {
     close: () => {
       didClose = true;
-      onStatusChange?.('closed');
-      ws.close();
+      clearReconnectTimer();
+      stopHeartbeat();
+      pendingMessages.length = 0;
+      handlers.onStatusChange?.('closed');
+      ws?.close();
+      ws = null;
     },
     sendSpeechStart: () => {
       if (speechStarted) {
@@ -123,22 +266,22 @@ export function openConversationPreviewWebSocket({
       }
 
       speechStarted = true;
-      sendJson({
-        type: 'speech_start',
-        data: {
-          sampleRate: 16000,
-          channelCount: 1,
-          encoding: 'PCM16LE',
-          timestamp: Date.now(),
-        },
-      });
+      latestSequence = 0;
+      sendJson(createSpeechStartPayload());
     },
     sendAudioChunk: (chunk: PreviewAudioChunk) => {
-      if (!speechStarted || didClose || ws.readyState !== WebSocket.OPEN) {
+      if (!speechStarted || didClose) {
+        return;
+      }
+      if (
+        chunk.sampleRate !== 16000 ||
+        chunk.encoding !== 'PCM16LE'
+      ) {
+        handlers.onError?.('Preview audio format is invalid.');
         return;
       }
 
-      ws.send(base64ToArrayBuffer(chunk.pcmBase64));
+      sendOrQueue(base64ToArrayBuffer(chunk.pcmBase64));
     },
     sendSpeechEnd: () => {
       if (!speechStarted) {
@@ -152,6 +295,12 @@ export function openConversationPreviewWebSocket({
         },
       });
       speechStarted = false;
+    },
+    updateHandlers: (nextHandlers) => {
+      handlers = {
+        ...handlers,
+        ...nextHandlers,
+      };
     },
   };
 }
@@ -178,9 +327,11 @@ function createPreviewWebSocketUrl({
 function base64ToArrayBuffer(base64: string): ArrayBuffer {
   const alphabet =
     'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  // eslint-disable-next-line no-div-regex
   const sanitized = base64.replace(/=+$/, '');
   const bytes: number[] = [];
 
+  /* eslint-disable no-bitwise */
   for (let index = 0; index < sanitized.length; index += 4) {
     const encoded1 = alphabet.indexOf(sanitized[index] ?? 'A');
     const encoded2 = alphabet.indexOf(sanitized[index + 1] ?? 'A');
@@ -197,6 +348,7 @@ function base64ToArrayBuffer(base64: string): ArrayBuffer {
       bytes.push(triplet & 0xff);
     }
   }
+  /* eslint-enable no-bitwise */
 
   return new Uint8Array(bytes).buffer;
 }

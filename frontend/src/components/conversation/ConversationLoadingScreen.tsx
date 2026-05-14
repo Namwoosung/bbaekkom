@@ -14,6 +14,14 @@ import Animated, {
 
 import { startConversation } from '../../api/conversation/startConversation';
 import { subscribeConversation } from '../../api/conversation/subscribeConversation';
+import {
+  clearPreparedConversationConnections,
+  setPreparedConversationConnections,
+} from '../../api/conversation/preparedConversationConnections';
+import {
+  openConversationPreviewWebSocket,
+  type PreviewConnectionStatus,
+} from '../../api/conversation/previewWebSocket';
 import { useVADRecorder } from '../../hooks/useVADRecorder';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useConversationStore } from '../../store/useConversationStore';
@@ -34,10 +42,17 @@ type AudioReadinessRecorder = Pick<
   ReturnType<typeof useVADRecorder>,
   'startMonitoring' | 'stopMonitoring'
 >;
+type StartConversationResult = Awaited<ReturnType<typeof startConversation>>;
+
+const inFlightStartConversationByKey = new Map<
+  string,
+  Promise<StartConversationResult>
+>();
 
 const CHARACTER_SIZE = 244;
 const CONVERSATION_LOADING_MIN_MS = 3000;
 const CONVERSATION_SSE_READY_TIMEOUT_MS = 5000;
+const CONVERSATION_PREVIEW_WS_READY_TIMEOUT_MS = 5000;
 const CONVERSATION_AUDIO_READY_SAMPLE_MS = 900;
 const WAKE_UP_ANIMATION_MS = 2200;
 const SURPRISING_IMAGE = require('../../assets/images/conversation/surprising.webp');
@@ -80,14 +95,18 @@ function ConversationLoadingScreen({
   const [isWakingUp, setIsWakingUp] = useState(false);
   const [faceAssemblyKey, setFaceAssemblyKey] = useState(0);
   const activeAttemptRef = useRef(0);
+  const activePreparationKeyRef = useRef<string | null>(null);
+  const hasPreparedConnectionsRef = useRef(false);
+  const onReadyRef = useRef(onReady);
   const breatheProgress = useSharedValue(0);
   const sleepTilt = useSharedValue(0);
   const zzzProgress = useSharedValue(0);
   const wakeProgress = useSharedValue(0);
   const skyProgress = useSharedValue(0);
   const burstProgress = useSharedValue(0);
+  const characterId = character?.characterId;
   const canPrepare =
-    Boolean(character) &&
+    characterId != null &&
     typeof profileId === 'number' &&
     typeof requestedTimerMinutes === 'number' &&
     typeof onReady === 'function';
@@ -96,6 +115,10 @@ function ConversationLoadingScreen({
   const displayCharacter = conversationCharacterMatchesRequest
     ? conversationCharacter
     : character;
+
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  }, [onReady]);
 
   useEffect(() => {
     breatheProgress.value = withRepeat(
@@ -140,14 +163,27 @@ function ConversationLoadingScreen({
   useEffect(() => {
     if (
       !canPrepare ||
-      !character ||
+      characterId == null ||
       profileId == null ||
       requestedTimerMinutes == null
     ) {
       return;
     }
 
+    const preparationKey = [
+      profileId,
+      characterId,
+      requestedTimerMinutes,
+      retryKey,
+    ].join(':');
+
+    if (activePreparationKeyRef.current === preparationKey) {
+      return;
+    }
+
     let isCancelled = false;
+    activePreparationKeyRef.current = preparationKey;
+    hasPreparedConnectionsRef.current = false;
     const attemptId = activeAttemptRef.current + 1;
     activeAttemptRef.current = attemptId;
 
@@ -160,13 +196,15 @@ function ConversationLoadingScreen({
         setConversationCharacter(null);
         setStatusMessage('대화방을 준비하고 있어요');
 
-        const conversation = await startConversation(
-          profileId,
-          {
-            characterId: character.characterId,
-            requestedTimerMinutes,
-          },
-          accessToken ?? undefined,
+        const conversation = await startConversationOnce(preparationKey, () =>
+          startConversation(
+            profileId,
+            {
+              characterId,
+              requestedTimerMinutes,
+            },
+            accessToken ?? undefined,
+          ),
         );
 
         if (isCancelled || activeAttemptRef.current !== attemptId) {
@@ -185,7 +223,7 @@ function ConversationLoadingScreen({
         }
         setStatusMessage('친구와 연결하고 있어요');
 
-        await Promise.all([
+        const readinessResults = await Promise.allSettled([
           waitForConversationSseReady({
             accessToken,
             chatSessionId: conversation.chatSessionId,
@@ -193,15 +231,61 @@ function ConversationLoadingScreen({
             setConnectionStatus,
             setConversationCharacter,
           }),
+          waitForConversationPreviewReady({
+            accessToken,
+            chatSessionId: conversation.chatSessionId,
+            profileId,
+          }),
           sampleAudioReadiness(
             { startMonitoring, stopMonitoring },
             setStatusMessage,
           ),
         ]);
+        const readinessError = readinessResults.find(
+          (result) => result.status === 'rejected',
+        );
+
+        if (readinessError) {
+          readinessResults.forEach((result) => {
+            if (result.status !== 'fulfilled' || !result.value) {
+              return;
+            }
+
+            if ('sendSpeechStart' in result.value) {
+              result.value.close();
+              return;
+            }
+
+            if ('close' in result.value) {
+              result.value.close();
+            }
+          });
+          throw readinessError.reason;
+        }
+        const sseResult = readinessResults[0];
+        const previewResult = readinessResults[1];
+
+        if (
+          sseResult.status !== 'fulfilled' ||
+          previewResult.status !== 'fulfilled'
+        ) {
+          throw new Error('???以鍮?以?臾몄젣媛 諛쒖깮?덉뼱??');
+        }
+
+        const sseSubscription = sseResult.value;
+        const previewClient = previewResult.value;
 
         if (isCancelled || activeAttemptRef.current !== attemptId) {
           return;
         }
+
+        setPreparedConversationConnections({
+          chatSessionId: conversation.chatSessionId,
+          profileId,
+          previewClient,
+          sseSubscription,
+        });
+        hasPreparedConnectionsRef.current = true;
 
         await waitForMinimumLoading(startedAt);
 
@@ -226,7 +310,7 @@ function ConversationLoadingScreen({
         }
 
         if (!isCancelled && activeAttemptRef.current === attemptId) {
-          onReady?.();
+          onReadyRef.current?.();
         }
       } catch (error) {
         if (isCancelled || activeAttemptRef.current !== attemptId) {
@@ -236,9 +320,14 @@ function ConversationLoadingScreen({
         const nextErrorMessage = getPreparationErrorMessage(error);
 
         resetConversation();
+        clearPreparedConversationConnections({ profileId });
         setConnectionStatus('error');
         setConversationErrorMessage(nextErrorMessage);
         setErrorMessage(nextErrorMessage);
+      } finally {
+        if (activeAttemptRef.current === attemptId) {
+          activePreparationKeyRef.current = null;
+        }
       }
     };
 
@@ -246,13 +335,18 @@ function ConversationLoadingScreen({
 
     return () => {
       isCancelled = true;
+      if (!hasPreparedConnectionsRef.current) {
+        activePreparationKeyRef.current = null;
+      }
+      if (!hasPreparedConnectionsRef.current) {
+        clearPreparedConversationConnections({ profileId });
+      }
       stopMonitoring({ commitPendingSpeech: false }).catch(() => undefined);
     };
   }, [
     accessToken,
     canPrepare,
-    character,
-    onReady,
+    characterId,
     profileId,
     requestedTimerMinutes,
     resetConversation,
@@ -433,9 +527,11 @@ function waitForConversationSseReady({
   setConnectionStatus: ConversationStoreSnapshot['setConnectionStatus'];
   setConversationCharacter: ConversationStoreSnapshot['setConversationCharacter'];
 }) {
-  return new Promise<void>((resolve, reject) => {
+  return new Promise<ConversationSubscription>((resolve, reject) => {
     let subscription: ConversationSubscription | null = null;
+    let didSettle = false;
     const timeoutId = setTimeout(() => {
+      didSettle = true;
       subscription?.close();
       setConnectionStatus('error');
       reject(new Error('대화 연결 준비 시간이 초과되었어요.'));
@@ -449,12 +545,22 @@ function waitForConversationSseReady({
       onConversation: () => undefined,
       onEnd: () => undefined,
       onError: (error) => {
+        if (didSettle) {
+          return;
+        }
+
+        didSettle = true;
         clearTimeout(timeoutId);
         subscription?.close();
         setConnectionStatus('error');
         reject(error);
       },
       onInit: (initEvent) => {
+        if (didSettle) {
+          return;
+        }
+
+        didSettle = true;
         clearTimeout(timeoutId);
 
         if (initEvent.character) {
@@ -462,11 +568,65 @@ function waitForConversationSseReady({
         }
 
         setConnectionStatus('connected');
-        subscription?.close();
-        resolve();
+        if (subscription) {
+          resolve(subscription);
+        }
       },
     });
   });
+}
+
+function waitForConversationPreviewReady({
+  accessToken,
+  chatSessionId,
+  profileId,
+}: {
+  accessToken: string | null;
+  chatSessionId: string;
+  profileId: number;
+}) {
+  return new Promise<ReturnType<typeof openConversationPreviewWebSocket>>(
+    (resolve, reject) => {
+      let didSettle = false;
+      let previewClient: ReturnType<typeof openConversationPreviewWebSocket> | null = null;
+      const timeoutId = setTimeout(() => {
+        didSettle = true;
+        previewClient?.close();
+        reject(new Error('?ㅼ떆媛?誘몃━蹂닿린 ?곌껐 以鍮??쒓컙??珥덇낵?섏뿀?댁슂.'));
+      }, CONVERSATION_PREVIEW_WS_READY_TIMEOUT_MS);
+
+      const settleConnected = () => {
+        if (didSettle || !previewClient) {
+          return;
+        }
+
+        didSettle = true;
+        clearTimeout(timeoutId);
+        resolve(previewClient);
+      };
+
+      previewClient = openConversationPreviewWebSocket({
+        accessToken,
+        chatSessionId,
+        profileId,
+        onError: (message) => {
+          if (didSettle) {
+            return;
+          }
+
+          didSettle = true;
+          clearTimeout(timeoutId);
+          previewClient?.close();
+          reject(new Error(message));
+        },
+        onStatusChange: (status: PreviewConnectionStatus) => {
+          if (status === 'connected') {
+            settleConnected();
+          }
+        },
+      });
+    },
+  );
 }
 
 async function sampleAudioReadiness(
@@ -488,6 +648,24 @@ function waitForMinimumLoading(startedAt: number) {
   const remainingMs = Math.max(0, CONVERSATION_LOADING_MIN_MS - elapsedMs);
 
   return wait(remainingMs);
+}
+
+function startConversationOnce(
+  key: string,
+  factory: () => Promise<StartConversationResult>,
+) {
+  const inFlightConversation = inFlightStartConversationByKey.get(key);
+
+  if (inFlightConversation) {
+    return inFlightConversation;
+  }
+
+  const nextConversation = factory().finally(() => {
+    inFlightStartConversationByKey.delete(key);
+  });
+
+  inFlightStartConversationByKey.set(key, nextConversation);
+  return nextConversation;
 }
 
 function wait(milliseconds: number) {

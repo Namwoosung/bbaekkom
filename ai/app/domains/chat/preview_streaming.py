@@ -4,6 +4,7 @@ import json
 import logging
 import queue
 import threading
+import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -17,6 +18,9 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 AUDIO_QUEUE_TIMEOUT_SECONDS = 0.5
+PREVIEW_AUDIO_IDLE_END_SECONDS = 2.0
+PREVIEW_AUDIO_QUEUE_MAX_CHUNKS = 256
+MAX_PREVIEW_AUDIO_CHUNK_BYTES = 64 * 1024
 GOOGLE_PROVIDER = "google-cloud-speech"
 
 
@@ -25,12 +29,13 @@ class PreviewControlState:
     speech_started: bool = False
     sample_rate: int = 16000
     sequence: int = 0
+    utterance_id: int = 0
 
 
 async def handle_chat_preview_stream(websocket: WebSocket, chat_session_id: int) -> None:
     await websocket.accept()
 
-    audio_queue: queue.Queue[bytes | None] = queue.Queue()
+    audio_queue: queue.Queue[bytes | None] = queue.Queue(maxsize=PREVIEW_AUDIO_QUEUE_MAX_CHUNKS)
     event_queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
     stop_event = threading.Event()
     loop = asyncio.get_running_loop()
@@ -38,18 +43,51 @@ async def handle_chat_preview_stream(websocket: WebSocket, chat_session_id: int)
     worker_thread: threading.Thread | None = None
     sender_task = asyncio.create_task(_send_preview_events(websocket, event_queue))
 
+    def start_worker_if_needed() -> None:
+        nonlocal worker_thread
+        if worker_thread and worker_thread.is_alive():
+            return
+
+        stop_event.clear()
+        worker_thread = threading.Thread(
+            target=_run_google_streaming_worker,
+            kwargs={
+                "audio_queue": audio_queue,
+                "event_queue": event_queue,
+                "loop": loop,
+                "stop_event": stop_event,
+                "chat_session_id": chat_session_id,
+                "state": state,
+                "utterance_id": state.utterance_id,
+            },
+            name=f"google-stt-preview-{chat_session_id}",
+            daemon=True,
+        )
+        worker_thread.start()
+
     try:
         while True:
             message = await websocket.receive()
 
             if "text" in message and message["text"] is not None:
-                payload = json.loads(message["text"])
+                try:
+                    payload = json.loads(message["text"])
+                except json.JSONDecodeError:
+                    await websocket.send_json(
+                        _error_event(
+                            "INVALID_PREVIEW_CONTROL_MESSAGE",
+                            "Invalid preview control message.",
+                        )
+                    )
+                    continue
                 message_type = payload.get("type")
 
                 if message_type == "speech_start":
                     data = payload.get("data") or {}
                     state.sample_rate = int(data.get("sampleRate") or 16000)
-                    if state.sample_rate != 16000:
+                    channel_count = int(data.get("channelCount") or 1)
+                    encoding = str(data.get("encoding") or "PCM16LE")
+                    if state.sample_rate != 16000 or channel_count != 1 or encoding != "PCM16LE":
                         await websocket.send_json(
                             _error_event(
                                 "UNSUPPORTED_PREVIEW_AUDIO_FORMAT",
@@ -60,22 +98,12 @@ async def handle_chat_preview_stream(websocket: WebSocket, chat_session_id: int)
 
                     state.speech_started = True
                     state.sequence = 0
-                    _drain_audio_queue(audio_queue)
+                    state.utterance_id += 1
+                    if worker_thread and worker_thread.is_alive():
+                        _signal_audio_queue_end(audio_queue)
+                        worker_thread.join(timeout=0.5)
+                    audio_queue = queue.Queue(maxsize=PREVIEW_AUDIO_QUEUE_MAX_CHUNKS)
                     stop_event.clear()
-                    worker_thread = threading.Thread(
-                        target=_run_google_streaming_worker,
-                        kwargs={
-                            "audio_queue": audio_queue,
-                            "event_queue": event_queue,
-                            "loop": loop,
-                            "stop_event": stop_event,
-                            "chat_session_id": chat_session_id,
-                            "state": state,
-                        },
-                        name=f"google-stt-preview-{chat_session_id}",
-                        daemon=True,
-                    )
-                    worker_thread.start()
                     await websocket.send_json(
                         {
                             "type": "listening",
@@ -86,7 +114,7 @@ async def handle_chat_preview_stream(websocket: WebSocket, chat_session_id: int)
 
                 if message_type == "speech_end":
                     state.speech_started = False
-                    audio_queue.put(None)
+                    _signal_audio_queue_end(audio_queue)
                     continue
 
                 if message_type == "ping":
@@ -95,7 +123,24 @@ async def handle_chat_preview_stream(websocket: WebSocket, chat_session_id: int)
 
             if "bytes" in message and message["bytes"] is not None:
                 if state.speech_started:
-                    audio_queue.put(message["bytes"])
+                    chunk = message["bytes"]
+                    if len(chunk) == 0 or len(chunk) > MAX_PREVIEW_AUDIO_CHUNK_BYTES or len(chunk) % 2 != 0:
+                        await websocket.send_json(
+                            _error_event(
+                                "INVALID_PREVIEW_AUDIO_CHUNK",
+                                "Invalid preview audio chunk.",
+                            )
+                        )
+                        continue
+                    try:
+                        audio_queue.put_nowait(chunk)
+                    except queue.Full:
+                        logger.debug(
+                            "Preview audio queue full; dropping chunk - chatSessionId=%s",
+                            chat_session_id,
+                        )
+                        continue
+                    start_worker_if_needed()
                 continue
 
             if message.get("type") == "websocket.disconnect":
@@ -116,7 +161,7 @@ async def handle_chat_preview_stream(websocket: WebSocket, chat_session_id: int)
             pass
     finally:
         stop_event.set()
-        audio_queue.put(None)
+        _signal_audio_queue_end(audio_queue)
         sender_task.cancel()
         if worker_thread and worker_thread.is_alive():
             worker_thread.join(timeout=1.0)
@@ -138,6 +183,7 @@ def _run_google_streaming_worker(
     stop_event: threading.Event,
     chat_session_id: int,
     state: PreviewControlState,
+    utterance_id: int,
 ) -> None:
     try:
         client = _build_speech_client()
@@ -156,9 +202,10 @@ def _run_google_streaming_worker(
             config=streaming_config,
             requests=_audio_request_iterator(audio_queue, stop_event),
         )
+        final_transcript_parts: list[str] = []
 
         for response in responses:
-            if stop_event.is_set():
+            if stop_event.is_set() or utterance_id != state.utterance_id:
                 break
             for result in response.results:
                 if not result.alternatives:
@@ -166,6 +213,13 @@ def _run_google_streaming_worker(
                 transcript = result.alternatives[0].transcript.strip()
                 if not transcript:
                     continue
+                if result.is_final:
+                    final_transcript_parts.append(transcript)
+                    preview_transcript = _join_transcript_parts(final_transcript_parts)
+                else:
+                    preview_transcript = _join_transcript_parts(
+                        [*final_transcript_parts, transcript]
+                    )
                 state.sequence += 1
                 asyncio.run_coroutine_threadsafe(
                     event_queue.put(
@@ -173,7 +227,7 @@ def _run_google_streaming_worker(
                             "type": "stt_preview",
                             "data": {
                                 "chatSessionId": chat_session_id,
-                                "transcript": transcript,
+                                "transcript": preview_transcript,
                                 "isFinal": bool(result.is_final),
                                 "sequence": state.sequence,
                                 "stability": float(result.stability or 0.0),
@@ -184,6 +238,8 @@ def _run_google_streaming_worker(
                     loop,
                 )
     except Exception as exc:
+        if stop_event.is_set() or utterance_id != state.utterance_id:
+            return
         logger.warning("Google STT preview failed - chatSessionId=%s detail=%s", chat_session_id, exc)
         asyncio.run_coroutine_threadsafe(
             event_queue.put(
@@ -201,14 +257,25 @@ def _audio_request_iterator(
     audio_queue: queue.Queue[bytes | None],
     stop_event: threading.Event,
 ):
+    has_sent_audio = False
+    last_audio_monotonic = time.monotonic()
+
     while not stop_event.is_set():
         try:
             chunk = audio_queue.get(timeout=AUDIO_QUEUE_TIMEOUT_SECONDS)
         except queue.Empty:
+            if (
+                has_sent_audio
+                and time.monotonic() - last_audio_monotonic
+                >= PREVIEW_AUDIO_IDLE_END_SECONDS
+            ):
+                break
             continue
         if chunk is None:
             break
         if chunk:
+            has_sent_audio = True
+            last_audio_monotonic = time.monotonic()
             yield speech.StreamingRecognizeRequest(audio_content=chunk)
 
 
@@ -241,12 +308,25 @@ def _load_google_credentials():
     return credentials, service_account_info.get("project_id")
 
 
-def _drain_audio_queue(audio_queue: queue.Queue[bytes | None]) -> None:
-    while True:
-        try:
-            audio_queue.get_nowait()
-        except queue.Empty:
-            return
+def _join_transcript_parts(parts: list[str]) -> str:
+    return " ".join(part.strip() for part in parts if part.strip())
+
+
+def _signal_audio_queue_end(audio_queue: queue.Queue[bytes | None]) -> None:
+    try:
+        audio_queue.put_nowait(None)
+        return
+    except queue.Full:
+        pass
+
+    try:
+        audio_queue.get_nowait()
+    except queue.Empty:
+        pass
+    try:
+        audio_queue.put_nowait(None)
+    except queue.Full:
+        logger.debug("Preview audio queue full; failed to enqueue stop signal.")
 
 
 def _error_event(code: str, message: str, data: dict[str, Any] | None = None) -> dict[str, Any]:

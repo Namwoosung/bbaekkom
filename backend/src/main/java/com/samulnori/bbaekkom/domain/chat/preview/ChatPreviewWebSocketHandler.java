@@ -35,6 +35,9 @@ public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
 
     private static final Pattern PREVIEW_PATH_PATTERN = Pattern.compile(
             "/ws/v1/profiles/(\\d+)/chats/([^/]+)/preview");
+    private static final int MAX_PENDING_TEXT_MESSAGES = 16;
+    private static final int MAX_PENDING_BINARY_MESSAGES = 64;
+    private static final int MAX_BINARY_AUDIO_BYTES = 64 * 1024;
 
     private final ChatPreviewSessionValidator sessionValidator;
     private final AiClientProperties aiClientProperties;
@@ -91,8 +94,13 @@ public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
                 session.close(CloseStatus.NORMAL);
                 return;
             }
+            if (!isSupportedControlMessage(root)) {
+                sendErrorQuietly(session, "INVALID_PREVIEW_CONTROL_MESSAGE", "Invalid preview control message.");
+                return;
+            }
         } catch (IOException e) {
             sendErrorQuietly(session, "INVALID_PREVIEW_CONTROL_MESSAGE", "Invalid preview control message.");
+            return;
         }
 
         forwardTextToAi(state, message.getPayload());
@@ -106,11 +114,16 @@ public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
         }
 
         ByteBuffer payload = message.getPayload();
+        if (payload.remaining() == 0 || payload.remaining() > MAX_BINARY_AUDIO_BYTES
+                || payload.remaining() % 2 != 0) {
+            sendErrorQuietly(session, "INVALID_PREVIEW_AUDIO_CHUNK", "Invalid preview audio chunk.");
+            return;
+        }
         ByteBuffer copy = ByteBuffer.allocate(payload.remaining());
         copy.put(payload);
         copy.flip();
         if (state.aiWebSocket == null) {
-            state.pendingBinaryMessages.add(copy);
+            offerPendingBinaryMessage(state, copy);
             return;
         }
         state.aiWebSocket.sendBinary(copy, true);
@@ -161,7 +174,7 @@ public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
             return;
         }
         if (state.aiWebSocket == null) {
-            state.pendingTextMessages.add(payload);
+            offerPendingTextMessage(state, payload);
             return;
         }
         state.aiWebSocket.sendText(payload, true);
@@ -189,6 +202,38 @@ public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
                 .replaceFirst("^https:", "wss:")
                 .replaceAll("/+$", "");
         return URI.create(baseUrl + "/api/v1/chats/" + chatSessionId + "/messages/preview/stream");
+    }
+
+    private boolean isSupportedControlMessage(JsonNode root) {
+        String type = root.path("type").asText("");
+        if ("speech_end".equals(type)) {
+            return true;
+        }
+        if (!"speech_start".equals(type)) {
+            return false;
+        }
+
+        JsonNode data = root.path("data");
+        int sampleRate = data.path("sampleRate").asInt(16000);
+        int channelCount = data.path("channelCount").asInt(1);
+        String encoding = data.path("encoding").asText("PCM16LE");
+        return sampleRate == 16000
+                && channelCount == 1
+                && "PCM16LE".equals(encoding);
+    }
+
+    private void offerPendingTextMessage(PreviewSessionState state, String payload) {
+        state.pendingTextMessages.add(payload);
+        while (state.pendingTextMessages.size() > MAX_PENDING_TEXT_MESSAGES) {
+            state.pendingTextMessages.poll();
+        }
+    }
+
+    private void offerPendingBinaryMessage(PreviewSessionState state, ByteBuffer payload) {
+        state.pendingBinaryMessages.add(payload);
+        while (state.pendingBinaryMessages.size() > MAX_PENDING_BINARY_MESSAGES) {
+            state.pendingBinaryMessages.poll();
+        }
     }
 
     private PreviewPath parsePath(WebSocketSession session) {
@@ -303,9 +348,17 @@ public class ChatPreviewWebSocketHandler extends BinaryWebSocketHandler {
             try {
                 JsonNode root = objectMapper.readTree(payload);
                 String type = root.path("type").asText("");
+                if ("error".equals(type)) {
+                    sendJson(state.clientSession, root);
+                    return;
+                }
                 if (!"stt_preview".equals(type)) {
                     return;
                 }
+                log.debug(
+                        "AI preview event forwarded - chatSessionId: {}, type: {}",
+                        state.validatedSession.chatSessionId(),
+                        type);
                 sendJson(state.clientSession, root);
             } catch (IOException e) {
                 log.debug(

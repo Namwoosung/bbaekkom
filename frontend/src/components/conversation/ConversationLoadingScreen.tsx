@@ -245,7 +245,7 @@ function ConversationLoadingScreen({
         if (!isCancelled && activeAttemptRef.current === attemptId) {
           onReady?.();
         }
-      } catch (error) {
+      } catch {
         if (isCancelled || activeAttemptRef.current !== attemptId) {
           return;
         }

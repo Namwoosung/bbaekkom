@@ -962,6 +962,7 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
           setCurrentEmotion(initEvent.character.defaultEmotion ?? null);
         }
         setConnectionStatus('connected');
+        setErrorMessage(null);
       },
       onConversation: (event) => {
         if (isEndingConversationRef.current) {
@@ -969,7 +970,6 @@ function ConversationScreen({ navigate }: ConversationScreenProps) {
         }
 
         if (event.type === 'AI_MESSAGE_FAILED') {
-          setConnectionStatus('error');
           showConversationErrorGuide();
           setIsAwaitingAiResponse(false);
           return;

@@ -69,8 +69,11 @@ export function subscribeConversation({
     currentEventSource = eventSource;
 
     eventSource.addEventListener('init', (event) => {
+      const wasRecoveringConnection = isRecoveringConnection;
+
       didRetryAuth = false;
       reconnectAttempt = 0;
+      isRecoveringConnection = false;
       shouldReconnectOnForeground = false;
       clearReconnectingNoticeTimer();
       handleEventData<ChatSseInitEvent>(
@@ -79,8 +82,7 @@ export function subscribeConversation({
         handlers.onError,
       );
 
-      if (isRecoveringConnection) {
-        isRecoveringConnection = false;
+      if (wasRecoveringConnection) {
         handlers.onReconnected?.();
       }
     });

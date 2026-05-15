@@ -235,7 +235,7 @@ const HOME_CARD_LAYOUT: HomeCardLayout = {
   buttonTopMargin: 28,
   descriptionTopMargin: 16,
   heroHeight: 246,
-  heroTopMargin: 80,
+  heroTopMargin: 48,
   imageHeight: 292,
   imageWidth: 330,
   recentImageSize: 275,

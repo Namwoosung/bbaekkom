@@ -67,19 +67,14 @@ function NewFriendCard({
       >
         사물을 찍어서 친구를 만들어보아요!
       </Text>
-      <Text
-        className="text-center font-cafe text-base leading-6 text-black/65"
-        style={{ marginTop: 14 }}
-      >
-        {creationLimitLabel}
-      </Text>
+
       <Pressable
         accessibilityRole="button"
         className="w-full overflow-hidden rounded-full border border-black/5 bg-white"
         onPress={onPress}
         style={{
           height: layout.buttonHeight,
-          marginTop: 12,
+          marginTop: layout.buttonTopMargin,
         }}
       >
         {({ pressed }) => (
@@ -95,6 +90,12 @@ function NewFriendCard({
           </View>
         )}
       </Pressable>
+      <Text
+        className="text-center font-cafe text-base leading-6 text-black/65"
+        style={{ marginTop: 14 }}
+      >
+        {creationLimitLabel}
+      </Text>
     </View>
   );
 }

@@ -314,6 +314,12 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
     characterMutation.mutate();
   }
 
+  function handleCancelCreationAfterLimitCheck() {
+    setIsCreationLimitModalVisible(false);
+    clearSelectedImage();
+    navigate('Home');
+  }
+
   function handleBackHomePress() {
     clearSelectedImage();
     navigate('Home');
@@ -443,10 +449,16 @@ function ObjectPhotoConfirmScreen({ navigate }: ObjectPhotoConfirmScreenProps) {
       />
       <ActionFeedbackModal
         message={getCreationLimitModalMessage(creationLimitForModal)}
-        onClose={() => setIsCreationLimitModalVisible(false)}
+        onClose={handleCancelCreationAfterLimitCheck}
         onPrimaryPress={handleCreateAfterLimitConfirm}
+        onSecondaryPress={
+          creationLimitForModal?.canCreate ? handleRetakePress : undefined
+        }
         primaryLabel={
           creationLimitForModal?.canCreate ? '캐릭터 만들기' : '홈으로 돌아가기'
+        }
+        secondaryLabel={
+          creationLimitForModal?.canCreate ? '다시 촬영하기' : undefined
         }
         title={
           creationLimitForModal?.canCreate

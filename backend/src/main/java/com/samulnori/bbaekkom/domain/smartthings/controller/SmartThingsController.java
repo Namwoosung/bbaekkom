@@ -9,6 +9,7 @@ import com.samulnori.bbaekkom.domain.smartthings.dto.response.SmartThingsConnect
 import com.samulnori.bbaekkom.domain.smartthings.dto.response.SmartThingsDeviceResponse;
 import com.samulnori.bbaekkom.domain.smartthings.config.SmartThingsProperties;
 import com.samulnori.bbaekkom.domain.smartthings.service.SmartThingsService;
+import com.samulnori.bbaekkom.domain.smartthings.service.SmartThingsSettingService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import java.util.List;
@@ -37,6 +38,7 @@ public class SmartThingsController {
 
     private final SmartThingsService smartThingsService;
     private final SmartThingsProperties smartThingsProperties;
+    private final SmartThingsSettingService smartThingsSettingService;
 
     @GetMapping("/authorization-url")
     public ResponseEntity<ApiResponse<SmartThingsAuthorizationUrlResponse>> getAuthorizationUrl() {
@@ -144,6 +146,14 @@ public class SmartThingsController {
             @AuthenticationPrincipal Long userId,
             @RequestBody @Valid SmartThingsCommandExecuteRequest request) {
         return commandResponse(smartThingsService.executeCommand(userId, request));
+    }
+
+    @PostMapping("/settings/dev-light-option/toggle")
+    public ResponseEntity<ApiResponse<Boolean>> toggleDevLightOption() {
+        return ResponseEntity.ok(ApiResponse.success(
+                HttpStatus.OK.value(),
+                "개발용 조명 강제 옵션이 토글되었습니다.",
+                smartThingsSettingService.toggleDevLightOption()));
     }
 
     private ResponseEntity<ApiResponse<SmartThingsCommandResponse>> commandResponse(SmartThingsCommandResponse response) {

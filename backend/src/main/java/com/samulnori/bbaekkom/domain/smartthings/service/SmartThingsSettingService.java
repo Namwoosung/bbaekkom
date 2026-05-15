@@ -29,4 +29,19 @@ public class SmartThingsSettingService {
     private boolean isEnabled(String settingValue) {
         return TRUE.equalsIgnoreCase(settingValue) || ENABLED.equals(settingValue);
     }
+
+    @Transactional
+    public boolean toggleDevLightOption() {
+        SmartThingsSetting setting = smartThingsSettingRepository.findBySettingKey(SmartThingsSetting.DEV_LIGHT_OPTION_KEY)
+                .orElseGet(() -> smartThingsSettingRepository.save(
+                        SmartThingsSetting.builder()
+                                .settingKey(SmartThingsSetting.DEV_LIGHT_OPTION_KEY)
+                                .settingValue("false")
+                                .build()
+                ));
+
+        boolean nextValue = !isEnabled(setting.getSettingValue());
+        setting.updateValue(nextValue ? "true" : "false");
+        return nextValue;
+    }
 }

@@ -353,8 +353,7 @@ def _elapsed_ms(start_time: float) -> int:
 
 def parse_smart_things_context(raw: str | None) -> SmartThingsContext:
     if not raw:
-        # TODO: 테스트용 기본값 — 백엔드에서 smartThings 전송 구현 후 SmartThingsContext()로 복원
-        return SmartThingsContext(available=True, dev_light_option=True)
+        return SmartThingsContext()
     try:
         return SmartThingsContext.model_validate_json(raw)
     except Exception as exc:

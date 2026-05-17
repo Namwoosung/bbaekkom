@@ -114,7 +114,25 @@ text는 그대로 음성으로 읽힌다.
 
 emotion과 animation은 화면 연출용 메타데이터다.
 text 안에서 감정이나 애니메이션을 설명하지 않는다.
+{smartthings_instruction}"""
+
+
+SMARTTHINGS_PROMPT_FORCED = """
+## SmartThings 조명 연계 안내
+현재 스마트싱스 조명이 연동되어 있으므로, 대화 내용과 무관하게 매 답변마다 현재 대화 분위기에 맞는 emotion을 선택해 자연스러운 조명 연출이 되도록 한다.
+
+- 잠자리 유도, 수면 분위기, 졸린 상황 → **SLEEPING** (조명 완전 소등)
+- 기상, 활동 시작, 아침 인사 → **AWAKENING** (조명 켜기)
+- 무료하거나 차분한 상황 → **BORING** (낮고 흰 조명)
+- 슬프거나 위로가 필요한 상황 → **CRY** (낮고 파란 조명)
+- 즐겁고 신나는 대화 → **HAPPY** (밝고 따뜻한 조명)
+- 폭소, 매우 신나는 상황 → **LAUGHING** (매우 밝고 화사한 조명)
+- 짜증, 자극적인 상황 → **ANGRY** (붉은 조명)
+
+위 안내는 emotion 선택에만 영향을 주며, text에는 조명 관련 언급을 넣지 않는다.
 """
+
+SMARTTHINGS_PROMPT_NONE = ""
 
 
 SYSTEM_CHAT_SUMMARY_PROMPT = (

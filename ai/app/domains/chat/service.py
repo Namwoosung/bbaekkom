@@ -1,4 +1,4 @@
-﻿import logging
+import logging
 import time
 
 from fastapi import UploadFile
@@ -29,6 +29,7 @@ from app.domains.chat.repository import (
 from app.domains.chat.schemas import (
     Animation,
     ChatMessageProcessAiData,
+    Emotion,
     ChatMessageProcessData,
     ChatMessageProcessMetrics,
     ChatMessageProcessResponse,
@@ -40,15 +41,11 @@ from app.domains.chat.schemas import (
     ChatSessionInitRequest,
     ChatSessionInitResponse,
     ChatSessionPayload,
-<<<<<<< HEAD
     SmartThingsContext,
 )
 from app.domains.chat.smartthings_profiles import (
     build_smart_things_commands,
     validate_smart_things_commands,
-=======
-    Emotion,
->>>>>>> develop
 )
 from app.domains.chat.summary import generate_conversation_summary
 from app.domains.stt.file_utils import delete_temp_file, save_upload_to_temp_wav

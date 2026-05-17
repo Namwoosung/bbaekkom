@@ -20,7 +20,6 @@ from app.domains.chat.cache import find_chat_session_context
 from app.domains.chat.embedding import CHAT_EMBEDDING_MODEL, create_chat_message_embeddings
 from app.domains.chat.prompts import (
     SMARTTHINGS_PROMPT_FORCED,
-    SMARTTHINGS_PROMPT_NONE,
     SYSTEM_CHAT_MESSAGE_GENERATION_PROMPT,
 )
 from app.domains.chat.repository import (
@@ -162,7 +161,6 @@ async def generate_chat_reply(
     redis_client: Redis,
     chat_session_id: int,
     user_text: str,
-    dev_light_option: bool = False,
 ) -> ChatGenerationResult:
     text_generation_start_time = time.perf_counter()
     prompt_build_result = await build_prompt_context(
@@ -173,7 +171,7 @@ async def generate_chat_reply(
     )
     prompt_context = prompt_build_result.context
 
-    system_prompt = _build_system_prompt(prompt_context, dev_light_option)
+    system_prompt = _build_system_prompt(prompt_context)
     messages = _build_llm_messages(prompt_context, system_prompt)
     _log_llm_request_summary(
         chat_session_id=chat_session_id,
@@ -315,7 +313,7 @@ async def build_prompt_context(
     )
 
 
-def _build_system_prompt(context: ChatPromptContext, dev_light_option: bool = False) -> str:
+def _build_system_prompt(context: ChatPromptContext) -> str:
     character_name = _resolve_optional_text(
         context.character.character_name,
         context.character.object_name or DEFAULT_OBJECT_NAME,
@@ -326,7 +324,7 @@ def _build_system_prompt(context: ChatPromptContext, dev_light_option: bool = Fa
         DEFAULT_PERSONALITY,
     )
     speaking_style = _resolve_optional_text(context.character.speaking_style, DEFAULT_SPEAKING_STYLE)
-    smartthings_instruction = SMARTTHINGS_PROMPT_FORCED if dev_light_option else SMARTTHINGS_PROMPT_NONE
+    smartthings_instruction = SMARTTHINGS_PROMPT_FORCED
 
     return SYSTEM_CHAT_MESSAGE_GENERATION_PROMPT.format(
         object_name=object_name,

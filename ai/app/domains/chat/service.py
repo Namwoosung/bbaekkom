@@ -100,7 +100,6 @@ async def process_chat_message(
             redis_client=redis_client,
             chat_session_id=chat_session_id,
             user_text=user_text,
-            dev_light_option=smart_things_context.dev_light_option,
         )
 
         tts_start_time = time.perf_counter()

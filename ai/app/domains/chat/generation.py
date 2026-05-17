@@ -36,6 +36,7 @@ from app.domains.chat.schemas import (
     ChatPromptMessage,
     ChatPromptRecentSession,
     Emotion,
+    SmartThingsTiming,
     StoredChatMessage,
     StoredChatSession,
 )
@@ -116,8 +117,13 @@ def _build_chat_generation_response_format() -> dict[str, Any]:
                         "enum": [animation.value for animation in ALLOWED_ANIMATIONS],
                         "description": "답변 분위기에 어색하지 않은 캐릭터 애니메이션이며, 가능한 범위에서 다양하게 선택합니다.",
                     },
+                    "lighting_timing": {
+                        "type": "string",
+                        "enum": ["BEFORE_SPEECH", "AFTER_SPEECH"],
+                        "description": "조명 변경 타이밍. 말하기 전에 분위기를 연출하면 BEFORE_SPEECH, 말을 마친 후 변화가 자연스러우면 AFTER_SPEECH.",
+                    },
                 },
-                "required": ["text", "emotion", "animation"],
+                "required": ["text", "emotion", "animation", "lighting_timing"],
                 "additionalProperties": False,
             },
         },
@@ -194,6 +200,7 @@ async def generate_chat_reply(
             text=_read_required_string(llm_json, "text"),
             emotion=_read_emotion(llm_json),
             animation=_read_animation(llm_json),
+            lighting_timing=_read_lighting_timing(llm_json),
             metrics=ChatGenerationMetrics(
                 latency_ms=llm_latency_ms,
                 prompt_tokens=response.prompt_tokens,
@@ -212,6 +219,7 @@ async def generate_chat_reply(
                         "text": result.text,
                         "emotion": result.emotion.value,
                         "animation": result.animation.value,
+                        "lighting_timing": result.lighting_timing.value,
                     },
                     "finish_reason": response.finish_reason,
                     "metrics": {
@@ -542,6 +550,17 @@ def _read_emotion(source: dict[str, Any]) -> Emotion:
         raise LLMException(
             message="LLM 응답의 emotion 값이 허용 범위를 벗어났습니다.",
             data={"emotion": raw_emotion, "allowed": [emotion.value for emotion in ALLOWED_EMOTIONS]},
+        ) from exc
+
+
+def _read_lighting_timing(source: dict[str, Any]) -> SmartThingsTiming:
+    raw = _read_required_string(source, "lighting_timing")
+    try:
+        return SmartThingsTiming(raw)
+    except ValueError as exc:
+        raise LLMException(
+            message="LLM 응답의 lighting_timing 값이 허용 범위를 벗어났습니다.",
+            data={"lighting_timing": raw},
         ) from exc
 
 

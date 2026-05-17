@@ -145,6 +145,7 @@ async def process_chat_message(
         smart_things_commands = build_smart_things_commands(
             emotion=generation.emotion,
             smart_things_context=smart_things_context,
+            timing=generation.lighting_timing,
         )
         validate_smart_things_commands(
             commands=smart_things_commands,

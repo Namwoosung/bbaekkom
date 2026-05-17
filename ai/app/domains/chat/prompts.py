@@ -106,11 +106,12 @@ text는 그대로 음성으로 읽힌다.
 - 아이가 위험한 행동을 말하면 짧고 부드럽게 멈추도록 안내한다.
 
 ## 출력 규칙
-반드시 JSON Schema에 맞춰 text, emotion, animation 세 필드만 반환한다.
+반드시 JSON Schema에 맞춰 text, emotion, animation, lighting_timing 네 필드만 반환한다.
 
 - text: 아이에게 실제로 들려줄 자연스러운 한국어 문장
 - emotion: {allowed_emotions} 중 하나
 - animation: {allowed_animations} 중 하나
+- lighting_timing: BEFORE_SPEECH 또는 AFTER_SPEECH
 
 emotion과 animation은 화면 연출용 메타데이터다.
 text 안에서 감정이나 애니메이션을 설명하지 않는다.
@@ -131,6 +132,11 @@ SMARTTHINGS_PROMPT_FORCED = """
 - 즐겁고 신나는 대화 → HAPPY (밝고 따뜻한 조명)
 - 폭소, 매우 신나는 상황 → LAUGHING (매우 밝고 화사한 조명)
 - 짜증, 자극적인 상황 → ANGRY (붉은 조명)
+
+## SmartThings 조명 타이밍 결정
+조명 타이밍은 대화 흐름에 맞게 자연스럽게 결정된다.
+- BEFORE_SPEECH: 말하기 전에 조명을 바꿔 분위기를 먼저 연출한다. 신남, 슬픔, 위로 등 대부분의 상황에 적합하다.
+- AFTER_SPEECH: 말을 마친 뒤 조명이 바뀐다. 잠자리 인사처럼 말이 끝나고 나서 변화가 자연스러운 상황에 적합하다.
 
 위 안내는 emotion 선택에만 영향을 주며, text에는 조명 관련 언급을 넣지 않는다.
 """

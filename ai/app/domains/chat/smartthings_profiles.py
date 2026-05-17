@@ -63,6 +63,7 @@ def _to_entries(
 def build_smart_things_commands(
     emotion: Emotion,
     smart_things_context: SmartThingsContext,
+    timing: SmartThingsTiming = SmartThingsTiming.BEFORE_SPEECH,
 ) -> list[SmartThingsCommandEntry]:
     if not smart_things_context.available:
         logger.info("[SmartThings] 기기 미연결 (available=false) → commands=[]")
@@ -72,7 +73,7 @@ def build_smart_things_commands(
         return []
 
     raw = _EMOTION_RAW.get(emotion.value, [])
-    entries = _to_entries(raw, SmartThingsTiming.BEFORE_SPEECH)
+    entries = _to_entries(raw, timing)
     logger.info(
         "[SmartThings] 커맨드 빌드 완료 - emotion=%s commandCount=%d commands=%s",
         emotion.value,

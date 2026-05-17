@@ -199,6 +199,7 @@ class ChatGenerationResult(BaseModel):
     text: str
     emotion: Emotion
     animation: Animation
+    lighting_timing: SmartThingsTiming
     metrics: ChatGenerationMetrics
 
 

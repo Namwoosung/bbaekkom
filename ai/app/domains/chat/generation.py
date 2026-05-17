@@ -9,6 +9,7 @@ from openai import AsyncOpenAI
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.concurrency import LLM_SEMAPHORE
 from app.core.config import settings
 from app.core.exceptions import (
     BaseAppException,
@@ -110,12 +111,12 @@ def _build_chat_generation_response_format() -> dict[str, Any]:
                     "emotion": {
                         "type": "string",
                         "enum": [emotion.value for emotion in ALLOWED_EMOTIONS],
-                        "description": "답변 분위기에 어색하지 않은 캐릭터 감정이며, 가능한 범위에서 다양하게 선택합니다.",
+                        "description": "답변 분위기에 어색하지 않은 캐릭터 감정이며, 어색하지 않는 선에서 다양한 값을 다채롭게 사용합니다.",
                     },
                     "animation": {
                         "type": "string",
                         "enum": [animation.value for animation in ALLOWED_ANIMATIONS],
-                        "description": "답변 분위기에 어색하지 않은 캐릭터 애니메이션이며, 가능한 범위에서 다양하게 선택합니다.",
+                        "description": "답변 분위기에 어색하지 않은 캐릭터 애니메이션이며, 어색하지 않는 선에서 다양한 값을 다채롭게 사용합니다.",
                     },
                     "lighting_timing": {
                         "type": "string",
@@ -147,8 +148,12 @@ async def _generate_openai_structured_completion(
         "temperature": 0.0,
     }
 
-    started_at = time.perf_counter()
-    response = await client.chat.completions.create(**request_body)
+    queue_wait_started_at = time.perf_counter()
+    async with LLM_SEMAPHORE:
+        queue_wait_ms = int((time.perf_counter() - queue_wait_started_at) * 1000)
+        logger.info("Chat LLM concurrency acquired - queueWaitMs=%s", queue_wait_ms)
+        started_at = time.perf_counter()
+        response = await client.chat.completions.create(**request_body)
     raw_content = (response.choices[0].message.content or "").strip()
     return StructuredLLMResponse(
         raw_content=raw_content,
@@ -382,11 +387,13 @@ def _build_user_prompt(context: ChatPromptContext) -> str:
             "- 같은 pair_index를 가진 USER와 SYSTEM은 하나의 과거 질문-답변 쌍이야.",
             "- 검색된 과거 대화는 현재 user_text와 직접 관련 있을 때만 참고하고, 표현을 그대로 따라 하지 마.",
             "- recent_chat_sessions는 예전 대화 흐름이나 마지막 대화 시점을 자연스럽게 이어야 할 때만 사용해.",
+            "- hidden_prompts가 현재 대화와 자연스럽게 맞을 때만 부드럽게 반영한다.",
             "",
             "## 출력 지시",
             "- 최종 출력은 text, emotion, animation만 포함하는 JSON으로 반환해.",
             "- text에는 아이에게 실제로 들려줄 캐릭터의 말만 넣어.",
-            "- emotion과 animation은 허용된 값 안에서 선택하되, 어색하지 않은 범위에서 반복을 피하고 다양하게 사용해.",
+            "- emotion과 animation은 허용된 값 안에서 선택하며 다양한 값을 적극적으로 사용해.",
+            "- emotion과 animation은 가장 적합한 값을 선택하기 보다 어색하지 않는 선에서 다양한 값을 다채롭게 사용하도록 한다.",
             "<chat_context>",
             payload,
             "</chat_context>",

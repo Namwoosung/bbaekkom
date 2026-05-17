@@ -10,6 +10,7 @@ from app.core.exceptions import (
     ChatSessionContextNotFoundException,
     ChatSmartThingsParseException,
     ChatValidationException,
+    STTValidationException,
 )
 from app.domains.chat.cache import (
     delete_chat_session_context,
@@ -26,6 +27,7 @@ from app.domains.chat.repository import (
     upsert_chat_session,
 )
 from app.domains.chat.schemas import (
+    Animation,
     ChatMessageProcessAiData,
     ChatMessageProcessData,
     ChatMessageProcessMetrics,
@@ -38,11 +40,15 @@ from app.domains.chat.schemas import (
     ChatSessionInitRequest,
     ChatSessionInitResponse,
     ChatSessionPayload,
+<<<<<<< HEAD
     SmartThingsContext,
 )
 from app.domains.chat.smartthings_profiles import (
     build_smart_things_commands,
     validate_smart_things_commands,
+=======
+    Emotion,
+>>>>>>> develop
 )
 from app.domains.chat.summary import generate_conversation_summary
 from app.domains.stt.file_utils import delete_temp_file, save_upload_to_temp_wav
@@ -51,6 +57,8 @@ from app.domains.tts.schemas import TtsSynthesizeRequest
 from app.domains.tts.service import synthesize_speech
 
 logger = logging.getLogger(__name__)
+
+STT_RETRY_GUIDE_TEXT = "다시 한번 말해줄래?"
 
 
 async def initialize_chat_session(
@@ -94,7 +102,16 @@ async def process_chat_message(
     wav_path = await save_upload_to_temp_wav(file)
 
     try:
-        user_text = await transcribe_audio(wav_path)
+        try:
+            user_text = await transcribe_audio(wav_path)
+        except STTValidationException as exc:
+            return await _create_stt_retry_guide_response(
+                context=context,
+                chat_session_id=chat_session_id,
+                pipeline_start_time=pipeline_start_time,
+                reason=exc.data,
+            )
+
         generation = await generate_chat_reply(
             db=db,
             redis_client=redis_client,
@@ -345,3 +362,60 @@ def parse_smart_things_context(raw: str | None) -> SmartThingsContext:
         return SmartThingsContext.model_validate_json(raw)
     except Exception as exc:
         raise ChatSmartThingsParseException(raw=raw) from exc
+    
+async def _create_stt_retry_guide_response(
+    context,
+    chat_session_id: int,
+    pipeline_start_time: float,
+    reason: dict | None,
+) -> ChatMessageProcessResponse:
+    tts_start_time = time.perf_counter()
+    tts_response = await synthesize_speech(
+        TtsSynthesizeRequest(
+            text=STT_RETRY_GUIDE_TEXT,
+            voiceType=context.character.voice_type,
+            chatSessionId=chat_session_id,
+        )
+    )
+    tts_latency_ms = _elapsed_ms(tts_start_time)
+    logger.info(
+        "STT retry guide response generated - chatSessionId=%s characterId=%s requestedVoiceType=%s resolvedVoiceType=%s voiceName=%s ttsMs=%s reason=%s totalMs=%s",
+        chat_session_id,
+        context.character.character_id,
+        context.character.voice_type,
+        tts_response.data.voice_type,
+        tts_response.data.voice_name,
+        tts_latency_ms,
+        reason,
+        _elapsed_ms(pipeline_start_time),
+    )
+
+    return ChatMessageProcessResponse(
+        status=200,
+        message="STT 재발화 안내 음성 생성 성공",
+        data=ChatMessageProcessData(
+            persist=False,
+            user=None,
+            response=ChatMessageProcessAiData(
+                text=STT_RETRY_GUIDE_TEXT,
+                display_text=STT_RETRY_GUIDE_TEXT,
+                tts_text=STT_RETRY_GUIDE_TEXT,
+                emotion=Emotion.HAPPY,
+                animation=Animation.NOD,
+                tts=ChatMessageProcessTtsData(
+                    content_type=tts_response.data.audio.content_type,
+                    encoding=tts_response.data.audio.encoding,
+                    sample_rate_hertz=tts_response.data.audio.sample_rate_hertz,
+                    base64=tts_response.data.audio.base64,
+                ),
+            ),
+            metrics=ChatMessageProcessMetrics(
+                llm_latency_ms=0,
+                prompt_tokens=0,
+                completion_tokens=0,
+                tts_latency_ms=tts_latency_ms,
+                model="stt_retry_guide",
+                tts_model=settings.cloud_tts_model,
+            ),
+        ),
+    )

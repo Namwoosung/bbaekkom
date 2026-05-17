@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from enum import Enum
 
-from pydantic import BaseModel, Field, model_serializer
+from pydantic import BaseModel, ConfigDict, Field, model_serializer 
 
 
 class Gender(str, Enum):
@@ -215,7 +215,11 @@ class ChatMessageProcessTtsData(BaseModel):
 
 
 class ChatMessageProcessAiData(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     text: str
+    display_text: str | None = Field(default=None, alias="displayText")
+    tts_text: str | None = Field(default=None, alias="ttsText")
     emotion: Emotion
     animation: Animation
     tts: ChatMessageProcessTtsData
@@ -232,7 +236,8 @@ class ChatMessageProcessMetrics(BaseModel):
 
 
 class ChatMessageProcessData(BaseModel):
-    user: ChatMessageProcessUserData
+    persist: bool = True
+    user: ChatMessageProcessUserData | None = None
     response: ChatMessageProcessAiData
     metrics: ChatMessageProcessMetrics
 

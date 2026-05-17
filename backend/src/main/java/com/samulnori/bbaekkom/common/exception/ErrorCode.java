@@ -75,6 +75,7 @@ public enum ErrorCode {
     // ========================
     /** 존재하지 않는 캐릭터 */
     CHARACTER_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 캐릭터입니다."),
+    CHARACTER_DAILY_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "오늘 만들 수 있는 캐릭터를 모두 만들었어요."),
     OBJECT_CANDIDATE_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 객체 후보입니다."),
     OBJECT_CANDIDATE_IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "객체 후보 이미지를 찾을 수 없습니다."),
     FACE_STYLE_NOT_FOUND(HttpStatus.NOT_FOUND, "캐릭터 성격에 맞는 얼굴 스타일을 찾을 수 없습니다."),
@@ -133,7 +134,19 @@ public enum ErrorCode {
     /** AI 보고서 생성 실패 */
     AI_REPORT_GENERATION_FAILED(HttpStatus.BAD_GATEWAY, "AI 보고서 생성 중 오류가 발생했습니다."),
     /** 존재하지 않는 보고서 */
-    REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 보고서입니다.");
+    REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 보고서입니다."),
+
+    // ========================
+    // SmartThings
+    // ========================
+    SMARTTHINGS_CONFIG_MISSING(HttpStatus.INTERNAL_SERVER_ERROR, "스마트싱스 설정이 누락되었습니다."),
+    SMARTTHINGS_NOT_CONNECTED(HttpStatus.BAD_REQUEST, "스마트싱스가 연동되지 않았습니다."),
+    SMARTTHINGS_DEVICE_NOT_FOUND(HttpStatus.NOT_FOUND, "스마트싱스 기기를 찾을 수 없습니다."),
+    SMARTTHINGS_DEFAULT_LIGHT_NOT_FOUND(HttpStatus.NOT_FOUND, "기본 스마트싱스 조명을 찾을 수 없습니다."),
+    SMARTTHINGS_INVALID_COMMAND(HttpStatus.BAD_REQUEST, "스마트싱스 명령이 올바르지 않습니다."),
+    SMARTTHINGS_API_REQUEST_FAILED(HttpStatus.BAD_GATEWAY, "스마트싱스 API 요청에 실패했습니다."),
+    SMARTTHINGS_API_CONNECTION_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "스마트싱스 API에 연결할 수 없습니다."),
+    SMARTTHINGS_TOKEN_CRYPTO_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "스마트싱스 토큰 암호화에 실패했습니다.");
 
     /** HTTP 상태 코드 */
     private final HttpStatus httpStatus;

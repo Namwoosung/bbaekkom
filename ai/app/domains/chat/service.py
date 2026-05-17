@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.exceptions import (
     ChatSessionContextNotFoundException,
+    ChatSmartThingsParseException,
     ChatValidationException,
 )
 from app.domains.chat.cache import (
@@ -37,6 +38,11 @@ from app.domains.chat.schemas import (
     ChatSessionInitRequest,
     ChatSessionInitResponse,
     ChatSessionPayload,
+    SmartThingsContext,
+)
+from app.domains.chat.smartthings_profiles import (
+    build_smart_things_commands,
+    validate_smart_things_commands,
 )
 from app.domains.chat.summary import generate_conversation_summary
 from app.domains.stt.file_utils import delete_temp_file, save_upload_to_temp_wav
@@ -79,7 +85,10 @@ async def process_chat_message(
     chat_session_id: int,
     file: UploadFile,
     is_interrupted: bool,
+    smart_things_context: SmartThingsContext | None = None,
 ) -> ChatMessageProcessResponse:
+    if smart_things_context is None:
+        smart_things_context = SmartThingsContext()
     pipeline_start_time = time.perf_counter()
     context = await _require_chat_session_context(redis_client, chat_session_id)
     wav_path = await save_upload_to_temp_wav(file)
@@ -91,6 +100,7 @@ async def process_chat_message(
             redis_client=redis_client,
             chat_session_id=chat_session_id,
             user_text=user_text,
+            dev_light_option=smart_things_context.dev_light_option,
         )
 
         tts_start_time = time.perf_counter()
@@ -133,10 +143,21 @@ async def process_chat_message(
         )
         await db.commit()
 
+        smart_things_commands = build_smart_things_commands(
+            emotion=generation.emotion,
+            smart_things_context=smart_things_context,
+        )
+        validate_smart_things_commands(
+            commands=smart_things_commands,
+            dev_light_option=smart_things_context.dev_light_option,
+            available=smart_things_context.available,
+        )
+
         logger.info(
-            "Chat message processed - chatSessionId=%s totalMs=%s",
+            "Chat message processed - chatSessionId=%s totalMs=%s smartThingsCommands=%s",
             chat_session_id,
             _elapsed_ms(pipeline_start_time),
+            len(smart_things_commands),
         )
         return ChatMessageProcessResponse(
             status=200,
@@ -153,6 +174,7 @@ async def process_chat_message(
                         sample_rate_hertz=tts_response.data.audio.sample_rate_hertz,
                         base64=tts_response.data.audio.base64,
                     ),
+                    smart_things_commands=smart_things_commands,
                 ),
                 metrics=ChatMessageProcessMetrics(
                     llm_latency_ms=generation.metrics.latency_ms,
@@ -313,3 +335,13 @@ async def _require_chat_session_context(redis_client: Redis, chat_session_id: in
 
 def _elapsed_ms(start_time: float) -> int:
     return int((time.perf_counter() - start_time) * 1000)
+
+
+def parse_smart_things_context(raw: str | None) -> SmartThingsContext:
+    if not raw:
+        # TODO: 테스트용 기본값 — 백엔드에서 smartThings 전송 구현 후 SmartThingsContext()로 복원
+        return SmartThingsContext(available=True, dev_light_option=True)
+    try:
+        return SmartThingsContext.model_validate_json(raw)
+    except Exception as exc:
+        raise ChatSmartThingsParseException(raw=raw) from exc

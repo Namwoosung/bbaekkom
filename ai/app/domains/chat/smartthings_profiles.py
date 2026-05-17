@@ -1,6 +1,6 @@
 import logging
 
-from app.core.exceptions import LLMException
+from app.core.exceptions import ChatSmartThingsProfileException
 from app.domains.chat.schemas import (
     Emotion,
     SmartThingsAction,
@@ -99,7 +99,7 @@ def validate_smart_things_commands(
         logger.error(
             "[SmartThings] 검증 실패 - available=true dev_light_option=true이지만 commands 비어있음"
         )
-        raise LLMException(
+        raise ChatSmartThingsProfileException(
             message="dev_light_option=true이지만 smart_things_commands가 비어있습니다.",
             data={"available": available, "dev_light_option": dev_light_option},
         )

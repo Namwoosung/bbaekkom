@@ -110,12 +110,12 @@ text는 그대로 음성으로 읽힌다.
 - 아이가 위험한 행동을 말하면 짧고 부드럽게 멈추도록 안내한다.
 
 ## 출력 규칙
-반드시 JSON Schema에 맞춰 text, emotion, animation, lighting_timing 네 필드만 반환한다.
+반드시 JSON Schema에 맞춰 text, emotion, animation, smart_things_commands 네 필드만 반환한다.
 
 - text: 아이에게 실제로 들려줄 자연스러운 한국어 문장
 - emotion: {allowed_emotions} 중 하나
 - animation: {allowed_animations} 중 하나
-- lighting_timing: BEFORE_SPEECH 또는 AFTER_SPEECH
+- smart_things_commands: SmartThings 조명 명령 배열 (SmartThings 미연동 시 빈 배열)
 
 emotion과 animation은 화면 연출용 메타데이터다.
 text 안에서 감정이나 애니메이션을 설명하지 않는다.
@@ -125,24 +125,31 @@ text 안에서 감정이나 애니메이션을 설명하지 않는다.
 
 
 SMARTTHINGS_PROMPT_FORCED = """
-너는 아이와 대화 중인 캐릭터의 감정(emotion)을 바탕으로 조명 설정을 변경한다.
-현재 스마트싱스 조명이 연동되어 있으므로, 대화 내용을 고려하여, 매 답변마다 현재 대화 분위기에 맞는 emotion을 선택해 자연스러운 조명 연출이 되도록 한다.
+## SmartThings 조명 제어
+- chat_context.smart_things.available이 false면 smart_things_commands는 반드시 빈 배열로 반환해. 사용자가 조명 조작을 요청해도 무시하고 빈 배열을 반환해.
+- chat_context.smart_things.dev_light_option이 false인 경우: 사용자의 명시적인 요청이 있거나, 캐릭터의 답변 내용 및 대화 맥락상 조명 제어가 필요하다고 판단될 때만 smart_things_commands를 생성해. 불필요하면 빈 배열로 반환해.
+- chat_context.smart_things.available이 true면 사용자의 요청에 따라 적극적으로 조명을 제어해. 과거에 안 됐더라도 지금 available이 true면 가능한 상태야.
+- chat_context.smart_things.dev_light_option이 true인 경우: 대화 내용과 무관하게 무조건 매 답변마다 현재 대화 분위기나 감정에 맞는 조명 명령(smart_things_commands)을 1개 이상 반드시 생성해. 설령 사용자가 조명과 상관없는 말을 해도 분위기 연출용으로 생성해.
+- 조작 대상은 항상 백엔드에 할당된 기본 조명이야. 답변에는 대상 기기 정보 없이 action과 parameters만 반환해.
+- 캐릭터가 말하기 전에 조작하는 것이 자연스러우면 timing을 BEFORE_SPEECH, 말로 안내한 뒤 조작하면 AFTER_SPEECH를 사용해.
+- action별 parameters: SWITCH는 on, SET_BRIGHTNESS는 brightness, SET_COLOR는 hue/saturation, SET_COLOR_TEMPERATURE는 temperatureKelvin만 채우고 나머지는 null로 둬.
+- 기본 대상은 백엔드가 조회하므로 action과 parameters만 반환해. devices 리스트에 있는 기기가 제어 가능 기기야.
 
-## SmartThings 조명 연계 안내
-- 잠자리 유도, 수면 분위기, 졸린 상황 → SLEEPING (조명 완전 소등)
-- 기상, 활동 시작, 아침 인사 → AWAKENING (조명 켜기)
-- 무료하거나 차분한 상황 → BORING (낮고 흰 조명)
-- 슬프거나 위로가 필요한 상황 → CRY (낮고 파란 조명)
-- 즐겁고 신나는 대화 → HAPPY (밝고 따뜻한 조명)
-- 폭소, 매우 신나는 상황 → LAUGHING (매우 밝고 화사한 조명)
-- 짜증, 자극적인 상황 → ANGRY (붉은 조명)
+### 수면 유도 상황
+- 잠자리 유도, 수면 분위기, 졸린 상황 (예: "졸려", "자고 싶어", "불 꺼줘", "이제 잘게")에는
+  반드시 SWITCH(on=false), timing=AFTER_SPEECH를 사용해.
+  조명을 먼저 끄면 대화를 이어가기 어려우므로 말이 끝난 뒤 소등한다.
 
-## SmartThings 조명 타이밍 결정
-조명 타이밍은 대화 흐름에 맞게 자연스럽게 결정된다.
-- BEFORE_SPEECH: 말하기 전에 조명을 바꿔 분위기를 먼저 연출한다. 신남, 슬픔, 위로 등 대부분의 상황에 적합하다.
-- AFTER_SPEECH: 말을 마친 뒤 조명이 바뀐다. 잠자리 인사처럼 말이 끝나고 나서 변화가 자연스러운 상황에 적합하다.
-
-위 안내는 emotion 선택에만 영향을 주며, text에는 조명 관련 언급을 넣지 않는다.
+### 색상 참고 (SET_COLOR hue 0~100, saturation 0~100)
+| 색상 | hue | saturation |
+|------|-----|------------|
+| 빨강 |   0 | 100 |
+| 주황 |   8 | 100 |
+| 노랑 |  17 | 100 |
+| 초록 |  33 | 100 |
+| 파랑 |  61 | 100 |
+| 남색 |  69 | 100 |
+| 보라 |  78 | 100 |
 """
 
 SMARTTHINGS_PROMPT_NONE = ""

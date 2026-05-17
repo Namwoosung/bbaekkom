@@ -37,6 +37,11 @@ from app.domains.chat.schemas import (
     ChatPromptMessage,
     ChatPromptRecentSession,
     Emotion,
+    SmartThingsAction,
+    SmartThingsCommand,
+    SmartThingsCommandEntry,
+    SmartThingsContext,
+    SmartThingsParameters,
     SmartThingsTiming,
     StoredChatMessage,
     StoredChatSession,
@@ -118,13 +123,46 @@ def _build_chat_generation_response_format() -> dict[str, Any]:
                         "enum": [animation.value for animation in ALLOWED_ANIMATIONS],
                         "description": "답변 분위기에 어색하지 않은 캐릭터 애니메이션이며, 어색하지 않는 선에서 다양한 값을 다채롭게 사용합니다.",
                     },
-                    "lighting_timing": {
-                        "type": "string",
-                        "enum": ["BEFORE_SPEECH", "AFTER_SPEECH"],
-                        "description": "조명 변경 타이밍. 말하기 전에 분위기를 연출하면 BEFORE_SPEECH, 말을 마친 후 변화가 자연스러우면 AFTER_SPEECH.",
+                    "smart_things_commands": {
+                        "type": "array",
+                        "description": "SmartThings 조명 명령 목록. available=false면 반드시 빈 배열.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "timing": {
+                                    "type": "string",
+                                    "enum": ["BEFORE_SPEECH", "AFTER_SPEECH"],
+                                },
+                                "command": {
+                                    "type": "object",
+                                    "properties": {
+                                        "action": {
+                                            "type": "string",
+                                            "enum": ["SWITCH", "SET_BRIGHTNESS", "SET_COLOR", "SET_COLOR_TEMPERATURE"],
+                                        },
+                                        "parameters": {
+                                            "type": "object",
+                                            "properties": {
+                                                "on":                {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
+                                                "brightness":        {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+                                                "hue":               {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+                                                "saturation":        {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+                                                "temperatureKelvin": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+                                            },
+                                            "required": ["on", "brightness", "hue", "saturation", "temperatureKelvin"],
+                                            "additionalProperties": False,
+                                        },
+                                    },
+                                    "required": ["action", "parameters"],
+                                    "additionalProperties": False,
+                                },
+                            },
+                            "required": ["timing", "command"],
+                            "additionalProperties": False,
+                        },
                     },
                 },
-                "required": ["text", "emotion", "animation", "lighting_timing"],
+                "required": ["text", "emotion", "animation", "smart_things_commands"],
                 "additionalProperties": False,
             },
         },
@@ -172,6 +210,7 @@ async def generate_chat_reply(
     redis_client: Redis,
     chat_session_id: int,
     user_text: str,
+    smart_things_context: SmartThingsContext | None = None,
 ) -> ChatGenerationResult:
     text_generation_start_time = time.perf_counter()
     prompt_build_result = await build_prompt_context(
@@ -179,6 +218,7 @@ async def generate_chat_reply(
         redis_client=redis_client,
         chat_session_id=chat_session_id,
         user_text=user_text,
+        smart_things_context=smart_things_context,
     )
     prompt_context = prompt_build_result.context
 
@@ -205,7 +245,7 @@ async def generate_chat_reply(
             text=_read_required_string(llm_json, "text"),
             emotion=_read_emotion(llm_json),
             animation=_read_animation(llm_json),
-            lighting_timing=_read_lighting_timing(llm_json),
+            smart_things_commands=_read_smart_things_commands(llm_json),
             metrics=ChatGenerationMetrics(
                 latency_ms=llm_latency_ms,
                 prompt_tokens=response.prompt_tokens,
@@ -224,7 +264,14 @@ async def generate_chat_reply(
                         "text": result.text,
                         "emotion": result.emotion.value,
                         "animation": result.animation.value,
-                        "lighting_timing": result.lighting_timing.value,
+                        "smart_things_commands": [
+                            {
+                                "timing": e.timing.value,
+                                "action": e.command.action.value,
+                                "parameters": e.command.parameters.model_dump(),
+                            }
+                            for e in result.smart_things_commands
+                        ],
                     },
                     "finish_reason": response.finish_reason,
                     "metrics": {
@@ -259,6 +306,7 @@ async def build_prompt_context(
     redis_client: Redis,
     chat_session_id: int,
     user_text: str,
+    smart_things_context: SmartThingsContext | None = None,
 ) -> ChatPromptBuildResult:
     session_context = await find_chat_session_context(redis_client, chat_session_id)
     if session_context is None:
@@ -318,6 +366,7 @@ async def build_prompt_context(
             recent_chat_sessions=[
                 _to_prompt_recent_session(session) for session in recent_sessions
             ],
+            smart_things_context=smart_things_context,
             user_text=user_text,
         ),
         embedding_latency_ms=embedding_latency_ms,
@@ -390,7 +439,7 @@ def _build_user_prompt(context: ChatPromptContext) -> str:
             "- hidden_prompts가 현재 대화와 자연스럽게 맞을 때만 부드럽게 반영한다.",
             "",
             "## 출력 지시",
-            "- 최종 출력은 text, emotion, animation만 포함하는 JSON으로 반환해.",
+            "- 최종 출력은 text, emotion, animation, smart_things_commands를 포함하는 JSON으로 반환해.",
             "- text에는 아이에게 실제로 들려줄 캐릭터의 말만 넣어.",
             "- emotion과 animation은 허용된 값 안에서 선택하며 다양한 값을 적극적으로 사용해.",
             "- emotion과 animation은 가장 적합한 값을 선택하기 보다 어색하지 않는 선에서 다양한 값을 다채롭게 사용하도록 한다.",
@@ -487,6 +536,19 @@ def _build_user_payload(context: ChatPromptContext) -> dict[str, Any]:
             }
             for session in context.recent_chat_sessions
         ],
+        "smart_things": {
+            "available": context.smart_things_context.available if context.smart_things_context else False,
+            "dev_light_option": context.smart_things_context.dev_light_option if context.smart_things_context else False,
+            "devices": [
+                {
+                    "deviceId": d.deviceId,
+                    "label": d.label,
+                    "roomName": d.roomName,
+                    "deviceType": d.deviceType,
+                }
+                for d in (context.smart_things_context.devices if context.smart_things_context else [])
+            ],
+        },
         "user_text": context.user_text,
     }
 
@@ -560,15 +622,46 @@ def _read_emotion(source: dict[str, Any]) -> Emotion:
         ) from exc
 
 
-def _read_lighting_timing(source: dict[str, Any]) -> SmartThingsTiming:
-    raw = _read_required_string(source, "lighting_timing")
-    try:
-        return SmartThingsTiming(raw)
-    except ValueError as exc:
+_ACTION_REQUIRED_PARAMS: dict[SmartThingsAction, set[str]] = {
+    SmartThingsAction.SWITCH:                {"on"},
+    SmartThingsAction.SET_BRIGHTNESS:        {"brightness"},
+    SmartThingsAction.SET_COLOR:             {"hue", "saturation"},
+    SmartThingsAction.SET_COLOR_TEMPERATURE: {"temperatureKelvin"},
+}
+
+
+def _read_smart_things_commands(source: dict[str, Any]) -> list[SmartThingsCommandEntry]:
+    raw_list = source.get("smart_things_commands")
+    if not isinstance(raw_list, list):
         raise LLMException(
-            message="LLM 응답의 lighting_timing 값이 허용 범위를 벗어났습니다.",
-            data={"lighting_timing": raw},
-        ) from exc
+            message="LLM 응답의 smart_things_commands 필드가 배열이 아닙니다.",
+            data={"smart_things_commands": raw_list},
+        )
+    result = []
+    for item in raw_list:
+        try:
+            params_raw = item["command"]["parameters"]
+            action = SmartThingsAction(item["command"]["action"])
+            params = SmartThingsParameters(**{k: v for k, v in params_raw.items() if v is not None})
+            required = _ACTION_REQUIRED_PARAMS[action]
+            missing = {p for p in required if getattr(params, p) is None}
+            if missing:
+                raise LLMException(
+                    message=f"action={action.value}에 필요한 parameters가 누락됐습니다.",
+                    data={"item": item, "missing": sorted(missing)},
+                )
+            result.append(SmartThingsCommandEntry(
+                timing=SmartThingsTiming(item["timing"]),
+                command=SmartThingsCommand(action=action, parameters=params),
+            ))
+        except LLMException:
+            raise
+        except (KeyError, ValueError, TypeError) as exc:
+            raise LLMException(
+                message="LLM 응답의 smart_things_commands 항목 파싱에 실패했습니다.",
+                data={"item": item, "error": str(exc)},
+            ) from exc
+    return result
 
 
 def _read_animation(source: dict[str, Any]) -> Animation:

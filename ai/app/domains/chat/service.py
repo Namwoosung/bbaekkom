@@ -43,10 +43,6 @@ from app.domains.chat.schemas import (
     ChatSessionPayload,
     SmartThingsContext,
 )
-from app.domains.chat.smartthings_profiles import (
-    build_smart_things_commands,
-    validate_smart_things_commands,
-)
 from app.domains.chat.summary import generate_conversation_summary
 from app.domains.stt.file_utils import delete_temp_file, save_upload_to_temp_wav
 from app.domains.stt.service import transcribe_audio
@@ -114,6 +110,7 @@ async def process_chat_message(
             redis_client=redis_client,
             chat_session_id=chat_session_id,
             user_text=user_text,
+            smart_things_context=smart_things_context,
         )
 
         tts_start_time = time.perf_counter()
@@ -156,22 +153,11 @@ async def process_chat_message(
         )
         await db.commit()
 
-        smart_things_commands = build_smart_things_commands(
-            emotion=generation.emotion,
-            smart_things_context=smart_things_context,
-            timing=generation.lighting_timing,
-        )
-        validate_smart_things_commands(
-            commands=smart_things_commands,
-            dev_light_option=smart_things_context.dev_light_option,
-            available=smart_things_context.available,
-        )
-
         logger.info(
             "Chat message processed - chatSessionId=%s totalMs=%s smartThingsCommands=%s",
             chat_session_id,
             _elapsed_ms(pipeline_start_time),
-            len(smart_things_commands),
+            len(generation.smart_things_commands),
         )
         return ChatMessageProcessResponse(
             status=200,
@@ -188,7 +174,7 @@ async def process_chat_message(
                         sample_rate_hertz=tts_response.data.audio.sample_rate_hertz,
                         base64=tts_response.data.audio.base64,
                     ),
-                    smart_things_commands=smart_things_commands,
+                    smart_things_commands=generation.smart_things_commands,
                 ),
                 metrics=ChatMessageProcessMetrics(
                     llm_latency_ms=generation.metrics.latency_ms,

@@ -199,7 +199,7 @@ class ChatGenerationResult(BaseModel):
     text: str
     emotion: Emotion
     animation: Animation
-    lighting_timing: SmartThingsTiming
+    smart_things_commands: list[SmartThingsCommandEntry] = Field(default_factory=list)
     metrics: ChatGenerationMetrics
 
 
@@ -271,4 +271,5 @@ class ChatPromptContext(BaseModel):
     current_session_recent_messages: list[ChatPromptMessage] = Field(default_factory=list)
     retrieved_relevant_messages: list[ChatPromptMessage] = Field(default_factory=list)
     recent_chat_sessions: list[ChatPromptRecentSession] = Field(default_factory=list)
+    smart_things_context: SmartThingsContext | None = None
     user_text: str

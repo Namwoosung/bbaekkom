@@ -1,7 +1,7 @@
-# (여기 앱 로고 가능?) 빼꼼 (BBAEKKOM)
+# <img src="./asset/image/logoIcon.png" width="36" alt="빼꼼 로고" /> 빼꼼 (BBAEKKOM)
 
 <p align="center">
-  <img src="" width="" alt="빼꼼 앱 로고 또는 스플래시 이미지??"/>
+  <img src="./asset/image/bbaekkom.png" width="" alt="빼꼼 앱 로고 또는 스플래시 이미지??"/>
 </p>
 
 ### 사물 친구와 함께하는 육아 도움 서비스
@@ -37,11 +37,13 @@
 | :---------------------------------------------------------------: | :----------------------------------------------------------------------------: | :--------------------------------------------------------------------------: |
 | <img src="./exec/demonstration_images/7_camera.jpg" width="200"/> | <img src="./exec/demonstration_images/8_characterGeneration.jpg" width="200"/> | <img src="./exec/demonstration_images/9_generatedCharater.jpg" width="200"/> |
 
-- **사물 촬영:** React Native Vision Camera로 사물을 촬영하거나 앨범에서 이미지를 선택합니다.
-- **객체 후보 추출:** AI 서버가 촬영 이미지를 분석해 캐릭터화할 수 있는 사물 후보를 탐지합니다.
-- **캐릭터 이미지 생성:** Vision Generator가 사물 이미지를 기반으로 아이와 대화할 캐릭터 이미지를 생성합니다.
-- **성격·말투 부여:** Character Persona API가 사물의 특징에 맞는 성격, 말투, 음성 타입을 생성합니다.
-- **생성 제한 관리:** 프로필별 일일 캐릭터 생성 횟수를 제한해 리소스 사용량을 제어합니다.
+- **사물 촬영:** `React Native Vision Camera`로 사물을 촬영하거나 앨범에서 이미지를 선택합니다.
+- **객체 후보 추출:** Ultralytics `SAM(sam_b.pt)`으로 캐릭터화할 사물 영역을 탐지합니다.
+- **캐릭터 이미지 생성:** `gpt-image-1.5` edit API로 사물 기반 캐릭터 이미지를 생성합니다.
+- **배경 제거:** `ZhengPeng7/BiRefNet`으로 생성된 캐릭터의 배경을 제거합니다.
+- **얼굴 파츠 추출:** `IDEA-Research/grounding-dino-base`, `facebook/sam-vit-base`, `SimpleLama`를 활용해 표정 애니메이션에 필요한 얼굴 파츠와 몸통 이미지를 생성합니다.
+- **성격·말투 부여:** `gemini-2.5-pro`로 사물의 특징에 맞는 성격, 말투, 음성 타입을 생성합니다.
+- **생성 제한 관리:** Redis를 사용해 사용자별 일일 캐릭터 생성 횟수를 관리합니다.
 
 ### 2. 🎙️ 실시간 음성 대화
 
@@ -50,11 +52,12 @@
 | <img src="./exec/demonstration_images/14_startConversation.jpg" width="200"/> | <img src="./exec/demonstration_images/15_startConversation2.jpg" width="200"/> | <img src="./exec/demonstration_images/16_conversation1.jpg" width="200"/> |
 |   <img src="./exec/demonstration_images/17_conversation2.jpg" width="200"/>   |   <img src="./exec/demonstration_images/18_conversation3.jpg" width="200"/>    |                                                                           |
 
-- **음성 입력 파이프라인:** 모바일에서 녹음한 음성을 Backend로 전송하고, FastAPI AI 서버에서 STT → LLM → TTS 순서로 처리합니다.
-- **Streaming STT**: ~~~
-- **캐릭터 맞춤 응답:** 아이 프로필, 캐릭터 성격, 말투, 비밀 프롬프트, 이전 발달 리포트 정보를 대화 컨텍스트에 반영합니다.
-- **SSE 기반 응답 전달:** 대화 메시지 처리 결과와 상태 변화를 Server-Sent Events로 앱에 전달합니다.
-- **스마트싱스 연동:** Samsung SmartThings 연동을 통해 대화 중 조명을 캐릭터가 스스로 조작합니다.
+- **음성 인식:** `Qwen/Qwen3-ASR-1.7B`로 아이의 음성을 텍스트로 변환합니다.
+- **실시간 자막 미리보기:** Google Cloud Streaming STT와 WebSocket으로 아이가 말하는 내용을 실시간으로 표시합니다.
+- **캐릭터 맞춤 응답:** `gpt-4o`로 아이 프로필, 캐릭터 성격, 말투, 비밀 프롬프트, 이전 발달 리포트를 반영한 답변을 생성합니다.
+- **음성 합성:** Google Cloud TTS의 `gemini-3.1-flash-tts-preview`로 캐릭터 답변을 음성으로 변환합니다.
+- **SSE 기반 응답 전달:** 대화 처리 결과와 상태 변화를 Server-Sent Events로 앱에 전달합니다.
+- **스마트싱스 연동:** Samsung SmartThings를 통해 대화 분위기에 맞춰 조명을 제어합니다.
 
 ### 5. 📈 성장 리포트
 
@@ -83,7 +86,9 @@
 
 ### AI Service
 
-<img src="https://img.shields.io/badge/Python_3.10-3776AB?style=for-the-badge&logo=Python&logoColor=white"> <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=FastAPI&logoColor=white"> <img src="https://img.shields.io/badge/Uvicorn-111111?style=for-the-badge&logoColor=white"> <img src="https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=PyTorch&logoColor=white"> <img src="https://img.shields.io/badge/OpenAI-412991?style=for-the-badge&logo=OpenAI&logoColor=white"> <img src="https://img.shields.io/badge/Google_GenAI-4285F4?style=for-the-badge&logo=Google&logoColor=white"> <img src="https://img.shields.io/badge/Google_STT/TTS-4285F4?style=for-the-badge&logo=GoogleCloud&logoColor=white"> <img src="https://img.shields.io/badge/Qwen_ASR-7F52FF?style=for-the-badge&logoColor=white"> <img src="https://img.shields.io/badge/Ultralytics-111111?style=for-the-badge&logoColor=white">
+<img src="https://img.shields.io/badge/Python_3.10-3776AB?style=for-the-badge&logo=Python&logoColor=white"> <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=FastAPI&logoColor=white"> <img src="https://img.shields.io/badge/Uvicorn-111111?style=for-the-badge&logoColor=white"> <img src="https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=PyTorch&logoColor=white"> <img src="https://img.shields.io/badge/Hugging_Face-FFD21E?style=for-the-badge&logo=HuggingFace&logoColor=black"> <img src="https://img.shields.io/badge/Transformers-FFD21E?style=for-the-badge&logo=HuggingFace&logoColor=black"> <img src="https://img.shields.io/badge/OpenAI-412991?style=for-the-badge&logo=OpenAI&logoColor=white"> <img src="https://img.shields.io/badge/Google_GenAI-4285F4?style=for-the-badge&logo=Google&logoColor=white"> <img src="https://img.shields.io/badge/Google_STT/TTS-4285F4?style=for-the-badge&logo=GoogleCloud&logoColor=white"> <img src="https://img.shields.io/badge/Qwen_ASR-7F52FF?style=for-the-badge&logoColor=white"> <img src="https://img.shields.io/badge/Ultralytics-111111?style=for-the-badge&logoColor=white"> <img src="https://img.shields.io/badge/SimpleLama-444444?style=for-the-badge&logoColor=white">
+
+<img src="https://img.shields.io/badge/gpt--4o-412991?style=for-the-badge&logo=OpenAI&logoColor=white"> <img src="https://img.shields.io/badge/gpt--image--1.5-412991?style=for-the-badge&logo=OpenAI&logoColor=white"> <img src="https://img.shields.io/badge/gemini--2.5--pro-4285F4?style=for-the-badge&logo=GoogleGemini&logoColor=white"> <img src="https://img.shields.io/badge/gemini--3.1--flash--tts--preview-4285F4?style=for-the-badge&logo=GoogleGemini&logoColor=white"> <img src="https://img.shields.io/badge/Qwen3--ASR--1.7B-7F52FF?style=for-the-badge&logoColor=white"> <img src="https://img.shields.io/badge/Silero_VAD-00A67E?style=for-the-badge&logoColor=white"> <img src="https://img.shields.io/badge/SAM-111111?style=for-the-badge&logo=Meta&logoColor=white"> <img src="https://img.shields.io/badge/BiRefNet-FF6F00?style=for-the-badge&logoColor=white"> <img src="https://img.shields.io/badge/Grounding_DINO-00A67E?style=for-the-badge&logoColor=white">
 
 ### Database & Infra
 
@@ -205,6 +210,6 @@ npm run android
 | **남우성** | BE / AI      |
 | **이가은** | BE / AI      |
 | **천보성** | BE / AI      |
-| **변채원** | FE / BE      |
+| **변채원** | FE / AI      |
 | **박정훈** | BE / Infra   |
 | **김은주** | Data / Infra |
